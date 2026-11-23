@@ -1,6 +1,5 @@
-import { http } from './http'
-import { createCrud, listPaged } from './crud'
-import type { Pagination } from './http'
+import { http, unwrapEnvelope, type Envelope, type PagedData } from './http'
+import { createCrud, type CrudListOptions } from './crud'
 
 export interface Component {
   id: string
@@ -31,10 +30,10 @@ export interface ComponentDependency {
 export const dependencyApi = {
   list: (componentId: string, direction: 'upstream' | 'downstream' = 'upstream') =>
     http
-      .get<{ data: ComponentDependency[] }>(`/components/${componentId}/dependencies`, {
+      .get<Envelope<ComponentDependency[]>>(`/components/${componentId}/dependencies`, {
         params: { direction },
       })
-      .then((r) => r.data.data),
+      .then(unwrapEnvelope),
   add: (componentId: string, dependsOnId: string) =>
     http.post(`/components/${componentId}/dependencies`, { dependsOnId }),
   remove: (componentId: string, dependsOnId: string) =>
@@ -54,23 +53,33 @@ export interface ComponentConfig {
   updatedAt: string
 }
 
+export interface ComponentListOptions extends CrudListOptions {
+  serviceId?: string
+}
+
 const crud = createCrud<Component>('/components')
 
 export const componentApi = {
   ...crud,
-  listByService: (serviceId: string, p?: Pagination) =>
-    listPaged<Component>(`/services/${serviceId}/components`, p),
+  list: (options: ComponentListOptions = {}) =>
+    crud.list(
+      options.serviceId
+        ? { ...options, path: `/services/${options.serviceId}/components` }
+        : options,
+    ),
 
   // 配置管理走的是 upsert 语义(PUT 到具体的 key),不是标准 create/update。
-  listConfigs: (componentId: string, environmentId?: string, p?: Pagination) =>
+  listConfigs: (componentId: string, environmentId?: string) =>
     http
-      .get(`/components/${componentId}/configs`, { params: { environmentId, ...p } })
+      .get<Envelope<PagedData<ComponentConfig>>>(`/components/${componentId}/configs`, {
+        params: { environmentId },
+      })
       .then((r) => r.data.data),
 
   upsertConfig: (componentId: string, key: string, payload: Partial<ComponentConfig>) =>
     http
-      .put<{ data: ComponentConfig }>(`/components/${componentId}/configs/${key}`, payload)
-      .then((r) => r.data.data),
+      .put<Envelope<ComponentConfig>>(`/components/${componentId}/configs/${key}`, payload)
+      .then(unwrapEnvelope),
 
   deleteConfig: (componentId: string, key: string) =>
     http.delete(`/components/${componentId}/configs/${key}`),

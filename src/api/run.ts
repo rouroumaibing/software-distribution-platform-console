@@ -1,9 +1,11 @@
-import { http } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 import { listPaged } from './crud'
 import type { Pagination } from './http'
 import type { PipelineTaskType } from './pipeline'
 import { parseSSERawEvent } from '@/utils/agentOp'
 
+// 运行级六相位：发布视图复用它，没有独立的 release phase；
+// Rollout 的 Paused 属于任务级 Rollout 状态，不在本枚举内，运行列表不提供 Paused 筛选。
 export type PipelineRunPhase =
   | 'Pending'
   | 'Running'
@@ -77,19 +79,12 @@ export interface TriggerRequest {
 }
 
 export const runApi = {
-  // 触发运行:传接入目标/参数/代码源,DAG 由后端组装。
-  // hub 契约:POST /pipelines/:id/runs 返回 {data: PipelineRun[]}(targetIds 扇出
-  // 时一条请求可产多个 run,故恒为列表,e2e-smoke gotcha 实测)。取首元素;
-  // 对象形状兜底,防御后端契约收紧。
+  // 触发运行：POST /pipelines/:id/runs 恒返回 PipelineRun[]。
+  // targetIds 扇出时一条请求产出多条 run，取哪一条由调用方决定；API 层不取首元素。
   trigger: (pipelineId: string, payload: TriggerRequest) =>
-    http
-      .post<{ data: PipelineRun[] | PipelineRun }>(`/pipelines/${pipelineId}/runs`, payload)
-      .then((r) => {
-        const d = r.data.data
-        return Array.isArray(d) ? d[0] : d
-      }),
+    http.post<Envelope<PipelineRun[]>>(`/pipelines/${pipelineId}/runs`, payload).then(unwrapEnvelope),
 
-  get: (id: string) => http.get<{ data: PipelineRun }>(`/runs/${id}`).then((r) => r.data.data),
+  get: (id: string) => http.get<Envelope<PipelineRun>>(`/runs/${id}`).then(unwrapEnvelope),
 
   // skip403Redirect 透传：dashboard 等调用方需就地呈现 403 错误态时用。
   listByPipeline: (pipelineId: string, p?: Pagination, cfg?: { skip403Redirect?: boolean }) =>
@@ -103,19 +98,19 @@ export const runApi = {
     listPaged<PipelineRun>('/runs', p),
 
   listTasks: (runId: string) =>
-    http.get<{ data: TaskRun[] }>(`/runs/${runId}/tasks`).then((r) => r.data.data),
+    http.get<Envelope<TaskRun[]>>(`/runs/${runId}/tasks`).then(unwrapEnvelope),
 
   // 轻量进度轮询(高频):返回 { phase, message, tasks[] }。
   progress: (runId: string) =>
     http
-      .get<{ data: { phase: PipelineRunPhase; message?: string; tasks: TaskRun[] } }>(
+      .get<Envelope<{ phase: PipelineRunPhase; message?: string; tasks: TaskRun[] }>>(
         `/runs/${runId}/progress`,
       )
-      .then((r) => r.data.data),
+      .then(unwrapEnvelope),
 
   // 重新投递卡住/失败的运行。
   redispatch: (runId: string) =>
-    http.post<{ data: unknown }>(`/runs/${runId}/redispatch`).then((r) => r.data.data),
+    http.post<Envelope<unknown>>(`/runs/${runId}/redispatch`).then(unwrapEnvelope),
 
   // 提交审批决策(Approval 类型任务暂停时)。
   approve: (
@@ -125,13 +120,14 @@ export const runApi = {
     decision: { approved: boolean; reason?: string; approver?: string },
   ) =>
     http
-      .post<{ data: unknown }>(
+      .post<Envelope<unknown>>(
         `/pipelines/${pipelineId}/runs/${runId}/tasks/${taskName}/decision`,
         decision,
       )
-      .then((r) => r.data.data),
+      .then(unwrapEnvelope),
 
-  // 读取运行/任务日志(G2 端点 GET /runs/:id/log 或 /runs/:id/tasks/:name/log)。  // 不传 taskName 读取运行级(__run__)日志。
+  // 读取运行/任务日志(G2 端点 GET /runs/:id/log 或 /runs/:id/tasks/:name/log)。
+  // 不传 taskName 读取运行级(__run__)日志。
   logs: (runId: string, taskName?: string, p?: Pagination) => {
     const path = taskName
       ? `/runs/${encodeURIComponent(runId)}/tasks/${encodeURIComponent(taskName)}/log`
@@ -149,25 +145,25 @@ export const runApi = {
     audit?: { reason?: string; ticket?: string },
   ) =>
     http
-      .post<{ data: unknown }>(`/runs/${encodeURIComponent(runId)}/tasks/${encodeURIComponent(taskName)}/rollout`, {
+      .post<Envelope<unknown>>(`/runs/${encodeURIComponent(runId)}/tasks/${encodeURIComponent(taskName)}/rollout`, {
         action,
         ...audit,
       })
-      .then((r) => r.data.data),
+      .then(unwrapEnvelope),
 
   // 取消运行(POST /runs/:id/cancel)：停掉 Pending/Running/WaitingApproval 的 run，
   // Runner 会把它置为 Cancelled 并清掉在途 TaskRun。终态 run 后端返回 409。
   cancel: (runId: string) =>
-    http.post<{ data: unknown }>(`/runs/${encodeURIComponent(runId)}/cancel`).then((r) => r.data.data),
+    http.post<Envelope<unknown>>(`/runs/${encodeURIComponent(runId)}/cancel`).then(unwrapEnvelope),
 
   // 单任务重跑(POST /runs/:id/tasks/:name/rerun)：只重跑该任务及其下游，
   // 不重投整个 run —— 对应 Hub 侧 C-07（Runner 的 rerun handler 早已就绪）。
   rerunTask: (runId: string, taskName: string) =>
     http
-      .post<{ data: unknown }>(
+      .post<Envelope<unknown>>(
         `/runs/${encodeURIComponent(runId)}/tasks/${encodeURIComponent(taskName)}/rerun`,
       )
-      .then((r) => r.data.data),
+      .then(unwrapEnvelope),
 }
 
 // ---- 运行级日志 SSE（ui-12 §5.5 / N-27）-------------------------------------

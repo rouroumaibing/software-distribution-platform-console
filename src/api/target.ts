@@ -1,6 +1,5 @@
-import { http } from './http'
-import { createCrud, listPaged } from './crud'
-import type { Pagination } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
+import { createCrud } from './crud'
 
 export interface Target {
   id: string
@@ -32,17 +31,16 @@ export interface JoinBundle {
 
 export const targetApi = {
   ...crud,
-  list: (p?: Pagination) => listPaged<Target>('/targets', p),
   // 一次性 Runner 注册令牌（hub 契约 POST /targets/:id/enroll-token，24h 有效）。
   // Runner Agent 用它向 hub 完成首次回连注册；仅创建目标后需要，重复申请会作废旧 token。
   enrollToken: (id: string) =>
     http
-      .post<{ data: { targetId: string; enrollToken: string; expiresIn: string } }>(
+      .post<Envelope<{ targetId: string; enrollToken: string; expiresIn: string }>>(
         `/targets/${encodeURIComponent(id)}/enroll-token`,
       )
-      .then((r) => r.data.data),
+      .then(unwrapEnvelope),
   // Runner 安装引导包（ADR-0002）：URL + CA + 指纹 + per-target enrollToken，
   // 供 console 展示 join-command / 装机管线消费。501 = hub 未配置对外地址或 CA。
   joinBundle: (id: string) =>
-    http.post<{ data: JoinBundle }>(`/targets/${encodeURIComponent(id)}/join-bundle`).then((r) => r.data.data),
+    http.post<Envelope<JoinBundle>>(`/targets/${encodeURIComponent(id)}/join-bundle`).then(unwrapEnvelope),
 }

@@ -38,13 +38,13 @@ async function load() {
     const orgs = await orgApi.list({ page: 1, pageSize: 1 })
     if (orgs.items.length > 0) {
       const tree = await orgApi.getServiceTree(orgs.items[0].id)
-      const services = await catalogApi.listByServiceTree(tree.id, { page: 1, pageSize: 20 })
+      const services = await catalogApi.list({ serviceTreeId: tree.id, page: 1, pageSize: 20 })
       for (const s of services.items) {
-        const comps = await componentApi.listByService(s.id, { page: 1, pageSize: 20 })
+        const comps = await componentApi.list({ serviceId: s.id, page: 1, pageSize: 20 })
         for (const c of comps.items) {
-          const envs = await environmentApi.listByComponent(c.id, { page: 1, pageSize: 100 })
+          const envs = await environmentApi.list({ componentId: c.id, page: 1, pageSize: 100 })
           envCount.value += envs.total
-          const pls = await pipelineApi.listByComponent(c.id, { page: 1, pageSize: 20 })
+          const pls = await pipelineApi.list({ componentId: c.id, page: 1, pageSize: 20 })
           for (const p of pls.items) {
             pipelineNameMap.value[p.id] = `${c.name} / ${p.name}`
             // 403 就地呈现（ui-05 §7.9）：单请求豁免 http 拦截器的全局跳页。

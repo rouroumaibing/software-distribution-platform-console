@@ -45,7 +45,7 @@ const router = createRouter({
             { path: 'overview', name: 'component-overview', component: () => import('@/views/component/tabs/OverviewTab.vue'), meta: { title: '组件概览' } },
             { path: 'config', name: 'component-config', component: () => import('@/views/component/tabs/ConfigTab.vue'), meta: { title: '组件配置' } },
             { path: 'pipelines', name: 'component-pipelines', component: () => import('@/views/component/tabs/PipelinesTab.vue'), meta: { title: '组件流水线' } },
-            { path: 'runs', name: 'component-runs', component: () => import('@/views/component/tabs/RunsTab.vue'), meta: { title: '组件运行' } },
+            { path: 'runs', name: 'component-runs', component: () => import('@/views/component/tabs/ComponentRunsTab.vue'), meta: { title: '组件运行' } },
             { path: 'releases', name: 'component-releases', component: () => import('@/views/component/tabs/ReleasesTab.vue'), meta: { title: '组件发布' } },
             { path: 'artifacts', name: 'component-artifacts', component: () => import('@/views/component/tabs/ArtifactsTab.vue'), meta: { title: '组件制品' } },
             { path: 'environments', name: 'component-environments', component: () => import('@/views/component/tabs/EnvironmentsTab.vue'), meta: { title: '组件环境' } },
@@ -58,7 +58,7 @@ const router = createRouter({
 
         // ---- 运行中心（唯一全局巡视入口，含 运行/发布 两视图）----
         // 两视图共用一个路由，切面靠 ?view= 承载（CONSOLE-UI-DESIGN.md 附 B N-13）。
-        { path: 'runs', component: () => import('@/views/RunCenterView.vue'), meta: { title: '运行中心' } },
+        { path: 'runs', component: () => import('@/views/RunCenterShell.vue'), meta: { title: '运行中心' } },
 
         // ---- 组织工作台（ACCESS-CONTROL §6，L2 守卫）----
         // /org/dashboard?org=<slug>：当前用户须为 <slug> 的 org_admin（userinfo.orgAdmins
@@ -68,8 +68,8 @@ const router = createRouter({
 
         // ---- 下钻路由（保持不变）----
         { path: 'pipelines/:id', component: () => import('@/views/PipelineEditorView.vue'), meta: { title: '流水线编排' } },
-        { path: 'pipelines/:id/runs', component: () => import('@/views/RunListView.vue'), meta: { title: '运行历史' } },
-        { path: 'pipelines/:pipelineId/runs/:runId', component: () => import('@/views/RunMonitorView.vue'), meta: { title: '运行监控' } },
+        { path: 'pipelines/:id/runs', component: () => import('@/views/RunListTab.vue'), meta: { title: '运行历史' } },
+        { path: 'pipelines/:pipelineId/runs/:runId', component: () => import('@/views/RunMonitorTab.vue'), meta: { title: '运行监控' } },
         { path: 'releases/:id', component: () => import('@/views/ReleaseDetailView.vue'), meta: { title: '灰度发布' } },
 
         // ---- 平台管理 ----

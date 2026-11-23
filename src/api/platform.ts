@@ -1,4 +1,4 @@
-import { http } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 
 /**
  * §5.1 变更窗口（平台级特性开关）。enabled=true 时仅允许窗口内触发新运行：
@@ -14,9 +14,9 @@ export interface ChangeWindow {
 
 export const platformApi = {
   getChangeWindow: () =>
-    http.get<{ data: ChangeWindow }>('/platform/settings/change-window').then((r) => r.data.data),
+    http.get<Envelope<ChangeWindow>>('/platform/settings/change-window').then(unwrapEnvelope),
   updateChangeWindow: (cw: ChangeWindow) =>
-    http.put<{ data: ChangeWindow }>('/platform/settings/change-window', cw).then((r) => r.data.data),
+    http.put<Envelope<ChangeWindow>>('/platform/settings/change-window', cw).then(unwrapEnvelope),
 }
 
 /** "HH:MM" → 当日分钟数；非法返回 NaN。 */

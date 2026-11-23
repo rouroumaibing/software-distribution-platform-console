@@ -4,19 +4,19 @@
 // 后端回落状态机（§7.12.6）。连接测试走 POST /environments/:id/test。
 import { reactive, ref, computed, watch, onMounted } from 'vue'
 import Modal from '@/components/Modal.vue'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import {
   environmentApi,
-  credentialApi,
+  parseTestReport,
   ENV_STATUS_META,
   ENV_ACCESS_LABEL,
   type Environment,
   type EnvironmentGroup,
   type EnvAccess,
   type EnvAccessConfig,
-  type Credential,
   type TestReport,
 } from '@/api/environment'
+import { credentialApi, type CredentialDTO } from '@/api/credential'
 import type { Target } from '@/api/target'
 import CredentialArea from './CredentialArea.vue'
 import ConnectionTest from './ConnectionTest.vue'
@@ -25,7 +25,7 @@ const props = defineProps<{
   env: Environment
   targets: Target[]
   groups: EnvironmentGroup[]
-  credentials: Credential[]
+  credentials: CredentialDTO[]
 }>()
 
 const emit = defineEmits<{
@@ -50,10 +50,10 @@ const saving = ref(false)
 const deleting = ref(false)
 const confirmDelete = ref(false)
 
-const credentials = ref<Credential[]>(props.credentials)
+const credentials = ref<CredentialDTO[]>(props.credentials)
 async function refreshCredentials() {
   try {
-    const r = await credentialApi.list(undefined, undefined, { page: 1, pageSize: 200 })
+    const r = await credentialApi.list({ page: 1, pageSize: 200 })
     credentials.value = r.items
   } catch {
     credentials.value = props.credentials
@@ -71,6 +71,8 @@ function onConfigUpdate(cfg: EnvAccessConfig) {
 }
 
 const testReport = ref<TestReport | null>(null)
+// 本次会话未运行连接测试时，回退展示 hub 落库的历史报告；关闭面板后本地 ref 会丢失。
+const storedReport = computed<TestReport | null>(() => parseTestReport(props.env.lastTestResult))
 const testing = ref(false)
 async function runTest() {
   testing.value = true
@@ -80,10 +82,10 @@ async function runTest() {
     draft.status = r.status
     draft.lastTestAt = r.testedAt
     draft.lastTestResult = JSON.stringify(r)
-    toast.ok('连接测试完成')
+    showToast('连接测试完成', 'info')
     emit('saved', { ...draft })
   } catch (e: any) {
-    toast.err('连接测试失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('连接测试失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     testing.value = false
   }
@@ -91,11 +93,11 @@ async function runTest() {
 
 async function save() {
   if (!draft.name.trim() || !draft.namespace.trim()) {
-    toast.err('名称与命名空间必填')
+    showToast('名称与命名空间必填', 'error')
     return
   }
   if (draft.access === 'agent' && !draft.targetId) {
-    toast.err('Agent 模式需选择接入目标')
+    showToast('Agent 模式需选择接入目标', 'error')
     return
   }
   saving.value = true
@@ -109,10 +111,10 @@ async function save() {
       access: draft.access,
       accessConfig: draft.accessConfig,
     })
-    toast.ok('配置已保存')
+    showToast('配置已保存', 'info')
     emit('saved', updated)
   } catch (e: any) {
-    toast.err('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     saving.value = false
   }
@@ -122,10 +124,10 @@ async function doDelete() {
   deleting.value = true
   try {
     await environmentApi.remove(draft.id)
-    toast.ok('环境已删除')
+    showToast('环境已删除', 'info')
     emit('deleted', draft.id)
   } catch (e: any) {
-    toast.err('删除失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('删除失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     deleting.value = false
     confirmDelete.value = false
@@ -219,7 +221,7 @@ async function doDelete() {
           {{ testing ? '测试中…' : '▷ 运行连接测试' }}
         </button>
       </h3>
-      <ConnectionTest :report="testReport" :running="testing" />
+      <ConnectionTest :report="testReport ?? storedReport" :running="testing" />
     </div>
 
     <div class="pfoot">

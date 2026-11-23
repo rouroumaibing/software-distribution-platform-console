@@ -11,7 +11,7 @@ import Modal from '@/components/Modal.vue'
 import TriggerRunDialog from '@/components/TriggerRunDialog.vue'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
 import { runApi } from '@/api/run'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import {
   isDeleteConfirmed,
   pickLatestRuns,
@@ -35,7 +35,7 @@ async function load() {
   loading.value = true
   try {
     const [p, runs] = await Promise.all([
-      pipelineApi.listByComponent(props.componentId, { page: 1, pageSize: 100 }),
+      pipelineApi.list({ componentId: props.componentId, page: 1, pageSize: 100 }),
       runApi
         .listAll({ page: 1, pageSize: 200, componentId: props.componentId })
         .catch(() => ({ items: [] as RunLike[], total: 0, page: 1, pageSize: 0 })),
@@ -114,7 +114,7 @@ function openCreate() {
 async function submitCreate() {
   const name = form.value.name.trim()
   if (!name) {
-    toast.err('请填写流水线名称')
+    showToast('请填写流水线名称', 'error')
     return
   }
   creating.value = true
@@ -126,13 +126,13 @@ async function submitCreate() {
       kind: form.value.kind,
       description: form.value.description.trim() || undefined,
     })
-    toast.ok('流水线已创建')
+    showToast('流水线已创建', 'info')
     createOpen.value = false
     // §6.1 C1：新建保存后**直接进编辑器**
     router.push(`/pipelines/${created.id}`)
   } catch (e: unknown) {
     const { message } = readErrorAxios(e)
-    toast.err('创建失败：' + message)
+    showToast('创建失败：' + message, 'error')
   } finally {
     creating.value = false
   }
@@ -169,7 +169,7 @@ async function submitDelete() {
   deleting.value = true
   try {
     await pipelineApi.remove(p.id)
-    toast.ok(`流水线「${p.name}」已删除（历史运行日志保留）`)
+    showToast(`流水线「${p.name}」已删除（历史运行日志保留）`, 'info')
     closeDelete()
     await load()
   } catch (e: unknown) {
@@ -181,7 +181,7 @@ async function submitDelete() {
       deleteConfirmText.value = ''
       verdict.value = v
     } else {
-      toast.err('删除失败：' + v.message)
+      showToast('删除失败：' + v.message, 'error')
     }
   } finally {
     deleting.value = false

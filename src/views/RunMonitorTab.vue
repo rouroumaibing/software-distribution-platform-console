@@ -7,7 +7,7 @@ import Modal from '@/components/Modal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { runApi, streamRunLogs, type PipelineRun, type TaskRun, type TaskRunLog } from '@/api/run'
 import { isRunCancellable, isTaskRerunnable } from '@/utils/run'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const route = useRoute()
 const pipelineId = route.params.pipelineId as string
@@ -178,7 +178,7 @@ const stageGroups = computed(() => {
 
 async function redispatch() {
   await runApi.redispatch(runId)
-  toast.ok('已重新投递')
+  showToast('已重新投递', 'info')
   await refresh()
 }
 
@@ -200,10 +200,10 @@ async function cancelRun() {
   cancelling.value = true
   try {
     await runApi.cancel(runId)
-    toast.ok('已发送取消请求')
+    showToast('已发送取消请求', 'info')
     await refresh()
   } catch (e: any) {
-    toast.err('取消失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('取消失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     cancelling.value = false
   }
@@ -213,10 +213,10 @@ async function cancelRun() {
 async function rerunTask(t: TaskRun) {
   try {
     await runApi.rerunTask(runId, t.taskName)
-    toast.ok(`已请求重跑 ${t.taskName}`)
+    showToast(`已请求重跑 ${t.taskName}`, 'info')
     await refresh()
   } catch (e: any) {
-    toast.err('重跑失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('重跑失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   }
 }
 
@@ -234,11 +234,11 @@ async function decide(approved: boolean) {
       approved,
       reason: approvalReason.value || undefined,
     })
-    toast.ok(approved ? '已批准' : '已拒绝')
+    showToast(approved ? '已批准' : '已拒绝', 'info')
     approvalModal.value = false
     await refresh()
   } catch (e: any) {
-    toast.err('提交失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('提交失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     approving.value = false
   }

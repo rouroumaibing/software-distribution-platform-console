@@ -1,4 +1,4 @@
-import { http, type Envelope } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 
 // BFF 认证端点（AUTH-ARCHITECTURE.md §7）。baseURL 已是 /api/v1，故路径用 /auth/*。
 // 浏览器不持 KC token；所有认证操作经 hub 的 /api/v1/auth/*，凭据靠 httpOnly
@@ -32,11 +32,11 @@ export interface IdentityProvider {
 export const authApi = {
   // 未登录态可读：登录页据 login 模式决定渲染（自研表单 vs 自动跳 KC）。
   authConfig: () =>
-    http.get<Envelope<AuthConfig>>('/auth/config').then((r) => r.data.data as AuthConfig),
+    http.get<Envelope<AuthConfig>>('/auth/config').then(unwrapEnvelope),
 
   // Flow B 入口：后端生成 KC auth URL + 持 PKCE verifier
   loginUrl: () =>
-    http.get<Envelope<LoginURLResult>>('/auth/login-url').then((r) => r.data.data as LoginURLResult),
+    http.get<Envelope<LoginURLResult>>('/auth/login-url').then(unwrapEnvelope),
 
   // Flow A 入口：password grant。200 = 会话已建；400 reasons[0]=UPDATE_PASSWORD = 强制改密；401 = 凭据无效
   login: (username: string, password: string) =>
@@ -55,20 +55,20 @@ export const authApi = {
   // ---- 平台管理：认证设置（realmsettings，需 platform-admin / user:manage）----
   // 切换协议层登录模式。切回 default 时若仍有 enabled 的 IDP → 409 拒绝。
   setLoginMode: (login: ProtocolLoginMode) =>
-    http.put<Envelope<{ login: ProtocolLoginMode }>>('/login', { login }).then((r) => r.data.data as { login: ProtocolLoginMode }),
+    http.put<Envelope<{ login: ProtocolLoginMode }>>('/login', { login }).then(unwrapEnvelope),
 
   // 身份提供商目录
   listIDP: () =>
-    http.get<Envelope<{ identityProviders: IdentityProvider[] }>>('/identityprovider').then((r) => r.data.data as { identityProviders: IdentityProvider[] }),
+    http.get<Envelope<{ identityProviders: IdentityProvider[] }>>('/identityprovider').then(unwrapEnvelope),
   getIDP: (alias: string) =>
-    http.get<Envelope<IdentityProvider>>(`/identityprovider/${encodeURIComponent(alias)}`).then((r) => r.data.data as IdentityProvider),
+    http.get<Envelope<IdentityProvider>>(`/identityprovider/${encodeURIComponent(alias)}`).then(unwrapEnvelope),
   createIDP: (idp: IdentityProvider) =>
-    http.post<Envelope<{ alias: string }>>('/identityprovider', idp).then((r) => r.data.data as { alias: string }),
+    http.post<Envelope<{ alias: string }>>('/identityprovider', idp).then(unwrapEnvelope),
   updateIDP: (alias: string, idp: IdentityProvider) =>
-    http.put<Envelope<{ alias: string }>>(`/identityprovider/${encodeURIComponent(alias)}`, idp).then((r) => r.data.data as { alias: string }),
+    http.put<Envelope<{ alias: string }>>(`/identityprovider/${encodeURIComponent(alias)}`, idp).then(unwrapEnvelope),
   deleteIDP: (alias: string) =>
     http.delete(`/identityprovider/${encodeURIComponent(alias)}`),
   // KC 支持的 provider 工厂 id 白名单（oidc / saml / cas / ...），供前端下拉校验。
   listIDPTypes: () =>
-    http.get<Envelope<{ types: string[] }>>('/identityprovider/types').then((r) => r.data.data as { types: string[] }),
+    http.get<Envelope<{ types: string[] }>>('/identityprovider/types').then(unwrapEnvelope),
 }

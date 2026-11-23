@@ -1,6 +1,5 @@
-import { http } from './http'
-import { createCrud, listPaged } from './crud'
-import type { Pagination } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
+import { createCrud, type CrudListOptions } from './crud'
 
 // §7.12 环境对接配置：环境数据与 hub 侧环境模型对齐（access / accessConfig /
 // status / groupId 均为后端新增字段，旧前端只有 targetId/namespace/envType）。
@@ -48,7 +47,7 @@ export interface Environment {
   accessConfig?: EnvAccessConfig
   status: EnvStatus
   lastTestAt?: string
-  lastTestResult?: string // JSON 字符串，前端解析为 TestReport
+  lastTestResult?: string // hub 落库的 JSON 字符串，用 parseTestReport 解析
   createdAt: string
   updatedAt?: string
 }
@@ -69,26 +68,15 @@ export interface TestReport {
   testedAt: string
 }
 
-// 凭据库（§7.12.3/§7.12.4）：明文只入不回显，读取一律返回 valueSet。
-export interface Credential {
-  id: string
-  name: string
-  type: 'kubeconfig' | 'ssh-key' | 'ssh-password' | 'basic'
-  scope?: string
-  scopeId?: string
-  valueSet: boolean // 是否已配置凭据（永远不返回明文）
-  createdAt: string
-  updatedAt: string
-}
-
-export interface KubeParseResult {
-  server: string
-  caPresent: boolean
-  insecureSkipTLS: boolean
-  authMethod: 'token' | 'client-cert' | 'basic' | 'none'
-  currentContext: string
-  defaultNamespace: string
-  errors: string[]
+/** lastTestResult 是 JSON 字符串（hub 暂存 API 形状，后端改造前前端负责解析）。 */
+export function parseTestReport(raw?: string): TestReport | null {
+  if (!raw) return null
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as TestReport) : null
+  } catch {
+    return null
+  }
 }
 
 // 环境分组（§7.3/§7.12）：组件下的环境归类，可为空（ungrouped 是合法状态）。
@@ -102,51 +90,56 @@ export interface EnvironmentGroup {
 }
 
 function httpPost<T>(path: string, payload?: unknown) {
-  return http.post<{ data: T }>(path, payload).then((r) => r.data.data as T)
+  return http.post<Envelope<T>>(path, payload).then(unwrapEnvelope)
 }
 
 function httpPut<T>(path: string, payload?: unknown) {
-  return http.put<{ data: T }>(path, payload).then((r) => r.data.data as T)
+  return http.put<Envelope<T>>(path, payload).then(unwrapEnvelope)
 }
 
-const crud = createCrud<Environment>('/environments')
+export interface EnvironmentListOptions extends CrudListOptions {
+  componentId?: string
+}
+
+const envCrud = createCrud<Environment>('/environments')
 
 export const environmentApi = {
-  ...crud,
-  listByComponent: (componentId: string, p?: Pagination) =>
-    listPaged<Environment>(`/components/${componentId}/environments`, p),
+  ...envCrud,
+  list: (options: EnvironmentListOptions = {}) =>
+    envCrud.list(
+      options.componentId
+        ? { ...options, path: `/components/${options.componentId}/environments` }
+        : options,
+    ),
   // 逐项连接测试（§7.12.5），返回维度清单并持久化到环境状态机。
   test: (id: string) => httpPost<TestReport>(`/environments/${id}/test`),
 }
 
-export const credentialApi = {
-  list: (scope?: string, scopeId?: string, p?: Pagination) => {
-    const q: Record<string, string> = {}
-    if (scope) q.scope = scope
-    if (scopeId) q.scopeId = scopeId
-    return listPaged<Credential>('/credentials', p, q)
-  },
-  create: (payload: { name: string; type: string; scope?: string; scopeId?: string; value: string }) =>
-    httpPost<Credential>('/credentials', payload),
-  // 粘贴 kubeconfig 后做结构预览（权威校验仍由 hub 侧完成）。
-  parseKubeconfig: (raw: string) => httpPost<KubeParseResult>('/credentials/parse-kubeconfig', { raw }),
+export interface EnvironmentGroupListOptions extends CrudListOptions {
+  componentId?: string
 }
 
+const groupCrud = createCrud<EnvironmentGroup>('/environment-groups')
+
 export const environmentGroupApi = {
-  listByComponent: (componentId: string, p?: Pagination) =>
-    listPaged<EnvironmentGroup>(`/components/${componentId}/environment-groups`, p),
+  ...groupCrud,
+  list: (options: EnvironmentGroupListOptions = {}) =>
+    groupCrud.list(
+      options.componentId
+        ? { ...options, path: `/components/${options.componentId}/environment-groups` }
+        : options,
+    ),
   create: (payload: { componentId: string; name: string; description?: string; orderIndex?: number }) =>
     httpPost<EnvironmentGroup>('/environment-groups', payload),
   update: (id: string, payload: Partial<EnvironmentGroup>) =>
     httpPut<EnvironmentGroup>(`/environment-groups/${id}`, payload),
-  remove: (id: string) => http.delete(`/environment-groups/${id}`),
 }
 
 // §7.12.6 环境状态机 → 树/面板上的状态点 + 文案。
-// 注意：未配置 与 已配置·未验证 在文档里都用「灰 unknown 点」，但文案不同。
+// 未配置用灰点、已配置·未验证用琥珀点，二者文案与色值都不同。
 export const ENV_STATUS_META: Record<EnvStatus, { label: string; dot: string }> = {
   unconfigured: { label: '未配置', dot: '#9aa0a6' },
-  configured_unverified: { label: '已配置·未验证', dot: '#9aa0a6' },
+  configured_unverified: { label: '已配置·未验证', dot: '#c9a227' },
   verified: { label: '验证通过', dot: '#1e8e3e' },
   failed: { label: '验证失败', dot: '#b06000' },
 }

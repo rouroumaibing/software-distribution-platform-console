@@ -13,7 +13,7 @@ import {
   type VariableGroup,
   type VariableGroupBinding,
 } from '@/api/variablegroup'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -33,19 +33,19 @@ onMounted(async () => {
   try {
     const [cfg, envList] = await Promise.all([
       componentApi.listConfigs(props.componentId),
-      environmentApi.listByComponent(props.componentId, { page: 1, pageSize: 100 }).catch(() => ({ items: [] as Environment[] })),
+      environmentApi.list({ componentId: props.componentId, page: 1, pageSize: 100 }).catch(() => ({ items: [] as Environment[] })),
     ])
-    configs.value = cfg?.items ?? (cfg as unknown as ComponentConfig[]) ?? []
+    configs.value = cfg.items
     envs.value = envList.items ?? []
     const perEnv = await Promise.all(
       envs.value.map((e) =>
-        credentialApi.list('environment' as never, e.id, { page: 1, pageSize: 100 } as never).catch(() => ({ items: [] as CredentialDTO[] })),
+        credentialApi.list({ scope: 'environment', scopeId: e.id, page: 1, pageSize: 100 }).catch(() => ({ items: [] as CredentialDTO[] })),
       ),
     )
-    secrets.value = perEnv.flatMap((r) => (r as { items?: CredentialDTO[] }).items ?? [])
+    secrets.value = perEnv.flatMap((r) => r.items)
     try {
-      const orgList = await orgApi.list({ page: 1, pageSize: 50 } as never)
-      orgs.value = ((orgList as { items?: Array<{ id: string; name: string }> }).items ?? []).map((o) => ({ id: o.id, name: o.name }))
+      const orgList = await orgApi.list({ page: 1, pageSize: 50 })
+      orgs.value = orgList.items.map((o) => ({ id: o.id, name: o.name }))
       if (orgs.value.length > 0) orgId.value = orgs.value[0].id
     } catch {
       /* org 不可见时变量组区降级为空态 */
@@ -75,10 +75,10 @@ const bindingOf = (gid: string) => bindings.value.find((b) => b.groupId === gid)
 async function bind(g: VariableGroup) {
   try {
     await variableGroupApi.bind(props.componentId, g.id)
-    toast.ok(`已绑定变量组「${g.name}」`)
+    showToast(`已绑定变量组「${g.name}」`, 'info')
     await loadBindings()
   } catch (e: any) {
-    toast.err('绑定失败：' + (e?.response?.data?.error ?? e?.message ?? ''))
+    showToast('绑定失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
   }
 }
 
@@ -87,10 +87,10 @@ async function unbind(g: VariableGroup) {
   if (!b) return
   try {
     await variableGroupApi.unbind(b.id)
-    toast.ok(`已解绑变量组「${g.name}」`)
+    showToast(`已解绑变量组「${g.name}」`, 'info')
     await loadBindings()
   } catch (e: any) {
-    toast.err('解绑失败：' + (e?.response?.data?.error ?? e?.message ?? ''))
+    showToast('解绑失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
   }
 }
 

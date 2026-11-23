@@ -1,0 +1,60 @@
+/* 平台管理各视图共享的表单/表格类：由 PlatformAdminView 薄壳一次性引入，
+   模态框经 Teleport 挂到 body，因此这些类作用于全局而非某个视图的 scoped 样式。 */
+.tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+.tab {
+  padding: 7px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
+  color: var(--text-sub); cursor: pointer; border: 1px solid transparent;
+}
+.tab:hover { background: var(--surface-2); color: var(--text); }
+.tab.active { background: var(--accent-soft); color: var(--accent); }
+.field { margin-bottom: 14px; }
+.field > label {
+  display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-sub);
+}
+.input {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--hairline);
+  border-radius: var(--radius-card); font-size: 13px; font-family: inherit;
+  background: var(--surface); color: var(--text);
+}
+.select {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--hairline);
+  border-radius: var(--radius-card); font-size: 13px; background: var(--surface); color: var(--text);
+}
+.field .hint { margin: 4px 0 0; font-size: 12px; color: var(--text-sub); }
+.seg { display: flex; gap: 8px; }
+.seg label {
+  border: 1px solid var(--hairline); border-radius: var(--radius-card);
+  padding: 6px 14px; cursor: pointer; font-size: 13px;
+}
+.seg label.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.muted { color: var(--text-sub); font-size: 12px; }
+.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.toolbar .spacer { flex: 1; }
+.h2 { font-size: 15px; font-weight: 700; }
+.kube-parse {
+  border: 1px solid var(--hairline); border-radius: var(--radius-card);
+  padding: 8px 12px; margin-top: 8px; font-size: 13px;
+}
+.kube-parse > div { display: flex; justify-content: space-between; padding: 2px 0; }
+.kube-parse code { font-size: 12px; word-break: break-all; }
+.parse-err { color: var(--failed-fg); font-size: 12px; margin: 6px 0 0; }
+.enroll-ok { font-size: 13px; line-height: 1.6; }
+.enroll-ok > b { color: var(--succeeded-fg); }
+.enroll-token {
+  margin: 8px 0; padding: 10px 12px; background: var(--term-bg); color: var(--term-fg);
+  border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-all;
+}
+.pw-row { display: flex; align-items: center; gap: 10px; }
+.pw-row > code {
+  flex: 1; padding: 10px 12px; background: var(--term-bg); color: var(--term-fg);
+  border-radius: 8px; font-size: 13px; letter-spacing: 1px; word-break: break-all;
+}
+.pw-row > select { flex: 1; }
+.row-actions { white-space: nowrap; }
+.row-actions a { margin-right: 12px; color: var(--accent); cursor: pointer; }
+.action-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.action-group { border: 1px solid var(--hairline); border-radius: var(--radius-card); padding: 10px 12px; }
+.action-group-title { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 6px; }
+.action-check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; }
+.action-check code { background: var(--accent-soft); border-radius: 4px; padding: 0 5px; font-size: 12px; }

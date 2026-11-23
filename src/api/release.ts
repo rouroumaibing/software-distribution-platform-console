@@ -23,5 +23,5 @@ export const releaseApi = {
       .get<Envelope<PagedData<RolloutRun>>>('/releases', {
         params: { pipelineRunId, scope: 'global', page: 1, pageSize: 50 },
       })
-      .then((r) => r.data.data?.items ?? []),
+      .then((r) => r.data.data.items),
 }

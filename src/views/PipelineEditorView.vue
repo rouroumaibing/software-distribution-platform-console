@@ -22,7 +22,7 @@ import {
   type PipelineStage,
   type PipelineTaskTemplate,
 } from '@/api/pipeline'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import {
   buildPipelineRequest,
   circled,
@@ -189,16 +189,16 @@ function openEditTask(t: PipelineTaskTemplate) {
 async function removeTask(t: PipelineTaskTemplate) {
   try {
     await pipelineApi.deleteTask(t.id)
-    toast.ok('子任务已删除')
+    showToast('子任务已删除', 'info')
     await load()
   } catch (e: unknown) {
-    toast.err('删除失败：' + readErrorAxios(e).message)
+    showToast('删除失败：' + readErrorAxios(e).message, 'error')
   }
 }
 
 async function addStage() {
   if (!stageName.value.trim()) {
-    toast.err('请填写阶段名称')
+    showToast('请填写阶段名称', 'error')
     return
   }
   try {
@@ -207,22 +207,22 @@ async function addStage() {
       sequence: stages.value.length + 1,
       executionMode: 'parallel',
     })
-    toast.ok('阶段已创建')
+    showToast('阶段已创建', 'info')
     stageModal.value = false
     stageName.value = ''
     await load()
   } catch (e: unknown) {
-    toast.err('创建失败：' + readErrorAxios(e).message)
+    showToast('创建失败：' + readErrorAxios(e).message, 'error')
   }
 }
 
 async function removeStage(s: PipelineStage) {
   try {
     await pipelineApi.deleteStage(s.id)
-    toast.ok('阶段已删除')
+    showToast('阶段已删除', 'info')
     await load()
   } catch (e: unknown) {
-    toast.err('删除失败：' + readErrorAxios(e).message)
+    showToast('删除失败：' + readErrorAxios(e).message, 'error')
   }
 }
 
@@ -294,11 +294,11 @@ async function commitSave() {
         if (t.displayOrder !== j + 1) await pipelineApi.updateTask(t.id, { displayOrder: j + 1 })
       }
     }
-    toast.ok('流水线已保存')
+    showToast('流水线已保存', 'info')
     previewOpen.value = false
     await load()
   } catch (e: unknown) {
-    toast.err('保存失败：' + readErrorAxios(e).message)
+    showToast('保存失败：' + readErrorAxios(e).message, 'error')
   } finally {
     saving.value = false
   }
@@ -326,7 +326,7 @@ async function submitDelete() {
   deleting.value = true
   try {
     await pipelineApi.remove(pipelineId)
-    toast.ok(`流水线「${meta.value.name}」已删除（历史运行日志保留）`)
+    showToast(`流水线「${meta.value.name}」已删除（历史运行日志保留）`, 'info')
     deleteOpen.value = false
     router.push(`/components/${componentId.value ?? ''}?tab=pipelines`)
   } catch (e: unknown) {
@@ -336,7 +336,7 @@ async function submitDelete() {
       deleteOpen.value = false
       verdict.value = v
     } else {
-      toast.err('删除失败：' + v.message)
+      showToast('删除失败：' + v.message, 'error')
     }
   } finally {
     deleting.value = false

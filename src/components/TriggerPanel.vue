@@ -7,7 +7,7 @@
 import { ref, watch } from 'vue'
 import Modal from './Modal.vue'
 import { triggerApi, type PipelineTrigger, type TriggerSpec, type TriggerType } from '@/api/trigger'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import { readErrorAxios } from '@/utils/pipeline'
 
 const props = defineProps<{ open: boolean; pipelineId: string }>()
@@ -51,7 +51,7 @@ async function load() {
     const res = await triggerApi.list(props.pipelineId, { page: 1, pageSize: 100 })
     items.value = res.items
   } catch (e) {
-    toast.err('触发器列表加载失败：' + readErrorAxios(e).message)
+    showToast('触发器列表加载失败：' + readErrorAxios(e).message, 'error')
   } finally {
     loading.value = false
   }
@@ -104,12 +104,12 @@ async function submitCreate() {
     })
     // webhook 签名仅展示一次 —— 拿到就亮出来，用户复制后无法再看。
     revealedToken.value = res.token
-    toast.ok('触发器已创建')
+    showToast('触发器已创建', 'info')
     creating.value = false
     resetForm()
     await load()
   } catch (e) {
-    toast.err('创建失败：' + readErrorAxios(e).message)
+    showToast('创建失败：' + readErrorAxios(e).message, 'error')
   } finally {
     saving.value = false
   }
@@ -124,7 +124,7 @@ async function toggle(trig: PipelineTrigger) {
     })
     await load()
   } catch (e) {
-    toast.err('启停失败：' + readErrorAxios(e).message)
+    showToast('启停失败：' + readErrorAxios(e).message, 'error')
   }
 }
 
@@ -133,7 +133,7 @@ async function rotate(trig: PipelineTrigger) {
     revealedToken.value = await triggerApi.rotate(props.pipelineId, trig.id)
     await load()
   } catch (e) {
-    toast.err('轮换失败：' + readErrorAxios(e).message)
+    showToast('轮换失败：' + readErrorAxios(e).message, 'error')
   }
 }
 
@@ -141,10 +141,10 @@ async function remove(trig: PipelineTrigger) {
   if (!window.confirm(`删除触发器「${trig.name}」？`)) return
   try {
     await triggerApi.remove(props.pipelineId, trig.id)
-    toast.ok('触发器已删除')
+    showToast('触发器已删除', 'info')
     await load()
   } catch (e) {
-    toast.err('删除失败：' + readErrorAxios(e).message)
+    showToast('删除失败：' + readErrorAxios(e).message, 'error')
   }
 }
 

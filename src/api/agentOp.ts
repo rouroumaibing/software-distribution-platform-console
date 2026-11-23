@@ -1,5 +1,4 @@
-import { http } from './http'
-import type { Envelope, PagedData, Pagination } from './http'
+import { http, unwrapEnvelope, type Envelope, type PagedData, type Pagination } from './http'
 import {
   agentOpStatusLabel,
   agentOpTypeLabel,
@@ -18,39 +17,39 @@ export { agentOpStatusLabel, agentOpTypeLabel, isTerminalStatus, parseSSERawEven
 
 export const agentOpApi = {
   get(id: string) {
-    return http.get<Envelope<AgentOp>>(`/agent-ops/${id}`).then((r) => r.data.data as AgentOp)
+    return http.get<Envelope<AgentOp>>(`/agent-ops/${id}`).then(unwrapEnvelope)
   },
   listByTarget(targetId: string, p?: Pagination) {
     return http
       .get<Envelope<PagedData<AgentOp>>>(`/targets/${targetId}/agent-ops`, { params: p })
-      .then((r) => r.data.data as PagedData<AgentOp>)
+      .then(unwrapEnvelope)
   },
   // 直连执行（§9.5）：command 与 script 至少填一个。
   exec(envId: string, body: { command?: string; script?: string }) {
-    return http.post<Envelope<AgentOp>>(`/environments/${envId}/exec`, body).then((r) => r.data.data as AgentOp)
+    return http.post<Envelope<AgentOp>>(`/environments/${envId}/exec`, body).then(unwrapEnvelope)
   },
   // 接入编排（§9.9）：向目标排队一次 runner 安装 / 升级（版本取版本矩阵）。
   install(targetId: string) {
-    return http.post<Envelope<AgentOp>>(`/targets/${targetId}/install`).then((r) => r.data.data as AgentOp)
+    return http.post<Envelope<AgentOp>>(`/targets/${targetId}/install`).then(unwrapEnvelope)
   },
   upgrade(targetId: string) {
-    return http.post<Envelope<AgentOp>>(`/targets/${targetId}/upgrade`).then((r) => r.data.data as AgentOp)
+    return http.post<Envelope<AgentOp>>(`/targets/${targetId}/upgrade`).then(unwrapEnvelope)
   },
   // B4 平台自升级审批流：平台级台账（可选 ?status= 过滤，审批中心用 pending_approval）。
   list(status?: string) {
     const params = status ? { status } : undefined
     return http
       .get<Envelope<PagedData<AgentOp>>>(`/agent-ops`, { params })
-      .then((r) => r.data.data as PagedData<AgentOp>)
+      .then(unwrapEnvelope)
   },
   // 审批/拒绝（要求平台级 ops:manage；拒绝可带 reason）。
   approve(id: string) {
-    return http.post<Envelope<{ id: string; status: string }>>(`/agent-ops/${id}/approve`).then((r) => r.data.data)
+    return http.post<Envelope<{ id: string; status: string }>>(`/agent-ops/${id}/approve`).then(unwrapEnvelope)
   },
   reject(id: string, reason?: string) {
     return http
       .post<Envelope<{ id: string; status: string }>>(`/agent-ops/${id}/reject`, reason ? { reason } : {})
-      .then((r) => r.data.data)
+      .then(unwrapEnvelope)
   },
 }
 

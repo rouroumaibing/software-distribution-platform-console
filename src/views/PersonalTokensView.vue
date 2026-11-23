@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { http } from '@/api/http'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 /**
  * §6.4 访问令牌（PAT，S-1 裁定）：明文仅创建时展示一次；列表掩码；
@@ -61,7 +61,7 @@ async function create() {
 async function doRevoke() {
   if (!revokeTarget.value) return
   await http.delete(`/me/tokens/${revokeTarget.value.id}`)
-  toast.ok(`令牌「${revokeTarget.value.name}」已吊销`)
+  showToast(`令牌「${revokeTarget.value.name}」已吊销`, 'info')
   revokeTarget.value = null
   await load()
 }

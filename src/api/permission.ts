@@ -1,6 +1,5 @@
-import { http } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 import { createCrud } from './crud'
-import type { Envelope } from './http'
 
 // 用户/组目录（N-34）：经 hub 代理 Keycloak Admin REST（/keycloak/users、
 // /keycloak/groups），挂平台级 user:manage。KC 未配置时这些端点不存在，
@@ -35,28 +34,28 @@ export const directoryApi = {
     list: (search = '') =>
       http
         .get<Envelope<KCUser[]>>('/keycloak/users', { params: search ? { search } : {} })
-        .then((r) => r.data.data ?? []),
+        .then(unwrapEnvelope),
     create: (payload: { username: string; email?: string; initialPassword?: string }) =>
       http
         .post<Envelope<CreateUserResult>>('/keycloak/users', payload)
-        .then((r) => r.data.data),
+        .then(unwrapEnvelope),
     update: (id: string, payload: { enabled?: boolean; email?: string }) =>
       http.put(`/keycloak/users/${id}`, payload),
     resetPassword: (id: string, password?: string) =>
       http
         .put<Envelope<{ temporary: boolean; password: string }>>(`/keycloak/users/${id}/password`,
           password ? { password } : {})
-        .then((r) => r.data.data),
+        .then(unwrapEnvelope),
   },
   groups: {
     list: (search = '') =>
       http
         .get<Envelope<KCGroup[]>>('/keycloak/groups', { params: search ? { search } : {} })
-        .then((r) => r.data.data ?? []),
+        .then(unwrapEnvelope),
     create: (name: string) =>
-      http.post<Envelope<KCGroup>>('/keycloak/groups', { name }).then((r) => r.data.data),
+      http.post<Envelope<KCGroup>>('/keycloak/groups', { name }).then(unwrapEnvelope),
     listMembers: (id: string) =>
-      http.get<Envelope<KCUser[]>>(`/keycloak/groups/${id}/members`).then((r) => r.data.data ?? []),
+      http.get<Envelope<KCUser[]>>(`/keycloak/groups/${id}/members`).then(unwrapEnvelope),
     addMember: (id: string, userId: string) =>
       http.put(`/keycloak/groups/${id}/members/${userId}`),
     removeMember: (id: string, userId: string) =>
@@ -133,15 +132,16 @@ export const permissionApi = {
   // V1 角色是种子数据(Viewer/Editor/Admin),只读,没有增删改接口。
   // ⚠️ 不可用于新建绑定（`component_role_bindings` 无 role_id 列，D3）。
   roles: {
-    list: () => http.get<{ data: Role[] }>('/roles').then((r) => r.data.data),
+    list: () => http.get<Envelope<Role[]>>('/roles').then(unwrapEnvelope),
   },
 
   // §7 组件角色(component_roles):内置 viewer/editor/approver/admin + 组织自定义。
   // 绑定选择器使用这一组；写端点（create/update/remove）需要平台级 user:manage，
   // 故挂在「平台管理 → 用户与平台权限」里管理（与平台角色同级）。
   componentRoles: {
-    list: () => http.get<{ data: ComponentRole[] }>('/component-roles').then((r) => r.data.data),
     ...createCrud<ComponentRole>('/component-roles'),
+    // handler 直接返回数组，不分页，故显式覆盖工厂的 list。
+    list: () => http.get<Envelope<ComponentRole[]>>('/component-roles').then(unwrapEnvelope),
   },
 
   bindings: {
@@ -151,12 +151,12 @@ export const permissionApi = {
       payload: { subjectType: 'user' | 'group'; subjectId: string; componentRoleId: string },
     ) =>
       http
-        .post<{ data: ComponentRoleBinding }>(`/components/${componentId}/role-bindings`, payload)
-        .then((r) => r.data.data),
+        .post<Envelope<ComponentRoleBinding>>(`/components/${componentId}/role-bindings`, payload)
+        .then(unwrapEnvelope),
     listByComponent: (componentId: string) =>
       http
-        .get<{ data: ComponentRoleBinding[] }>(`/components/${componentId}/role-bindings`)
-        .then((r) => r.data.data),
+        .get<Envelope<ComponentRoleBinding[]>>(`/components/${componentId}/role-bindings`)
+        .then(unwrapEnvelope),
     remove: (id: string) => http.delete(`/role-bindings/${id}`),
   },
 
@@ -164,8 +164,7 @@ export const permissionApi = {
   // list 单独写（handler 直接返回数组，无分页信封）。
   platformRoles: {
     ...createCrud<PlatformRole>('/platform-roles'),
-    list: () =>
-      http.get<Envelope<PlatformRole[]>>('/platform-roles').then((r) => r.data.data ?? []),
+    list: () => http.get<Envelope<PlatformRole[]>>('/platform-roles').then(unwrapEnvelope),
   },
 
   // 平台级绑定：只有 GET/POST/DELETE（改角色 = 删后重建，handler 无 Update）。
@@ -173,7 +172,7 @@ export const permissionApi = {
     list: () =>
       http
         .get<Envelope<PlatformRoleBinding[]>>('/platform-role-bindings')
-        .then((r) => r.data.data ?? []),
+        .then(unwrapEnvelope),
     create: (
       payload: {
         subjectType: 'user' | 'group'
@@ -184,7 +183,7 @@ export const permissionApi = {
     ) =>
       http
         .post<Envelope<PlatformRoleBinding>>('/platform-role-bindings', payload)
-        .then((r) => r.data.data as PlatformRoleBinding),
+        .then(unwrapEnvelope),
     remove: (id: string) => http.delete(`/platform-role-bindings/${id}`),
   },
 }

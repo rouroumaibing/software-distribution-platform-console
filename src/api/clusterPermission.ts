@@ -1,7 +1,7 @@
 // 集群权限（ACCESS-CONTROL §7 / §8）：K8s RBAC 授权层管理端点。
 // hub 侧 /api/v1/cluster-permissions/* —— 创建/列出/吊销/删除集群角色绑定，
 // 以及 User 主体的 kubeconfig 签发（CSR）与轮换（吊销 = 换 subject）。
-import { http, type Envelope } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 
 export type ClusterSubjectKind = 'user' | 'group' | 'org'
 
@@ -46,20 +46,20 @@ export const clusterPermissionApi = {
   list(): Promise<ClusterBinding[]> {
     return http
       .get<Envelope<{ items: ClusterBinding[] }>>('/cluster-permissions')
-      .then((r) => r.data.data?.items ?? [])
+      .then((r) => r.data.data.items)
   },
   get(id: string): Promise<ClusterBinding> {
-    return http.get<Envelope<ClusterBinding>>(`/cluster-permissions/${id}`).then((r) => r.data.data!)
+    return http.get<Envelope<ClusterBinding>>(`/cluster-permissions/${id}`).then(unwrapEnvelope)
   },
   create(input: CreateClusterPermissionInput): Promise<CreateClusterPermissionResult> {
     return http
       .post<Envelope<CreateClusterPermissionResult>>('/cluster-permissions', input)
-      .then((r) => r.data.data!)
+      .then(unwrapEnvelope)
   },
   revoke(id: string): Promise<{ binding: ClusterBinding; kubeconfig?: string }> {
     return http
       .post<Envelope<{ binding: ClusterBinding; kubeconfig?: string }>>(`/cluster-permissions/${id}/revoke`)
-      .then((r) => r.data.data!)
+      .then(unwrapEnvelope)
   },
   remove(id: string): Promise<void> {
     return http.delete(`/cluster-permissions/${id}`).then(() => undefined)

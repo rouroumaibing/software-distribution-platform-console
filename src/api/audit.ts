@@ -1,4 +1,4 @@
-import { http } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 
 // 审计日志读端点（STATUS #19 + ui-12 5.4 组件级审计下沉，hub GET /audit-logs
 // 消费端）。写入由 hub AuditMiddleware 独占（业务 handler 从不直写）；读端点
@@ -62,13 +62,13 @@ function clean(f: AuditLogFilter): Record<string, string> {
 
 export const auditApi = {
   list: (f: AuditLogFilter = {}) =>
-    http.get<{ data: AuditLog[] }>('/audit-logs', { params: clean(f) }).then((r) => r.data.data ?? []),
+    http.get<Envelope<AuditLog[]>>('/audit-logs', { params: clean(f) }).then(unwrapEnvelope),
   /** 组件审计 Tab 专用：403 不跳 Forbidden 页，由调用方内联呈现锁态。 */
   listForComponent: (componentId: string, limit = 100) =>
     http
-      .get<{ data: AuditLog[] }>('/audit-logs', {
+      .get<Envelope<AuditLog[]>>('/audit-logs', {
         params: clean({ componentId, limit }),
         skip403Redirect: true,
       })
-      .then((r) => r.data.data ?? []),
+      .then(unwrapEnvelope),
 }

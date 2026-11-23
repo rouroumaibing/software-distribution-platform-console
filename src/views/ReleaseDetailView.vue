@@ -8,7 +8,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import HighRiskConfirm from '@/components/HighRiskConfirm.vue'
 import { runApi, type PipelineRun, type TaskRun } from '@/api/run'
 import { releaseApi, type RolloutRun } from '@/api/release'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const route = useRoute()
 const runId = route.params.id as string
@@ -85,7 +85,7 @@ const RISK_DESC: Record<string, string> = {
 function control(action: 'pause' | 'promote' | 'rollback') {
   const task = controlTarget.value
   if (!task) {
-    toast.err('没有进行中的发布任务可控制')
+    showToast('没有进行中的发布任务可控制', 'error')
     return
   }
   if (action === 'pause') {
@@ -99,16 +99,16 @@ function control(action: 'pause' | 'promote' | 'rollback') {
 async function doControl(action: 'pause' | 'promote' | 'rollback', audit?: { reason?: string; ticket?: string }) {
   const task = controlTarget.value
   if (!task) {
-    toast.err('没有进行中的发布任务可控制')
+    showToast('没有进行中的发布任务可控制', 'error')
     return
   }
   controlling.value = true
   try {
     await runApi.rollout(runId, task.taskName, action, audit)
-    toast.ok(`已下发${ACTION_LABEL[action]}指令到 ${task.taskName}`)
+    showToast(`已下发${ACTION_LABEL[action]}指令到 ${task.taskName}`, 'info')
     await pollOnce()
   } catch (e) {
-    toast.err(e instanceof Error ? e.message : `${ACTION_LABEL[action]}指令下发失败`)
+    showToast(e instanceof Error ? e.message : `${ACTION_LABEL[action]}指令下发失败`, 'error')
   } finally {
     controlling.value = false
   }

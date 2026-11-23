@@ -13,7 +13,7 @@ import {
   type PipelineVersionDiff,
   type PipelineVersionSummary,
 } from '@/api/pipeline'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import {
   changeClass,
   changeLabel,
@@ -91,14 +91,14 @@ async function load() {
 
 async function runDiff(from: number | null, to: number | null) {
   if (from === null || to === null) {
-    toast.err('请选择要对比的两个版本')
+    showToast('请选择要对比的两个版本', 'error')
     return
   }
   diffing.value = true
   try {
     diff.value = await pipelineApi.diffVersions(props.pipelineId, to, from)
   } catch (e: unknown) {
-    toast.err('对比失败：' + readErrorAxios(e).message)
+    showToast('对比失败：' + readErrorAxios(e).message, 'error')
   } finally {
     diffing.value = false
   }
@@ -126,7 +126,7 @@ async function togglePreview(v: PipelineVersionSummary) {
     }))
     previewOf.value = v.version
   } catch (e: unknown) {
-    toast.err('读取版本失败：' + readErrorAxios(e).message)
+    showToast('读取版本失败：' + readErrorAxios(e).message, 'error')
   }
 }
 
@@ -135,12 +135,12 @@ async function confirmRollback() {
   rolling.value = true
   try {
     const res = await pipelineApi.rollbackVersion(props.pipelineId, rollbackTarget.value)
-    toast.ok(`已回滚到 v${res.restoredVersion}（记为 v${res.newVersion}）`)
+    showToast(`已回滚到 v${res.restoredVersion}（记为 v${res.newVersion}）`, 'info')
     rollbackTarget.value = null
     emit('rolled-back')
     await load()
   } catch (e: unknown) {
-    toast.err('回滚失败：' + readErrorAxios(e).message)
+    showToast('回滚失败：' + readErrorAxios(e).message, 'error')
   } finally {
     rolling.value = false
   }

@@ -5,7 +5,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import { installPaletteShortcut } from '@/composables/useGlobalSearch'
-import { toasts } from '@/utils/toast'
+import ToastHost from '@/components/ToastHost.vue'
 
 let uninstallShortcut: (() => void) | undefined
 
@@ -21,9 +21,5 @@ onBeforeUnmount(() => {
 <template>
   <router-view />
   <CommandPalette />
-  <div class="toast-host">
-    <div v-for="t in toasts" :key="t.id" class="toast" :class="{ error: t.kind === 'error' }">
-      {{ t.text }}
-    </div>
-  </div>
+  <ToastHost />
 </template>

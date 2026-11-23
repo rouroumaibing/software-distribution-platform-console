@@ -6,7 +6,7 @@ import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { credentialApi, type CredentialDTO, type CredentialInput, type KubeParseResult } from '@/api/credential'
 import { CREDENTIAL_SCOPE_OPTIONS, CREDENTIAL_TYPE_OPTIONS, credentialScopeLabel, credentialTypeLabel } from '@/utils/credential'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const creds = ref<CredentialDTO[]>([])
 const total = ref(0)
@@ -25,11 +25,11 @@ const typeOptions = CREDENTIAL_TYPE_OPTIONS
 async function load() {
   loading.value = true
   try {
-    const p = await credentialApi.list(undefined, undefined, { page: 1, pageSize: 100 })
+    const p = await credentialApi.list({ page: 1, pageSize: 100 })
     creds.value = p.items
     total.value = p.total
   } catch (e) {
-    toast.err('加载凭据失败：' + msg(e))
+    showToast('加载凭据失败：' + msg(e), 'error')
   } finally {
     loading.value = false
   }
@@ -72,12 +72,12 @@ function openRotate(c: CredentialDTO) {
 
 async function save() {
   if (!form.name.trim()) {
-    toast.err('请填写名称')
+    showToast('请填写名称', 'error')
     return
   }
   // 轮转模式必须提供新值：留空 = 保留旧密文，等于没轮转。
   if (rotateMode.value && !form.value.trim()) {
-    toast.err('轮转需填写新凭据值')
+    showToast('轮转需填写新凭据值', 'error')
     return
   }
   saving.value = true
@@ -92,11 +92,11 @@ async function save() {
     if (form.value.trim()) payload.value = form.value
     if (editId.value) await credentialApi.update(editId.value, payload)
     else await credentialApi.create(payload)
-    toast.ok(editId.value ? '已更新凭据' : '已创建凭据')
+    showToast(editId.value ? '已更新凭据' : '已创建凭据', 'info')
     modal.value = false
     await load()
   } catch (e) {
-    toast.err('保存失败：' + msg(e))
+    showToast('保存失败：' + msg(e), 'error')
   } finally {
     saving.value = false
   }
@@ -106,10 +106,10 @@ async function remove(c: CredentialDTO) {
   if (!window.confirm(`删除凭据「${c.name}」？引用它的目标/环境将失去该凭据。`)) return
   try {
     await credentialApi.remove(c.id)
-    toast.ok('已删除')
+    showToast('已删除', 'info')
     await load()
   } catch (e) {
-    toast.err('删除失败：' + msg(e))
+    showToast('删除失败：' + msg(e), 'error')
   }
 }
 

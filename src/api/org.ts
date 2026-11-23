@@ -1,5 +1,5 @@
-import { createCrud, listPaged } from './crud'
-import type { Pagination } from './http'
+import { createCrud } from './crud'
+import { unwrapEnvelope, type Envelope } from './http'
 
 export interface Org {
   id: string
@@ -20,9 +20,8 @@ const crud = createCrud<Org>('/orgs')
 
 export const orgApi = {
   ...crud,
-  list: (p?: Pagination) => listPaged<Org>('/orgs', p),
   getServiceTree: (orgId: string) =>
     import('./http').then(({ http }) =>
-      http.get<{ data: ServiceTree }>(`/orgs/${orgId}/service-tree`).then((r) => r.data.data),
+      http.get<Envelope<ServiceTree>>(`/orgs/${orgId}/service-tree`).then(unwrapEnvelope),
     ),
 }

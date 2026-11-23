@@ -1,4 +1,4 @@
-import { http } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 
 export interface Notification {
   id: string
@@ -21,14 +21,7 @@ export interface NotificationList {
 // markRead 请求 404/503，前端自动回退 localStorage 游标。
 export const notificationApi = {
   list: (): Promise<NotificationList> =>
-    http.get<{ data: NotificationList }>('/notifications').then((r) => {
-      const payload = r.data?.data
-      return {
-        data: Array.isArray(payload?.data) ? payload.data : [],
-        total: typeof payload?.total === 'number' ? payload.total : 0,
-        unreadCount: typeof payload?.unreadCount === 'number' ? payload.unreadCount : undefined,
-      }
-    }),
+    http.get<Envelope<NotificationList>>('/notifications').then((r) => r.data.data),
   markRead: (readAt?: string) =>
     http.post('/notifications/read-mark', readAt ? { readAt } : {}).catch(() => undefined),
 }
@@ -46,9 +39,9 @@ export interface Subscription {
 
 export const subscriptionApi = {
   get: () =>
-    http.get<{ data: Subscription }>('/notifications/subscription').then((r) => r.data.data),
+    http.get<Envelope<Subscription>>('/notifications/subscription').then(unwrapEnvelope),
   update: (sub: Subscription) =>
-    http.put<{ data: Subscription }>('/notifications/subscription', sub).then((r) => r.data.data),
+    http.put<Envelope<Subscription>>('/notifications/subscription', sub).then(unwrapEnvelope),
 }
 
 export const SUBSCRIPTION_EVENTS: Array<{ key: SubscriptionEvent; label: string }> = [

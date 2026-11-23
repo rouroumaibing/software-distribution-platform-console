@@ -42,7 +42,7 @@ import {
   type LazyState,
   type TreeRowLike,
 } from '@/utils/tree'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import { artifactApi, type Artifact } from '@/api/artifact'
 
 // ---- §6.2 第二视图：跨组件制品检索 ----
@@ -182,11 +182,11 @@ async function toggleNode(node: TreeNode) {
   node.error = undefined
   try {
     if (node.kind === 'org') {
-      const page = await catalogApi.listByOrg(node.id, PAGE)
+      const page = await catalogApi.list({ ...PAGE, orgId: node.id })
       node.children = page.items.map(toServiceNode)
       node.total = page.total
     } else {
-      const page = await componentApi.listByService(node.id, PAGE)
+      const page = await componentApi.list({ ...PAGE, serviceId: node.id })
       node.children = page.items.map((c) => ({
         id: c.id,
         name: c.name,
@@ -483,19 +483,19 @@ function onOrgChange(e: Event) {
 // ---------------------------------------------------------------------------
 async function createOrg() {
   if (!orgForm.value.name.trim() || !orgForm.value.slug.trim()) {
-    toast.err('组织名称与标识（slug）均必填')
+    showToast('组织名称与标识（slug）均必填', 'error')
     return
   }
   orgCreating.value = true
   try {
     const org = await orgApi.create({ name: orgForm.value.name.trim(), slug: orgForm.value.slug.trim() })
-    toast.ok(`组织「${org.name}」已创建（服务树自动生成）`)
+    showToast(`组织「${org.name}」已创建（服务树自动生成）`, 'info')
     orgDialog.value = false
     await loadOrgs()
     orgId.value = ''
     await switchOrg(org.id)
   } catch (e: any) {
-    toast.err('创建失败：' + errText(e))
+    showToast('创建失败：' + errText(e), 'error')
   } finally {
     orgCreating.value = false
   }
@@ -509,14 +509,14 @@ async function openServiceDialog() {
     serviceTreeId.value = tree.id
     serviceDialog.value = true
   } catch (e: any) {
-    toast.err('无法获取服务树：' + errText(e))
+    showToast('无法获取服务树：' + errText(e), 'error')
   }
 }
 
 async function createService() {
   if (!serviceTreeId.value) return
   if (!serviceForm.value.key.trim() || !serviceForm.value.name.trim()) {
-    toast.err('服务 Key 与名称必填')
+    showToast('服务 Key 与名称必填', 'error')
     return
   }
   serviceCreating.value = true
@@ -528,13 +528,13 @@ async function createService() {
       ownerTeam: serviceForm.value.ownerTeam.trim() || undefined,
       description: serviceForm.value.description.trim() || undefined,
     })
-    toast.ok(`服务「${s.name}」已创建`)
+    showToast(`服务「${s.name}」已创建`, 'info')
     serviceDialog.value = false
     await reloadOrgServices(orgId.value)
     const node = findNode(roots.value, s.id)
     if (node) selectRow(node)
   } catch (e: any) {
-    toast.err('创建失败：' + errText(e))
+    showToast('创建失败：' + errText(e), 'error')
   } finally {
     serviceCreating.value = false
   }
@@ -544,7 +544,7 @@ async function createComponent() {
   const svc = selected.value?.service
   if (!svc) return
   if (!compForm.value.key.trim() || !compForm.value.name.trim() || !compForm.value.repoUrl.trim()) {
-    toast.err('组件 Key、名称与仓库地址必填')
+    showToast('组件 Key、名称与仓库地址必填', 'error')
     return
   }
   compCreating.value = true
@@ -558,7 +558,7 @@ async function createComponent() {
       language: compForm.value.language.trim() || undefined,
       description: compForm.value.description.trim() || undefined,
     })
-    toast.ok(`组件「${c.name}」已创建`)
+    showToast(`组件「${c.name}」已创建`, 'info')
     compDialog.value = false
     // 只重取受影响的那一个服务，而不是整棵树。
     const node = findNode(roots.value, svc.id)
@@ -569,7 +569,7 @@ async function createComponent() {
       if (created) selectRow(created)
     }
   } catch (e: any) {
-    toast.err('创建失败：' + errText(e))
+    showToast('创建失败：' + errText(e), 'error')
   } finally {
     compCreating.value = false
   }
@@ -644,7 +644,7 @@ async function confirmDelete() {
 
     removeNodeFromTree(node)
     if (selected.value?.id === node.id) selected.value = undefined
-    toast.ok(`已删除${kindLabel(node.kind)}「${node.name}」`)
+    showToast(`已删除${kindLabel(node.kind)}「${node.name}」`, 'info')
     deleteTarget.value = undefined
   } catch (e: any) {
     if (e?.response?.status === 409) {
@@ -652,7 +652,7 @@ async function confirmDelete() {
       // 不自动关弹窗（关了就看不到原因了）。
       deleteBlockedReasons.value = blockedReasons(e)
     } else {
-      toast.err('删除失败：' + errText(e))
+      showToast('删除失败：' + errText(e), 'error')
       deleteTarget.value = undefined
     }
   } finally {

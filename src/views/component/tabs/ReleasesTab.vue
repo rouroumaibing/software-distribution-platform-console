@@ -14,7 +14,7 @@ const loading = ref(true)
 
 onMounted(async () => {
   try {
-    const pls = await pipelineApi.listByComponent(props.componentId, { page: 1, pageSize: 100 })
+    const pls = await pipelineApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
     for (const p of (pls.items as Pipeline[]).filter((x) => x.kind === 'release')) {
       const runs = await runApi.listByPipeline(p.id, { page: 1, pageSize: 20 }).catch(() => ({ items: [] }))
       for (const r of runs.items) releases.value.push({ ...r, pipelineName: p.name })

@@ -2,19 +2,14 @@
 // §7.12.3/§7.12.4 凭据区：按 access 分流；敏感字段单向（只回显 valueSet，不返明文）。
 // agent 不需要凭据；kubeconfig 三选一（引用 / 粘贴 / 手工）；ssh 主机清单 + 凭据引用。
 import { ref, computed, watch } from 'vue'
-import { toast } from '@/utils/toast'
-import {
-  credentialApi,
-  type EnvAccess,
-  type EnvAccessConfig,
-  type KubeParseResult,
-  type Credential,
-} from '@/api/environment'
+import { showToast } from '@/utils/toast'
+import type { EnvAccess, EnvAccessConfig } from '@/api/environment'
+import { credentialApi, type KubeParseResult, type CredentialDTO } from '@/api/credential'
 
 const props = defineProps<{
   access: EnvAccess
   config: EnvAccessConfig
-  credentials: Credential[]
+  credentials: CredentialDTO[]
   envId: string
 }>()
 
@@ -47,19 +42,19 @@ const parsing = ref(false)
 const savedCredId = ref('')
 
 async function parseKube() {
-  if (!pasteRaw.value.trim()) { toast.err('请先粘贴 kubeconfig 内容'); return }
+  if (!pasteRaw.value.trim()) { showToast('请先粘贴 kubeconfig 内容', 'error'); return }
   parsing.value = true
   try {
     parseResult.value = await credentialApi.parseKubeconfig(pasteRaw.value)
-    if (parseResult.value.errors.length) toast.err('解析发现问题，请查看下方提示')
-    else toast.ok('解析通过：已识别 apiserver 与认证方式')
+    if (parseResult.value.errors.length) showToast('解析发现问题，请查看下方提示', 'error')
+    else showToast('解析通过：已识别 apiserver 与认证方式', 'info')
   } catch (e: any) {
-    toast.err('解析失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('解析失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally { parsing.value = false }
 }
 
 async function savePastedAsCredential() {
-  if (!parseResult.value || parseResult.value.errors.length) { toast.err('请先完成有效解析'); return }
+  if (!parseResult.value || parseResult.value.errors.length) { showToast('请先完成有效解析', 'error'); return }
   try {
     const c = await credentialApi.create({
       name: `kubeconfig-${Date.now()}`,
@@ -70,10 +65,10 @@ async function savePastedAsCredential() {
     })
     savedCredId.value = c.id
     patch({ kubeSource: 'ref', kubeCredRef: c.id })
-    toast.ok('凭据已保存（明文不再留存，仅记引用）')
+    showToast('凭据已保存（明文不再留存，仅记引用）', 'info')
     pasteRaw.value = ''
   } catch (e: any) {
-    toast.err('凭据保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('凭据保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   }
 }
 

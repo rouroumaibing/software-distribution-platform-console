@@ -52,59 +52,31 @@ export function deriveTaskType(t: TaskDerivationInput): DerivedTaskType {
   return 'Build'
 }
 
-/** 产品语言描述（编辑器**只**显示这一层，不露 Build/Release/Approval 原词）。 */
+// 任务类型的单一元数据表：产品语言 / 图标 / 样式类同源，集中在此一处。
+export const TASK_TYPE_META: Record<DerivedTaskType, { nature: string; icon: string; cssClass: string }> = {
+  Build: { nature: '构建 / 运行任务', icon: '⌘', cssClass: 'ti-build' },
+  Release: { nature: '发布任务', icon: '⬇', cssClass: 'ti-release' },
+  Approval: { nature: '人工审核阶段', icon: '✓', cssClass: 'ti-approval' },
+}
+
+/** 产品语言（编辑器**只**显示这一层）：入参是未提交的配置，先派生 type。 */
 export function taskNature(t: TaskDerivationInput): string {
-  switch (deriveTaskType(t)) {
-    case 'Release':
-      return '发布任务'
-    case 'Approval':
-      return '人工审核阶段'
-    default:
-      return '构建 / 运行任务'
-  }
+  return TASK_TYPE_META[deriveTaskType(t)].nature
 }
 
-/**
- * 由**已落库的 `type`** 反查产品语言（编辑器列表用）。
- *
- * 与 `taskNature()` 的分工：`taskNature` 是「配置 → 语言」（表单里用户还没提交，
- * 只能派生）；本函数是「已落库 type → 语言」（列表里 type 已是 hub 的权威值，
- * 不应再用配置反推 —— 配置缺失时会把 Release 任务显示成构建任务）。
- * 两者共用同一套文案常量，避免措辞漂移。
- */
+/** 由已落库的 `type` 反查产品语言（编辑器列表用，不拿配置反推）。 */
 export function natureFromTaskType(type: DerivedTaskType): string {
-  switch (type) {
-    case 'Release':
-      return '发布任务'
-    case 'Approval':
-      return '人工审核阶段'
-    default:
-      return '构建 / 运行任务'
-  }
+  return TASK_TYPE_META[type].nature
 }
 
-/** 产品语言 → 任务卡图标（纯装饰，三态各一，与原型一致）。 */
+/** 任务卡图标（纯装饰，三态各一）。 */
 export function taskTypeIcon(type: DerivedTaskType): string {
-  switch (type) {
-    case 'Release':
-      return '⬇'
-    case 'Approval':
-      return '✓'
-    default:
-      return '⌘'
-  }
+  return TASK_TYPE_META[type].icon
 }
 
-/** 产品语言 → 任务卡图标样式类（走全局 tokens：--accent / --succeeded-fg；Approval 见注释）。 */
+/** 任务卡图标样式类（走全局 tokens：--accent / --succeeded-fg）。 */
 export function taskTypeClass(type: DerivedTaskType): string {
-  switch (type) {
-    case 'Release':
-      return 'ti-release'
-    case 'Approval':
-      return 'ti-approval'
-    default:
-      return 'ti-build'
-  }
+  return TASK_TYPE_META[type].cssClass
 }
 
 // ---------------------------------------------------------------------------

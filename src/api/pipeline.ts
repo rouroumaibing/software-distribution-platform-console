@@ -1,19 +1,11 @@
-import { http } from './http'
-import { createCrud, listPaged } from './crud'
-import type { Pagination } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
+import { createCrud, type CrudListOptions } from './crud'
 import type { DerivedTaskType, ParamDecl, StageExecutionMode } from '@/utils/pipeline'
 
-// 运行时参数声明类型在 utils/pipeline.ts（零 import 纯逻辑层），此处只再导出，
-// 保持「api 层是对 hub JSON 的镜像」这一既有布局。
-export type { ParamDecl }
-
-// 三态任务模型（与 hub PipelineTaskTemplate / runnerapi.PipelineTaskType 对齐）。
-// Build=命令型(构建/测试) · Release=声明式施加软件单元(chart/manifest) · Approval=人工卡点。
-//
-// ⚠️ 这是**内部派发码**，不是用户可选的分类（§7.4 拍板）：编辑器只显示产品语言
-// （「构建 / 运行任务」「发布任务」「人工审核阶段」），`type` 由配置派生 ——
-// 派生规则在 utils/pipeline.ts 的 deriveTaskType()/taskNature()，此处只做别名。
+// 类型与派发规则以 utils/pipeline.ts 为唯一真源，api 层只再导出，保持
+// 「api 层是对 hub JSON 的镜像」这一既有布局。
 export type PipelineTaskType = DerivedTaskType
+export type { ParamDecl }
 
 export interface Pipeline {
   id: string
@@ -40,21 +32,17 @@ export interface PipelineStage {
   executionMode: StageExecutionMode
 }
 
-// Release 类型：声明式施加一个软件单元。chart 与 manifest 二选一。
-//
-// ⚠️ G-12：本接口会被 hub 原样存进 pipeline_task_templates，
-// 触发时 `templateToTaskSpec` 直接 json.Unmarshal 进 runner 的 `ReleaseSpec`——
-// 字段名必须与 runnerapi 严格一致，否则触发时报反序列化错误（manifest 裸字符串）
-// 或静默丢字段（repo → repoURL）。此前 console 用 manifest: string +
-// chart.repo/chart.chartUrl，实测 console 建的发布任务在触发时必挂/丢配置。
+// Release 配置：声明式施加一个软件单元，chart 与 manifest 二选一。
+// 字段契约：本接口原样存进 pipeline_task_templates.json，触发时由 hub
+// templateToTaskSpec 解进 runner 的 ReleaseSpec，字段名与 runnerapi 严格一致。
 export interface ReleaseConfig {
   chart?: {
-    repoURL?: string // helm repo URL（runner ChartSource.repoURL，原名 "repo" 会被静默丢弃）
+    repoURL?: string // runner ChartSource.repoURL
     name?: string // chart 名称
-    version?: string // chart 版本（可写 ${参数key}，触发时由 hub 替换）
+    version?: string // chart 版本（可写 ${参数key}）
   }
   values?: Record<string, string> // 注入 values（可写 ${参数key}）
-  manifest?: { content: string } // kubectl apply 的 YAML（runner ManifestSource，裸 string 无法反序列化）
+  manifest?: { content: string } // runner ManifestSource，YAML 文本
 }
 
 // 重试策略（runnerapi.RetryPolicy）。maxRetries=0 表示不重试。
@@ -63,8 +51,7 @@ export interface RetryPolicy {
   backoff?: string // 如 "30s"；留空 = 立即重试
 }
 
-// 审批卡点配置（runnerapi.ApprovalConfig）。
-// ⚠️ 字段名与 runner 保持严格一致 —— 这层 JSON 会被直接拷进 PipelineTaskSpec。
+// 审批卡点配置（runnerapi.ApprovalConfig）：字段名与 runner 严格一致。
 export interface ApprovalConfig {
   /** 需要几名不同审批人通过（runner 侧 Minimum=1）。 */
   requiredApprovals?: number
@@ -102,6 +89,10 @@ export interface PipelineTaskTemplate {
   // 金丝雀 / 渐进式发布（Release 类型，序列化为 runner 的 RolloutSpec）
   rolloutConfig?: Record<string, unknown>
   timeoutSeconds: number
+}
+
+export interface PipelineListOptions extends CrudListOptions {
+  componentId?: string
 }
 
 const crud = createCrud<Pipeline>('/pipelines')
@@ -197,49 +188,51 @@ export interface VersionRollbackResult {
 
 export const pipelineApi = {
   ...crud,
-  // 全局流水线列表：直连 hub GET /pipelines（P0-2），不经前端「组织→服务→组件→流水线」
-  // 四级遍历聚合。M1 规模下默认拉一页足够，真超量再翻页遍历。
-  listGlobal: (p?: Pagination) => listPaged<Pipeline>('/pipelines', p),
-  listByComponent: (componentId: string, p?: Pagination) =>
-    listPaged<Pipeline>(`/components/${componentId}/pipelines`, p),
+  // 统一列表入口：无 componentId 列全局 /pipelines；带 componentId 走组件 scope 端点。
+  list: (options: PipelineListOptions = {}) =>
+    crud.list(
+      options.componentId
+        ? { ...options, path: `/components/${options.componentId}/pipelines` }
+        : options,
+    ),
 
   // ---- stages ----
   createStage: (pipelineId: string, payload: Partial<PipelineStage>) =>
-    http.post<{ data: PipelineStage }>(`/pipelines/${pipelineId}/stages`, payload).then((r) => r.data.data),
+    http.post<Envelope<PipelineStage>>(`/pipelines/${pipelineId}/stages`, payload).then(unwrapEnvelope),
   listStages: (pipelineId: string) =>
-    http.get<{ data: PipelineStage[] }>(`/pipelines/${pipelineId}/stages`).then((r) => r.data.data),
+    http.get<Envelope<PipelineStage[]>>(`/pipelines/${pipelineId}/stages`).then(unwrapEnvelope),
   updateStage: (id: string, payload: Partial<PipelineStage>) =>
-    http.put<{ data: PipelineStage }>(`/stages/${id}`, payload).then((r) => r.data.data),
+    http.put<Envelope<PipelineStage>>(`/stages/${id}`, payload).then(unwrapEnvelope),
   deleteStage: (id: string) => http.delete(`/stages/${id}`),
 
   // ---- task templates ----
   createTask: (stageId: string, payload: Partial<PipelineTaskTemplate>) =>
-    http.post<{ data: PipelineTaskTemplate }>(`/stages/${stageId}/tasks`, payload).then((r) => r.data.data),
+    http.post<Envelope<PipelineTaskTemplate>>(`/stages/${stageId}/tasks`, payload).then(unwrapEnvelope),
   listTasks: (stageId: string) =>
-    http.get<{ data: PipelineTaskTemplate[] }>(`/stages/${stageId}/tasks`).then((r) => r.data.data),
+    http.get<Envelope<PipelineTaskTemplate[]>>(`/stages/${stageId}/tasks`).then(unwrapEnvelope),
   updateTask: (id: string, payload: Partial<PipelineTaskTemplate>) =>
-    http.put<{ data: PipelineTaskTemplate }>(`/tasks/${id}`, payload).then((r) => r.data.data),
+    http.put<Envelope<PipelineTaskTemplate>>(`/tasks/${id}`, payload).then(unwrapEnvelope),
   deleteTask: (id: string) => http.delete(`/tasks/${id}`),
 
   // ---- definition versions（C-09）----
-  // 列表不带 limit：hub 默认 50、上限 200，超限是 400 而不是静默夹取。
+  // 列表不带 limit：hub 默认 50、上限 200，超限是 400。
   listVersions: (pipelineId: string) =>
     http
-      .get<{ data: PipelineVersionSummary[] }>(`/pipelines/${pipelineId}/versions`)
-      .then((r) => r.data.data),
+      .get<Envelope<PipelineVersionSummary[]>>(`/pipelines/${pipelineId}/versions`)
+      .then(unwrapEnvelope),
   getVersion: (pipelineId: string, version: number) =>
     http
-      .get<{ data: PipelineVersionRow }>(`/pipelines/${pipelineId}/versions/${version}`)
-      .then((r) => r.data.data),
+      .get<Envelope<PipelineVersionRow>>(`/pipelines/${pipelineId}/versions/${version}`)
+      .then(unwrapEnvelope),
   /** 以 `against` 为基准，看 `version` 改了什么（方向性：基准在前、目标在后）。 */
   diffVersions: (pipelineId: string, version: number, against: number) =>
     http
-      .get<{ data: PipelineVersionDiff }>(`/pipelines/${pipelineId}/versions/${version}/diff`, {
+      .get<Envelope<PipelineVersionDiff>>(`/pipelines/${pipelineId}/versions/${version}/diff`, {
         params: { against },
       })
-      .then((r) => r.data.data),
+      .then(unwrapEnvelope),
   rollbackVersion: (pipelineId: string, version: number) =>
     http
-      .post<{ data: VersionRollbackResult }>(`/pipelines/${pipelineId}/versions/${version}/rollback`)
-      .then((r) => r.data.data),
+      .post<Envelope<VersionRollbackResult>>(`/pipelines/${pipelineId}/versions/${version}/rollback`)
+      .then(unwrapEnvelope),
 }

@@ -2,7 +2,7 @@
 // 制品 Tab：该组件的制品列表（原 ArtifactListView 的组件内逻辑，去级联）。
 import { onMounted, ref } from 'vue'
 import { artifactApi, type Artifact } from '@/api/artifact'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -11,7 +11,7 @@ const loading = ref(true)
 
 onMounted(async () => {
   try {
-    const p = await artifactApi.listByComponent(props.componentId, { page: 1, pageSize: 100 })
+    const p = await artifactApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
     artifacts.value = p.items
   } finally {
     loading.value = false
@@ -25,7 +25,7 @@ async function download(a: Artifact) {
 
 async function remove(a: Artifact) {
   await artifactApi.remove(a.id)
-  toast.ok('制品已删除')
+  showToast('制品已删除', 'info')
   artifacts.value = artifacts.value.filter((x) => x.id !== a.id)
 }
 

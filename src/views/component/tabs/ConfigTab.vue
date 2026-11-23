@@ -5,7 +5,7 @@ import Modal from '@/components/Modal.vue'
 import ConfigVersionDrawer from '@/components/ConfigVersionDrawer.vue'
 import { componentApi, type ComponentConfig } from '@/api/component'
 import { environmentApi, type Environment } from '@/api/environment'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -22,7 +22,7 @@ const cvOpen = ref(false)
 onMounted(async () => {
   try {
     await load()
-    envs.value = (await environmentApi.listByComponent(props.componentId, { page: 1, pageSize: 100 }).catch(() => ({ items: [] }))).items
+    envs.value = (await environmentApi.list({ componentId: props.componentId, page: 1, pageSize: 100 }).catch(() => ({ items: [] }))).items
   } finally {
     loading.value = false
   }
@@ -30,7 +30,7 @@ onMounted(async () => {
 
 async function load() {
   const res = await componentApi.listConfigs(props.componentId, envFilter.value || undefined)
-  configs.value = res?.items ?? res ?? []
+  configs.value = res.items
 }
 
 function openCreate() {
@@ -55,7 +55,7 @@ function openEdit(c: ComponentConfig) {
 async function save() {
   const f = form.value
   if (!f.key.trim()) {
-    toast.err('请填写参数 key')
+    showToast('请填写参数 key', 'error')
     return
   }
   try {
@@ -66,21 +66,21 @@ async function save() {
       description: f.description || undefined,
       environmentId: f.environmentId || undefined,
     })
-    toast.ok('参数已保存')
+    showToast('参数已保存', 'info')
     modal.value = false
     await load()
   } catch (e: any) {
-    toast.err('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   }
 }
 
 async function remove(c: ComponentConfig) {
   try {
     await componentApi.deleteConfig(props.componentId, c.key)
-    toast.ok('已删除')
+    showToast('已删除', 'info')
     await load()
   } catch (e: any) {
-    toast.err('删除失败（后端暂不支持）：' + (e?.response?.data?.error ?? ''))
+    showToast('删除失败（后端暂不支持）：' + (e?.response?.data?.error ?? ''), 'error')
   }
 }
 

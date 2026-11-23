@@ -1,10 +1,10 @@
 // 资源索引：把「Service / 组件 / 流水线」摊平成全局列表。
 // 两个消费方共用这一次遍历结果：
-//   1) 运行中心（`RunCenterView.vue`）—— 用 `pipelines` 当发布视图的 kind 过滤数据源；
+//   1) 运行中心（`RunCenterShell.vue`）—— 用 `pipelines` 当发布视图的 kind 过滤数据源；
 //   2) 全局搜索 ⌘K 浮层（`useGlobalSearch.ts`）—— 用 `services` / `components` / `pipelines` 当命中池。
 //
 // 流水线直连真端点（P0-2：hub GET /pipelines 全局列表）——不走
-// 「组织→服务→组件→流水线」四级遍历聚合，由一次 `pipelineApi.listGlobal` 单次拉取
+// 「组织→服务→组件→流水线」四级遍历聚合，由一次 `pipelineApi.list` 单次拉取
 // （A 节：不做前端聚合）。组件 / 服务仍需遍历以喂搜索池并补全流水线所属
 // 组件名 / 组织名 / 服务名展示。
 import { orgApi } from '@/api/org'
@@ -71,11 +71,11 @@ export async function buildResourceIndex(): Promise<ResourceIndex> {
   for (const o of orgs.items) {
     const tree = await orgApi.getServiceTree(o.id).catch(() => undefined)
     if (!tree) continue
-    const svcPage = await catalogApi.listByServiceTree(tree.id, PAGE).catch(() => undefined)
+    const svcPage = await catalogApi.list({ ...PAGE, serviceTreeId: tree.id }).catch(() => undefined)
     if (!svcPage) continue
     for (const s of svcPage.items) {
       services.push({ serviceId: s.id, serviceName: s.name, serviceKey: s.key, orgName: o.name })
-      const comps = await componentApi.listByService(s.id, PAGE).catch(() => undefined)
+      const comps = await componentApi.list({ ...PAGE, serviceId: s.id }).catch(() => undefined)
       if (!comps) continue
       for (const c of comps.items) {
         const ref: ComponentRef = {
@@ -91,8 +91,8 @@ export async function buildResourceIndex(): Promise<ResourceIndex> {
     }
   }
 
-  // A 节：流水线直连全局真端点（`pipelineApi.listGlobal`），不做按组件嵌套遍历的前端聚合。
-  const pls = await pipelineApi.listGlobal(PAGE).catch(() => undefined)
+  // A 节：流水线直连全局真端点（`pipelineApi.list`），不做按组件嵌套遍历的前端聚合。
+  const pls = await pipelineApi.list(PAGE).catch(() => undefined)
   for (const p of pls?.items ?? []) {
     const c = componentById.get(p.componentId)
     const ref: PipelineRef = {

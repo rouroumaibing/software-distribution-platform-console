@@ -56,7 +56,7 @@ async function loadTree() {
   const org = orgs.value.find((o) => o.id === orgId.value)
   try {
     tree.value = await orgApi.getServiceTree(orgId.value)
-    const p = await catalogApi.listByServiceTree(tree.value.id, { page: 1, pageSize: 100 })
+    const p = await catalogApi.list({ serviceTreeId: tree.value.id, page: 1, pageSize: 100 })
     services.value = p.items
     if (services.value.length > 0) {
       serviceId.value = services.value[0].id
@@ -74,7 +74,7 @@ async function loadComponents() {
   pipelines.value = []
   componentId.value = pipelineId.value = ''
   if (!serviceId.value) return
-  const p = await componentApi.listByService(serviceId.value, { page: 1, pageSize: 100 })
+  const p = await componentApi.list({ serviceId: serviceId.value, page: 1, pageSize: 100 })
   components.value = p.items
   if (components.value.length > 0) {
     componentId.value = components.value[0].id
@@ -89,7 +89,7 @@ async function loadPipelines() {
   pipelines.value = []
   pipelineId.value = ''
   if (!componentId.value) return
-  const p = await pipelineApi.listByComponent(componentId.value, { page: 1, pageSize: 100 })
+  const p = await pipelineApi.list({ componentId: componentId.value, page: 1, pageSize: 100 })
   pipelines.value = p.items
   if (pipelines.value.length > 0) pipelineId.value = pipelines.value[0].id
   emitSel()

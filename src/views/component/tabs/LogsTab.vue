@@ -17,7 +17,7 @@ const currentRun = computed(() => runs.value.find((r) => r.id === selectedRunId.
 
 onMounted(async () => {
   try {
-    const pls = await pipelineApi.listByComponent(props.componentId, { page: 1, pageSize: 100 })
+    const pls = await pipelineApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
     const all: (PipelineRun & { pipelineName?: string })[] = []
     for (const pl of (pls.items as Pipeline[])) {
       const rp = await runApi.listByPipeline(pl.id, { page: 1, pageSize: 10 }).catch(() => ({ items: [] }))

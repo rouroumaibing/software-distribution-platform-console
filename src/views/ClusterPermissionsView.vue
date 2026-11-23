@@ -14,7 +14,7 @@ import {
   type ClusterSubjectKind,
   type CreateClusterPermissionInput,
 } from '@/api/clusterPermission'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const bindings = ref<ClusterBinding[]>([])
 const loading = ref(false)
@@ -71,14 +71,14 @@ async function submitCreate() {
   issuedKubeconfig.value = ''
   try {
     const res = await clusterPermissionApi.create({ ...form.value })
-    toast.ok('集群权限已创建')
+    showToast('集群权限已创建', 'info')
     showCreate.value = false
     if (res.kubeconfig) {
       issuedKubeconfig.value = res.kubeconfig
     }
     await load()
   } catch (e: unknown) {
-    toast.err((e as Error)?.message ?? '创建失败')
+    showToast((e as Error)?.message ?? '创建失败', 'error')
   } finally {
     issuing.value = false
   }
@@ -88,13 +88,13 @@ async function revoke(b: ClusterBinding) {
   if (!confirm(`吊销 ${b.subjectName} 的集群权限？User 主体将轮换 kubeconfig（旧凭据失效）。`)) return
   try {
     const res = await clusterPermissionApi.revoke(b.id)
-    toast.ok('已吊销')
+    showToast('已吊销', 'info')
     if (res.kubeconfig) {
       issuedKubeconfig.value = res.kubeconfig
     }
     await load()
   } catch (e: unknown) {
-    toast.err((e as Error)?.message ?? '吊销失败')
+    showToast((e as Error)?.message ?? '吊销失败', 'error')
   }
 }
 
@@ -102,18 +102,18 @@ async function remove(b: ClusterBinding) {
   if (!confirm(`删除 ${b.subjectName} 的集群权限台账？将清理集群内 CRB/Role。`)) return
   try {
     await clusterPermissionApi.remove(b.id)
-    toast.ok('已删除')
+    showToast('已删除', 'info')
     await load()
   } catch (e: unknown) {
-    toast.err((e as Error)?.message ?? '删除失败')
+    showToast((e as Error)?.message ?? '删除失败', 'error')
   }
 }
 
 function copyKubeconfig() {
   if (!issuedKubeconfig.value) return
   navigator.clipboard?.writeText(issuedKubeconfig.value).then(
-    () => toast.ok('kubeconfig 已复制'),
-    () => toast.err('复制失败'),
+    () => showToast('kubeconfig 已复制', 'info'),
+    () => showToast('复制失败', 'error'),
   )
 }
 </script>

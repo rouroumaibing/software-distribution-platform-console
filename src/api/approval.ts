@@ -1,5 +1,5 @@
 // 审批中心 API（ui-12 §5.1）：GET /approvals 三视图 + 组件审批策略 CRUD。
-import { http } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 
 export interface CenterApproval {
   id: string
@@ -32,13 +32,13 @@ export interface ApprovalPolicy {
 
 export const approvalApi = {
   center: (view: CenterView, limit = 50) =>
-    http.get<{ data: CenterApproval[] }>('/approvals', { params: { view, limit } }).then((r) => r.data.data),
+    http.get<Envelope<CenterApproval[]>>('/approvals', { params: { view, limit } }).then(unwrapEnvelope),
 
   listPolicies: (componentId: string) =>
-    http.get<{ data: ApprovalPolicy[] }>(`/components/${componentId}/approval-policies`).then((r) => r.data.data),
+    http.get<Envelope<ApprovalPolicy[]>>(`/components/${componentId}/approval-policies`).then(unwrapEnvelope),
 
   upsertPolicy: (componentId: string, payload: ApprovalPolicy) =>
-    http.put<{ data: ApprovalPolicy }>(`/components/${componentId}/approval-policies`, payload).then((r) => r.data.data),
+    http.put<Envelope<ApprovalPolicy>>(`/components/${componentId}/approval-policies`, payload).then(unwrapEnvelope),
 }
 
 /** assignee JSON 数组字符串 → 名称列表（坏数据安全回落空数组）。 */

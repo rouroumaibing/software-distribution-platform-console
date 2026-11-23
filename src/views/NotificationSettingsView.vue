@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { subscriptionApi, SUBSCRIPTION_EVENTS } from '@/api/notification'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 /**
  * §5.2 通知订阅设置（决策 #5 收敛：本期渠道 = 邮箱）。个人级：hub 无用户表
@@ -39,7 +39,7 @@ onMounted(async () => {
 
 async function save() {
   if (email.value.trim() && !email.value.includes('@')) {
-    toast.err('邮箱格式不正确')
+    showToast('邮箱格式不正确', 'error')
     return
   }
   const events = Object.entries(picked.value)
@@ -56,7 +56,7 @@ async function save() {
     email.value = s.email
     enabled.value = s.enabled
     picked.value = eventsToPicked(s.events || 'approval_required')
-    toast.ok('通知订阅已保存')
+    showToast('通知订阅已保存', 'info')
   } finally {
     saving.value = false
   }

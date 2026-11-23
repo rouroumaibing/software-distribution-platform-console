@@ -16,7 +16,7 @@ import {
   validateSubjectInput,
   type SubjectType,
 } from '@/utils/permission'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -61,11 +61,11 @@ async function load() {
 async function save() {
   const invalid = validateSubjectInput(form.subjectType, form.subjectValue)
   if (invalid) {
-    toast.err(invalid)
+    showToast(invalid, 'error')
     return
   }
   if (!form.componentRoleId) {
-    toast.err('请选择组件角色')
+    showToast('请选择组件角色', 'error')
     return
   }
   saving.value = true
@@ -75,12 +75,12 @@ async function save() {
       subjectId: form.subjectValue.trim(),
       componentRoleId: form.componentRoleId,
     })
-    toast.ok('已添加绑定')
+    showToast('已添加绑定', 'info')
     modal.value = false
     resetForm()
     await load()
   } catch (e) {
-    toast.err(failMsg(e))
+    showToast(failMsg(e), 'error')
   } finally {
     saving.value = false
   }
@@ -89,10 +89,10 @@ async function save() {
 async function remove(id: string) {
   try {
     await permissionApi.bindings.remove(id)
-    toast.ok('已解绑')
+    showToast('已解绑', 'info')
     await load()
   } catch (e) {
-    toast.err(failMsg(e))
+    showToast(failMsg(e), 'error')
   }
 }
 

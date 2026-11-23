@@ -15,7 +15,7 @@ import {
   type PipelineTaskTemplate,
   type ReleaseConfig,
 } from '@/api/pipeline'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import { deriveTaskType, taskNature, type TaskDerivationInput } from '@/utils/pipeline'
 
 const props = defineProps<{
@@ -108,7 +108,7 @@ function splitCsv(s: string): string[] {
 
 async function save() {
   if (!form.name.trim()) {
-    toast.err('请填写子任务名称')
+    showToast('请填写子任务名称', 'error')
     return
   }
   const type = deriveTaskType(derivation.value)
@@ -146,7 +146,7 @@ async function save() {
   } else {
     const parts = form.commandLine.trim().split(/\s+/).filter(Boolean)
     if (parts.length === 0 && !form.scriptPath.trim()) {
-      toast.err('「构建 / 运行任务」需要填写命令（或使用脚本逃生通道）')
+      showToast('「构建 / 运行任务」需要填写命令（或使用脚本逃生通道）', 'error')
       return
     }
     payload.image = form.image.trim() || undefined
@@ -168,11 +168,11 @@ async function save() {
     } else {
       await pipelineApi.createTask(props.stageId, payload)
     }
-    toast.ok('子任务已保存')
+    showToast('子任务已保存', 'info')
     emit('saved')
     emit('close')
   } catch (e: any) {
-    toast.err('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     saving.value = false
   }

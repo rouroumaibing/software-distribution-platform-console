@@ -5,7 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { agentOpApi, agentOpStatusLabel, agentOpTypeLabel, streamAgentOp, type AgentOp, type AgentOpLog, type AgentOpStatus } from '@/api/agentOp'
 import { packageVersionApi, type PackageVersions } from '@/api/packageversion'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ targetId: string }>()
 
@@ -57,7 +57,7 @@ async function loadLedger() {
     total.value = p.total
     if (!selectedId.value && p.items.length) await selectOp(p.items[0])
   } catch (e) {
-    toast.err('加载操作台账失败：' + msg(e))
+    showToast('加载操作台账失败：' + msg(e), 'error')
   } finally {
     loading.value = false
   }
@@ -85,7 +85,7 @@ async function selectOp(op: AgentOp) {
     },
     onError: (err) => {
       streaming.value = false
-      toast.err('日志流中断：' + msg(err))
+      showToast('日志流中断：' + msg(err), 'error')
     },
   })
 }
@@ -94,11 +94,11 @@ async function doInstall() {
   acting.value = true
   try {
     const op = await agentOpApi.install(props.targetId)
-    toast.ok('已排队安装 Runner')
+    showToast('已排队安装 Runner', 'info')
     await loadLedger()
     await selectOp(op)
   } catch (e) {
-    toast.err('安装排队失败：' + msg(e))
+    showToast('安装排队失败：' + msg(e), 'error')
   } finally {
     acting.value = false
   }
@@ -108,11 +108,11 @@ async function doUpgrade() {
   acting.value = true
   try {
     const op = await agentOpApi.upgrade(props.targetId)
-    toast.ok('已排队升级 Runner')
+    showToast('已排队升级 Runner', 'info')
     await loadLedger()
     await selectOp(op)
   } catch (e) {
-    toast.err('升级排队失败：' + msg(e))
+    showToast('升级排队失败：' + msg(e), 'error')
   } finally {
     acting.value = false
   }
@@ -120,11 +120,11 @@ async function doUpgrade() {
 
 async function doExec() {
   if (!execEnvId.value.trim()) {
-    toast.err('请填写执行环境 ID（envId）')
+    showToast('请填写执行环境 ID（envId）', 'error')
     return
   }
   if (!execCommand.value.trim() && !execScript.value.trim()) {
-    toast.err('命令与脚本至少填写一个')
+    showToast('命令与脚本至少填写一个', 'error')
     return
   }
   acting.value = true
@@ -133,11 +133,11 @@ async function doExec() {
       command: execCommand.value.trim() || undefined,
       script: execScript.value.trim() || undefined,
     })
-    toast.ok('已排队命令执行')
+    showToast('已排队命令执行', 'info')
     await loadLedger()
     await selectOp(op)
   } catch (e) {
-    toast.err('执行排队失败：' + msg(e))
+    showToast('执行排队失败：' + msg(e), 'error')
   } finally {
     acting.value = false
   }

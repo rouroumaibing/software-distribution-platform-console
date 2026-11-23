@@ -4,17 +4,16 @@
 // 只渲染该方式的最小必填项。凭据细节允许创建后再补（不把向导做成凭据表单）。
 import { reactive, ref, computed, watch } from 'vue'
 import Modal from '@/components/Modal.vue'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import {
   environmentApi,
-  credentialApi,
   ENV_ACCESS_LABEL,
   type Environment,
   type EnvironmentGroup,
   type EnvAccess,
   type EnvType,
-  type KubeParseResult,
 } from '@/api/environment'
+import { credentialApi, type KubeParseResult } from '@/api/credential'
 import type { Target } from '@/api/target'
 
 const props = defineProps<{
@@ -82,7 +81,7 @@ watch(
     sshTargets.splice(0)
     sshSecretRef.value = ''
     try {
-      const r = await credentialApi.list(undefined, undefined, { page: 1, pageSize: 200 })
+      const r = await credentialApi.list({ page: 1, pageSize: 200 })
       credentials.value = r.items.map((c) => ({ id: c.id, name: c.name, type: c.type }))
     } catch {
       credentials.value = []
@@ -108,19 +107,19 @@ function removeHost(i: number) {
 
 async function parseKube() {
   if (!pasteRaw.value.trim()) {
-    toast.err('请先粘贴 kubeconfig 内容')
+    showToast('请先粘贴 kubeconfig 内容', 'error')
     return
   }
   parsing.value = true
   try {
     parseResult.value = await credentialApi.parseKubeconfig(pasteRaw.value)
     if (parseResult.value.errors.length > 0) {
-      toast.err('解析发现问题，请查看下方提示')
+      showToast('解析发现问题，请查看下方提示', 'error')
     } else {
-      toast.ok('解析通过：已识别 apiserver 与认证方式')
+      showToast('解析通过：已识别 apiserver 与认证方式', 'info')
     }
   } catch (e: any) {
-    toast.err('解析失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('解析失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     parsing.value = false
   }
@@ -128,7 +127,7 @@ async function parseKube() {
 
 async function savePastedAsCredential() {
   if (!parseResult.value || parseResult.value.errors.length) {
-    toast.err('请先完成有效解析')
+    showToast('请先完成有效解析', 'error')
     return
   }
   try {
@@ -142,10 +141,10 @@ async function savePastedAsCredential() {
     savedCredId.value = c.id
     kubeCredRef.value = c.id
     kubeSource.value = 'ref'
-    toast.ok('凭据已保存（明文不再留存，仅记引用）')
+    showToast('凭据已保存（明文不再留存，仅记引用）', 'info')
     pasteRaw.value = ''
   } catch (e: any) {
-    toast.err('凭据保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('凭据保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   }
 }
 
@@ -178,12 +177,12 @@ function buildPayload(): Record<string, unknown> {
 
 function validateStep1(): boolean {
   if (!base.name.trim()) {
-    toast.err('请填写环境名称')
+    showToast('请填写环境名称', 'error')
     return false
   }
   suggestKey()
   if (!base.key.trim()) {
-    toast.err('请填写 Key（英文标识）')
+    showToast('请填写 Key（英文标识）', 'error')
     return false
   }
   return true
@@ -191,24 +190,24 @@ function validateStep1(): boolean {
 
 function validateStep2(): boolean {
   if (!namespace.value.trim()) {
-    toast.err('命名空间必填')
+    showToast('命名空间必填', 'error')
     return false
   }
   if (!targetId.value) {
-    toast.err('请选择接入目标（集群 / 主机）')
+    showToast('请选择接入目标（集群 / 主机）', 'error')
     return false
   }
   if (access.value === 'kubeconfig' && kubeSource.value === 'manual' && !kubeServer.value.trim()) {
-    toast.err('请填写 apiserver 地址，或改用「引用凭据」')
+    showToast('请填写 apiserver 地址，或改用「引用凭据」', 'error')
     return false
   }
   if (access.value === 'kubeconfig' && kubeSource.value === 'ref' && !(savedCredId.value || kubeCredRef.value)) {
-    toast.err('请选择一条 kubeconfig 凭据（或改用其他方式）')
+    showToast('请选择一条 kubeconfig 凭据（或改用其他方式）', 'error')
     return false
   }
   if (access.value === 'ssh') {
     if (sshTargets.length === 0 || !sshTargets[0].host.trim() || !sshTargets[0].user.trim()) {
-      toast.err('请至少填写一台主机的 host 与 user')
+      showToast('请至少填写一台主机的 host 与 user', 'error')
       return false
     }
   }
@@ -225,11 +224,11 @@ async function create() {
   creating.value = true
   try {
     const env = await environmentApi.create(buildPayload())
-    toast.ok(`环境「${env.name}」已创建，可继续完善对接配置`)
+    showToast(`环境「${env.name}」已创建，可继续完善对接配置`, 'info')
     emit('created', env)
     emit('close')
   } catch (e: any) {
-    toast.err('创建失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('创建失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     creating.value = false
   }

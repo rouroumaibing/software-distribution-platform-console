@@ -4,7 +4,7 @@
 // 后端返回 `{type,name,path,id}`，前端既有的命中模型是 `SearchHit{kind,...}` ——
 // 翻译在 `utils/search.hitFromDto`（放那里是因为它是纯函数，能被 node 直接 import
 // 做冒烟断言；本文件一被 import 就会牵出 axios 与 pinia store）。
-import { http } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 import { hitFromDto, type SearchHit, type SearchHitDto, type SearchKind } from '@/utils/search'
 
 export type { SearchHitDto }
@@ -22,8 +22,7 @@ export const searchApi = {
     const params: Record<string, string | number> = { q }
     if (types && types.length > 0) params.type = types.join(',')
     if (limit && limit > 0) params.limit = limit
-    const res = await http.get<{ data: SearchHitDto[] }>('/search', { params })
-    const rows = res.data.data ?? []
+    const rows = await http.get<Envelope<SearchHitDto[]>>('/search', { params }).then(unwrapEnvelope)
     return rows.map(hitFromDto).filter((h): h is SearchHit => h !== undefined)
   },
 }

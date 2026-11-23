@@ -57,10 +57,17 @@ export function isAxiosStatus(e: unknown, status: number): boolean {
   return axios.isAxiosError(e) && e.response?.status === status
 }
 
-// 后端统一响应格式:{ data?, error? } 或分页的 { data: { items, total, page, pageSize } }
+// 后端成功响应的统一信封：{ data: T, error? }，分页 data 为 PagedData<T>。
+// data 必填：调用方一律经 unwrapEnvelope 取 data，不需要 `as T` / `!` / `?? []` 解包。
+// 无 data 的端点（各类 DELETE、read-mark 等）不套 Envelope，直接消费响应状态。
 export interface Envelope<T> {
-  data?: T
+  data: T
   error?: string
+}
+
+/** 从响应中取出信封的 data。所有 api/*.ts 的解包统一走这里。 */
+export function unwrapEnvelope<T>(res: { data: Envelope<T> }): T {
+  return res.data.data
 }
 
 export interface PagedData<T> {

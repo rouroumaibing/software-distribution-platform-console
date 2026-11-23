@@ -3,15 +3,14 @@
 // 数据：环境列表 / 分组 / 目标 / 凭据库。后端端点对齐 hub 的 /environments、
 // /environment-groups、/credentials、/environments/:id/test（均已实现）。
 import { onMounted, ref, computed } from 'vue'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import {
   environmentApi,
   environmentGroupApi,
-  credentialApi,
   type Environment,
   type EnvironmentGroup,
-  type Credential,
 } from '@/api/environment'
+import { credentialApi, type CredentialDTO } from '@/api/credential'
 import type { Target } from '@/api/target'
 import EnvTree from '@/components/environment/EnvTree.vue'
 import EnvAccessPanel from '@/components/environment/EnvAccessPanel.vue'
@@ -22,7 +21,7 @@ const props = defineProps<{ componentId: string }>()
 const envs = ref<Environment[]>([])
 const groups = ref<EnvironmentGroup[]>([])
 const targets = ref<Target[]>([])
-const credentials = ref<Credential[]>([])
+const credentials = ref<CredentialDTO[]>([])
 
 const loading = ref(true)
 const error = ref('')
@@ -37,9 +36,9 @@ async function loadAll() {
   error.value = ''
   try {
     const [e, g, c] = await Promise.all([
-      environmentApi.listByComponent(props.componentId, { page: 1, pageSize: 200 }),
-      environmentGroupApi.listByComponent(props.componentId, { page: 1, pageSize: 200 }),
-      credentialApi.list(undefined, undefined, { page: 1, pageSize: 200 }).catch(() => ({ items: [] as Credential[] })),
+      environmentApi.list({ componentId: props.componentId, page: 1, pageSize: 200 }),
+      environmentGroupApi.list({ componentId: props.componentId, page: 1, pageSize: 200 }),
+      credentialApi.list({ page: 1, pageSize: 200 }).catch(() => ({ items: [] as CredentialDTO[] })),
     ])
     envs.value = e.items
     groups.value = g.items
@@ -77,7 +76,7 @@ function onCreateEnv(groupId?: string) {
 async function onCreated(env: Environment) {
   await loadAll()
   selectedId.value = env.id
-  toast.ok('已选中新环境，可在右侧继续完善对接配置')
+  showToast('已选中新环境，可在右侧继续完善对接配置', 'info')
 }
 
 function onSaved(env: Environment) {
@@ -97,9 +96,9 @@ async function onCreateGroup() {
   try {
     const g = await environmentGroupApi.create({ componentId: props.componentId, name: name.trim() })
     groups.value.push(g)
-    toast.ok('分组已创建')
+    showToast('分组已创建', 'info')
   } catch (e: any) {
-    toast.err('创建分组失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('创建分组失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   }
 }
 
@@ -108,16 +107,16 @@ async function onDeleteGroup(id: string) {
   if (!g) return
   const hasEnv = envs.value.some((e) => e.groupId === id)
   if (hasEnv) {
-    toast.err('分组非空，无法删除（请先移出或删除组内环境）')
+    showToast('分组非空，无法删除（请先移出或删除组内环境）', 'error')
     return
   }
   if (!confirm(`确认删除分组「${g.name}」？`)) return
   try {
     await environmentGroupApi.remove(id)
     groups.value = groups.value.filter((x) => x.id !== id)
-    toast.ok('分组已删除')
+    showToast('分组已删除', 'info')
   } catch (e: any) {
-    toast.err('删除分组失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('删除分组失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   }
 }
 </script>

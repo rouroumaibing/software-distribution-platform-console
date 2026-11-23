@@ -8,7 +8,7 @@ import { componentApi, type ComponentConfig } from '@/api/component'
 import { pipelineApi } from '@/api/pipeline'
 import { artifactApi } from '@/api/artifact'
 import { buildDeclaredRunParams, type ParamDecl } from '@/utils/pipeline'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 import { readErrorAxios, readDeleteVerdict } from '@/utils/pipeline'
 import { platformApi, inChangeWindow } from '@/api/platform'
 
@@ -72,14 +72,14 @@ watch(
     if (!props.componentId) return
     try {
       const res = await componentApi.listConfigs(props.componentId)
-      const items: ComponentConfig[] = res?.items ?? res ?? []
+      const items: ComponentConfig[] = res.items
       params.value = items.map((c) => ({ name: c.key, value: c.isSecret ? '' : (c.value ?? '') }))
     } catch {
       // 参数预置失败不阻塞触发
     }
     // 同批拉已登记制品版本（B-20 最小版）；失败仅隐藏 picker，不阻塞触发。
     try {
-      const arts = await artifactApi.listByComponent(props.componentId, { page: 1, pageSize: 50 })
+      const arts = await artifactApi.list({ componentId: props.componentId, page: 1, pageSize: 50 })
       artifactVersions.value = [...new Set(arts.items.map((a) => a.version).filter(Boolean))]
     } catch {
       // 版本列表失败不阻塞触发
@@ -114,18 +114,24 @@ async function trigger() {
   // 空值声明不发送 —— 留空 = 让 hub 按声明默认值/变量组/组件变量解析。
   const { params: declared, missing } = buildDeclaredRunParams(decls.value, declValues.value)
   if (missing.length > 0) {
-    toast.err(`必填参数未填写：${missing.join('、')}`)
+    showToast(`必填参数未填写：${missing.join('、')}`, 'error')
     return
   }
   triggering.value = true
   refusal.value = null
   try {
-    const run = await runApi.trigger(props.pipelineId, {
+    const runs = await runApi.trigger(props.pipelineId, {
       targetId: targetId.value || undefined,
       targetNamespace: namespace.value || undefined,
       params: [...declared, ...params.value.filter((p) => p.name.trim() && !declNames.value.has(p.name.trim()))],
     })
-    toast.ok(`已触发运行 ${run.crName || run.id}`)
+    // targetIds 扇出会返回多条 run；此对话框按单目标触发，展示第一条。
+    const run = runs[0]
+    if (!run) {
+      showToast('触发请求已受理，但后端未返回运行记录', 'error')
+      return
+    }
+    showToast(`已触发运行 ${run.crName || run.id}`, 'info')
     emit('triggered', run)
     emit('close')
   } catch (e: unknown) {
@@ -137,7 +143,7 @@ async function trigger() {
       refusal.value = { message: verdict.message, reasons: verdict.reasons }
       return
     }
-    toast.err('触发失败：' + message)
+    showToast('触发失败：' + message, 'error')
   } finally {
     triggering.value = false
   }

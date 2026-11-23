@@ -1,25 +1,25 @@
-// 极简全局 toast：任何组件 import 后即可弹出，不需要挂载 UI 库。
+// 全局 toast：调用方显式给出 kind，渲染由 ToastHost 组件承担。
 import { reactive } from 'vue'
 
-interface ToastItem {
+export type ToastKind = 'info' | 'error'
+
+export interface ToastItem {
   id: number
   text: string
-  kind: 'info' | 'error'
+  kind: ToastKind
 }
 
 export const toasts = reactive<ToastItem[]>([])
 let seq = 0
 
-function push(text: string, kind: 'info' | 'error') {
+/** 弹出一条 toast，kind 由调用方显式传入。 */
+export function showToast(text: string, kind: ToastKind): void {
   const id = ++seq
   toasts.push({ id, text, kind })
-  setTimeout(() => {
-    const i = toasts.findIndex((t) => t.id === id)
-    if (i >= 0) toasts.splice(i, 1)
-  }, 2400)
+  setTimeout(() => dismissToast(id), 2400)
 }
 
-export const toast = {
-  ok: (text: string) => push(text, 'info'),
-  err: (text: string) => push(text, 'error'),
+export function dismissToast(id: number): void {
+  const i = toasts.findIndex((t) => t.id === id)
+  if (i >= 0) toasts.splice(i, 1)
 }

@@ -8,7 +8,7 @@ import { runApi, type PipelineRun } from '@/api/run'
 import { artifactApi, type Artifact } from '@/api/artifact'
 import { environmentApi } from '@/api/environment'
 import { componentApi, dependencyApi, type Component, type ComponentDependency } from '@/api/component'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 // ---- §6.1 服务树治理（生命周期 / 标签 / 依赖图） ---------------------------
 const comp = ref<Component | null>(null)
@@ -33,7 +33,7 @@ async function loadGovernance() {
     depsDown.value = down
     // 依赖选择器：同服务内的其他组件（v1 口径；跨服务依赖后续放开）
     if (comp.value?.serviceId) {
-      const sibs = await componentApi.listByService(comp.value.serviceId, { page: 1, pageSize: 200 }).catch(() => ({ items: [] }))
+      const sibs = await componentApi.list({ serviceId: comp.value.serviceId, page: 1, pageSize: 200 }).catch(() => ({ items: [] }))
       siblingOptions.value = sibs.items.filter((c) => c.id !== props.componentId)
     }
   } catch {
@@ -50,7 +50,7 @@ async function saveGovernance() {
       tags: govTags.value.trim(),
       lifecycle: govLifecycle.value,
     })
-    toast.ok('治理信息已保存')
+    showToast('治理信息已保存', 'info')
   } finally {
     govSaving.value = false
   }
@@ -61,10 +61,10 @@ async function addDependency() {
   try {
     await dependencyApi.add(props.componentId, newDependsOn.value)
     newDependsOn.value = ''
-    toast.ok('依赖已声明')
+    showToast('依赖已声明', 'info')
     await loadGovernance()
   } catch (e) {
-    toast.err('依赖被拒绝：' + (e instanceof Error ? e.message : '已存在或成环'))
+    showToast('依赖被拒绝：' + (e instanceof Error ? e.message : '已存在或成环'), 'error')
   }
 }
 
@@ -73,7 +73,7 @@ async function removeDependency(dependsOnId: string) {
     await dependencyApi.remove(props.componentId, dependsOnId)
     await loadGovernance()
   } catch {
-    toast.err('解除依赖失败')
+    showToast('解除依赖失败', 'error')
   }
 }
 
@@ -96,9 +96,9 @@ onMounted(async () => {
   try {
     loadGovernance()
     const [pls, arts, envs] = await Promise.all([
-      pipelineApi.listByComponent(props.componentId, { page: 1, pageSize: 100 }),
-      artifactApi.listByComponent(props.componentId, { page: 1, pageSize: 5 }).catch(() => ({ items: [] })),
-      environmentApi.listByComponent(props.componentId, { page: 1, pageSize: 100 }).catch(() => ({ items: [] })),
+      pipelineApi.list({ componentId: props.componentId, page: 1, pageSize: 100 }),
+      artifactApi.list({ componentId: props.componentId, page: 1, pageSize: 5 }).catch(() => ({ items: [] })),
+      environmentApi.list({ componentId: props.componentId, page: 1, pageSize: 100 }).catch(() => ({ items: [] })),
     ])
     pipelines.value = pls.items
     artifacts.value = arts.items

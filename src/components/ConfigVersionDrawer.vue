@@ -10,7 +10,7 @@ import {
   type ConfigSnapshotDetail,
   type ConfigSnapshotDiff,
 } from '@/api/configversion'
-import { toast } from '@/utils/toast'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ open: boolean; componentId: string; environments: Array<{ id: string; name: string }> }>()
 const emit = defineEmits<{ close: []; rolledback: [] }>()
@@ -47,7 +47,7 @@ async function load() {
   try {
     versions.value = await configVersionApi.list(props.componentId, scopeEnv.value || undefined)
   } catch (e: any) {
-    toast.err('版本列表加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'))
+    showToast('版本列表加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     loading.value = false
   }
@@ -66,7 +66,7 @@ async function openDetail(v: ConfigSnapshot) {
     detail.value = (await configVersionApi.get(props.componentId, v.version, scopeEnv.value || undefined)) ?? null
     view.value = 'detail'
   } catch (e: any) {
-    toast.err('版本详情加载失败：' + (e?.response?.data?.error ?? e?.message ?? ''))
+    showToast('版本详情加载失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
   } finally {
     loading.value = false
   }
@@ -74,7 +74,7 @@ async function openDetail(v: ConfigSnapshot) {
 
 function openDiff() {
   if (!diffA.value || !diffB.value || diffA.value === diffB.value) {
-    toast.err('请选择两个不同版本')
+    showToast('请选择两个不同版本', 'error')
     return
   }
   void runDiff()
@@ -86,7 +86,7 @@ async function runDiff() {
     diff.value = (await configVersionApi.diff(props.componentId, diffA.value, diffB.value, scopeEnv.value || undefined)) ?? null
     view.value = 'diff'
   } catch (e: any) {
-    toast.err('diff 加载失败：' + (e?.response?.data?.error ?? e?.message ?? ''))
+    showToast('diff 加载失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
   } finally {
     loading.value = false
   }
@@ -105,13 +105,13 @@ async function doRollback(a: { reason: string; ticket: string }) {
       a.ticket,
       scopeEnv.value || undefined,
     )
-    toast.ok(`已回滚到 v${rollbackTarget.value}，生成新版本 v${created?.version ?? '?'}`)
+    showToast(`已回滚到 v${rollbackTarget.value}，生成新版本 v${created?.version ?? '?'}`, 'info')
     view.value = 'list'
     detail.value = null
     await load()
     emit('rolledback')
   } catch (e: any) {
-    toast.err('回滚失败：' + (e?.response?.data?.error ?? e?.message ?? ''))
+    showToast('回滚失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
   }
 }
 
