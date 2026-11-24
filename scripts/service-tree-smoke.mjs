@@ -133,6 +133,46 @@ check('窗口：视口为 0 也只渲染 overscan 条，不退化成"渲染全�
   assert.ok(w.end < 1000)
 })
 
+check('窗口：显式 rowHeight=0 必须退化为空窗口（不能回退到默认行高）', () => {
+  // 守护 opts.rowHeight ?? 默认 的 `??`：换成 `||` 时 0 会被当成缺省，
+  // 用默认行高算出一个非空窗口 —— 上层按 0 行高布局会得到错位结果。
+  const w = computeWindow(0, 1000, { rowHeight: 0, viewportHeight: 300 })
+  assert.deepEqual(w, { start: 0, end: 0, offsetY: 0, totalHeight: 0 })
+  const neg = computeWindow(0, 1000, { rowHeight: -5, viewportHeight: 300 })
+  assert.deepEqual(neg, { start: 0, end: 0, offsetY: 0, totalHeight: 0 })
+})
+
+check('窗口：total=0 与负 total 都返回空窗口，且不受 rowHeight 影响', () => {
+  assert.deepEqual(computeWindow(100, 0, { viewportHeight: 300 }), { start: 0, end: 0, offsetY: 0, totalHeight: 0 })
+  assert.deepEqual(computeWindow(100, -3, { viewportHeight: 300 }), { start: 0, end: 0, offsetY: 0, totalHeight: 0 })
+})
+
+check('窗口：滚过头吸附后 start 仍 >= 0，且区间不反转（overscan=0 边界）', () => {
+  // overscan=0 + 超大 scrollTop：start>=end 吸附分支生效；start 不能变负。
+  const w = computeWindow(1e9, 50, { viewportHeight: 100, overscan: 0 })
+  assert.ok(w.start >= 0, `start 不能为负：${w.start}`)
+  assert.ok(w.start < w.end && w.end <= 50, `吸附后区间须有效：${w.start}..${w.end}`)
+  assert.equal(w.end, 50, '吸附窗口应贴到末尾')
+})
+
+check('窗口：overscan=0 在非吸附场景也生效（?? 不被当成缺省）', () => {
+  // 守护 opts.overscan ?? OVERSCAN 的 `??`：换成 || 时 0 会回退到默认 6，
+  // 窗口会多渲染上下各 6 行。用顶部窗口（start=0）比对 end 精确值。
+  const w = computeWindow(0, 1000, { viewportHeight: 100, overscan: 0 })
+  assert.equal(w.start, 0)
+  // viewport=100 / rowHeight=30 → ceil = 4 行，overscan=0 时不加缓冲。
+  assert.equal(w.end, 4, 'overscan=0 时只渲染视口的 4 行，不含缓冲')
+})
+
+check('窗口：小 total + 大视口吸附时 start 夹到 0（Math.max 下界 + 减法）', () => {
+  // total=5、viewport 足以覆盖全部：吸附分支 total-visibleRows-overscan 为负，
+  // Math.max(0, ...) 必须把 start 夹到 0，不能变负、不能因减法变异而下移。
+  const w = computeWindow(1e6, 5, { viewportHeight: 300, overscan: 2 })
+  assert.equal(w.start, 0, `吸附下界须为 0：${w.start}`)
+  assert.equal(w.end, 5)
+  assert.deepEqual(w, { start: 0, end: 5, offsetY: 0, totalHeight: 5 * TREE_ROW_HEIGHT })
+})
+
 check('阈值：199 不启用、200 启用', () => {
   assert.equal(shouldVirtualize(199), false)
   assert.equal(shouldVirtualize(200), true)
@@ -145,6 +185,30 @@ check('ensureVisible：已可见不动、在上方贴顶、在下方贴底', () 
   assert.equal(ensureVisible(0, 300, vp), 0, '在上方 → 滚到该行')
   assert.equal(ensureVisible(20, 0, vp), 20 * TREE_ROW_HEIGHT + TREE_ROW_HEIGHT - vp, '在下方 → 刚好露出整行')
   assert.equal(ensureVisible(-1, 120, vp), 120, '无选中时不滚动')
+})
+
+check('ensureVisible：行顶恰好等于 scrollTop 时不动（< 边界，不是 <=）', () => {
+  // 守护 top < scrollTop 的 `<`：换成 <= 时，行顶恰好贴视口顶会被误判"在上方"
+  // 而返回同一个值（此处数值相同），故需配合"行底已超出"的组合才能区分。
+  // rowHeight=20、viewport=10（半行视口）：index=1 的行顶=20。
+  const opts = { rowHeight: 20 }
+  assert.equal(ensureVisible(1, 20, 10, opts), 30, '行顶贴顶且行底超出时应贴底修正到 30')
+})
+
+check('ensureVisible：贴底修正不小于 0（Math.max 下界）', () => {
+  // index=0 行顶=0、行底=30，viewport=300 时本就在视口内 → 返回原 scrollTop。
+  // 构造 scrollTop=0、viewport 极小（5）：行底 30 > 0+5 → 需滚到 25。
+  assert.equal(ensureVisible(0, 0, 5), 25, '贴底修正 = 行底 - viewport，不得为负')
+  // viewport 大于整行时不会再触发贴底。
+  assert.equal(ensureVisible(0, 0, 100), 0)
+})
+
+check('ensureVisible：显式 rowHeight=0 不被当成缺省（?? 边界）', () => {
+  // 守护 opts.rowHeight ?? 默认 的 `??`：换成 || 时 0 回退到 30，
+  // index=0 行底变 30，在 viewport=5 下会算出 25；正确实现行高 0 → 行底 0，
+  // 整个节点退化为无高度，已在视口内 → 返回原值。
+  assert.equal(ensureVisible(0, 0, 5, { rowHeight: 0 }), 0)
+  assert.equal(ensureVisible(5, 0, 5, { rowHeight: 0 }), 0)
 })
 
 // ===========================================================================
