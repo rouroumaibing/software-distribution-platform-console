@@ -16,6 +16,7 @@ import { toggleGray, toggleTheme, useTheme } from '@/composables/useTheme'
 import { themeToggleLabel, themeToggleTitle } from '@/utils/theme'
 import { openPalette } from '@/composables/useGlobalSearch'
 import { notificationApi, type Notification } from '@/api/notification'
+import { permissionApi } from '@/api/permission'
 
 const route = useRoute()
 const router = useRouter()
@@ -92,6 +93,19 @@ function openNotif(n: Notification) {
 onMounted(startNotifPolling)
 onBeforeUnmount(stopNotifPolling)
 
+// 权限审批待办角标（仅平台管理员可见/可查）；与通知铃铛的运行审批待办严格分区。
+const permApprovalPending = ref(0)
+async function loadPermApprovalCount() {
+  if (!(auth.authDisabled || auth.roles.includes('platform-admin'))) return
+  try {
+    const rows = await permissionApi.permissionRequests.list('Pending')
+    permApprovalPending.value = rows.length
+  } catch {
+    permApprovalPending.value = 0
+  }
+}
+void loadPermApprovalCount()
+
 // 图标是**本地常量**的 SVG 片段（不含任何用户输入），故可安全用 v-html 注入；
 // 路径照抄原型 CONSOLE-UI-prototype.html 的 ICON 表，线宽/圆角由 CSS 统一控制。
 const ICON = {
@@ -100,6 +114,13 @@ const ICON = {
   play: '<polygon points="7 4.5 19.5 12 7 19.5 7 4.5"/>',
   shield: '<path d="M12 3l7 3v6c0 4.6-3 7.9-7 9-4-1.1-7-4.4-7-9V6z"/>',
   cloud: '<path d="M7 18h9.5a3.8 3.8 0 0 0 .3-7.6A5.2 5.2 0 0 0 7 9.4 3.6 3.6 0 0 0 7 18z"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3m-4 4l3 3m-5 0l3 3"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10l2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/>',
+  arrowup: '<path d="M12 20V4m-6 6l6-6 6 6"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><line x1="7" y1="7.5" x2="7" y2="7.5"/><line x1="7" y1="16.5" x2="7" y2="16.5"/>',
   search: '<circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="5" y1="5" x2="7" y2="7"/><line x1="17" y1="17" x2="19" y2="19"/><line x1="5" y1="19" x2="7" y2="17"/><line x1="17" y1="7" x2="19" y2="5"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
@@ -110,6 +131,7 @@ interface MenuItem {
   label: string
   icon: keyof typeof ICON
   disabled?: boolean
+  badge?: number
 }
 
 interface MenuGroup {
@@ -131,14 +153,26 @@ const visibleGroups = computed<MenuGroup[]>(() => {
     },
   ]
   // L1：仅 platform-admin 见平台管理面（认证旁路 VITE_AUTH_DISABLED 下可见）。
+  // 九个管理域按「管的是什么」分两组：平台治理管人与规则，交付前置管部署条件。
+  // 两组均为固定入口，不随资源或用户行为增长（S5）。
   if (auth.authDisabled || auth.roles.includes('platform-admin')) {
     g.push({
-      label: '平台管理',
+      label: '平台治理',
       items: [
-        { path: '/admin/dashboard', label: '管理台', icon: 'grid' },
+        { path: '/admin/permission-approvals', label: '权限审批', icon: 'check', badge: permApprovalPending.value || undefined },
         { path: '/admin/permissions', label: '用户与权限', icon: 'shield' },
-        { path: '/admin/cluster-permissions', label: '集群权限', icon: 'shield' },
+        { path: '/admin/auth', label: '认证设置', icon: 'key' },
+        { path: '/admin/audit', label: '审计日志', icon: 'list' },
+        { path: '/admin/settings', label: '平台设置', icon: 'gear' },
+        { path: '/admin/upgrade-approvals', label: '升级审批', icon: 'arrowup' },
+      ],
+    })
+    g.push({
+      label: '交付前置',
+      items: [
         { path: '/admin/targets', label: '接入管理', icon: 'cloud' },
+        { path: '/admin/credentials', label: '凭据管理', icon: 'lock' },
+        { path: '/admin/cluster-permissions', label: '集群权限', icon: 'server' },
       ],
     })
   }
@@ -162,11 +196,13 @@ const activePath = computed(() => {
   const p = route.path
   if (p.startsWith('/components/')) return '/service-tree'
   if (p.startsWith('/admin/')) {
-    if (p === '/admin/dashboard') return '/admin/dashboard'
-    if (p.startsWith('/admin/permissions')) return '/admin/permissions'
-    if (p.startsWith('/admin/cluster-permissions')) return '/admin/cluster-permissions'
-    if (p.startsWith('/admin/targets')) return '/admin/targets'
-    return '/admin/dashboard'
+    const adminPaths = [
+      '/admin/permission-approvals', '/admin/permissions', '/admin/auth',
+      '/admin/audit', '/admin/settings', '/admin/upgrade-approvals',
+      '/admin/targets', '/admin/credentials', '/admin/cluster-permissions',
+    ]
+    const hit = adminPaths.find((path) => p.startsWith(path))
+    return hit ?? '/admin/dashboard'
   }
   if (p.startsWith('/org/dashboard')) {
     return `/org/dashboard?org=${String(route.query.org ?? '')}`
@@ -230,6 +266,7 @@ async function logout() {
             <!-- eslint-disable-next-line vue/no-v-html -- 内容是本地常量 ICON 表 -->
             <span class="ni" v-html="`<svg viewBox='0 0 24 24'>${ICON[m.icon]}</svg>`"></span>
             <span v-if="!collapsed" class="nlabel">{{ m.label }}</span>
+            <span v-if="m.badge" class="nav-badge">{{ m.badge > 99 ? '99+' : m.badge }}</span>
           </router-link>
         </template>
       </nav>
@@ -348,6 +385,7 @@ async function logout() {
   color: var(--rail-group); font-weight: 600; margin: 12px 10px 5px; white-space: nowrap;
 }
 .nav-item {
+  position: relative;
   display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 9px;
   color: var(--rail-item); font-size: 14px; white-space: nowrap;
   transition: background 0.13s, color 0.13s;
@@ -356,6 +394,12 @@ async function logout() {
 /* 选中态 = 圆角块 + accent-soft 底 + accent 字；**不用 3px 竖条**（§7.1 / §9.5） */
 .nav-item.active { background: var(--rail-active-bg); color: var(--rail-active-fg); font-weight: 600; }
 .nav-item .ni { width: 19px; height: 19px; flex: 0 0 19px; display: grid; place-items: center; }
+.nav-item .nav-badge {
+  margin-left: auto; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+  background: var(--failed-fg); color: #fff; font-size: 10px; font-weight: 700;
+  line-height: 17px; text-align: center;
+}
+.rail.collapsed .nav-badge { position: absolute; top: 4px; right: 4px; margin: 0; min-width: 14px; height: 14px; line-height: 14px; }
 .nav-item .ni :deep(svg) {
   width: 18px; height: 18px; stroke: currentColor; fill: none;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;

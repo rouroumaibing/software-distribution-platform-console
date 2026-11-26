@@ -1,6 +1,7 @@
 // 平台管理分区的唯一事实源：路由 props.section、页头标题/副标题、切换条都取这里。
 export type AdminSection =
   | 'permissions'
+  | 'permission-approvals'
   | 'targets'
   | 'credentials'
   | 'audit'
@@ -23,6 +24,13 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     label: '用户与平台权限',
     title: '用户与平台权限',
     sub: '平台级管理 · 组件级授权在各组件详情的「权限」Tab · 主体按 Keycloak sub / 组路径标识',
+  },
+  {
+    key: 'permission-approvals',
+    path: '/admin/permission-approvals',
+    label: '权限审批',
+    title: '权限审批',
+    sub: 'permission_requests 待审与历史；与运行审批（pipeline_approvals）严格分区',
   },
   {
     key: 'targets',

@@ -1,8 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-// 路由表（IA v4.4，CONSOLE-UI-DESIGN.md）：左侧菜单恒 5 项
-// （总览/服务树/运行中心 + 平台管理 2 项）；
+// 路由表（IA v4.4，CONSOLE-UI-DESIGN.md §5.1.2）：左侧菜单恒 7 项
+// （总览/服务树/运行中心 + 平台管理 4 项：权限审批/用户与权限/审计日志/接入管理）；
 // 组件详情 = /components/:id 全屏子路由 Tab（概览/配置/流水线/运行/发布/制品/环境/权限/日志）；
 // 运行中心的 运行/发布 是同一页的两个视图，用 ?view= 承载而不是子路由（附 B N-13；
 // IA v4.4 无「流水线」顶层视图，其列表归属「组件详情 · 交付 · 流水线」）。
@@ -77,6 +77,7 @@ const router = createRouter({
         // （roles 含 platform-admin）在 beforeEach 统一施加，失败 → /forbidden。
         { path: 'admin/dashboard', component: () => import('@/views/AdminDashboardView.vue'), meta: { title: '平台管理台' } },
         { path: 'admin/permissions', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'permissions' }, meta: { title: '用户与平台权限' } },
+        { path: 'admin/permission-approvals', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'permission-approvals' }, meta: { title: '权限审批' } },
         { path: 'admin/targets', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'targets' }, meta: { title: '接入管理' } },
         { path: 'admin/credentials', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'credentials' }, meta: { title: '凭据管理' } },
         { path: 'admin/audit', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'audit' }, meta: { title: '平台审计日志' } },

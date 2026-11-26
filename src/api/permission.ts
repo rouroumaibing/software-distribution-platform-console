@@ -186,4 +186,35 @@ export const permissionApi = {
         .then(unwrapEnvelope),
     remove: (id: string) => http.delete(`/platform-role-bindings/${id}`),
   },
+
+  // 权限申请审批流（permission_requests）：hub /permission-requests 的读写封装。
+  // 与运行审批（pipeline_approvals）是两套流程，后者在运行详情页处理。
+  permissionRequests: {
+    list: (status?: string) =>
+      http
+        .get<Envelope<PermissionRequest[]>>('/permission-requests', {
+          params: status ? { status } : {},
+        })
+        .then(unwrapEnvelope),
+    approve: (id: string, payload: { effectiveAt?: string; expiresAt?: string } = {}) =>
+      http.post<Envelope<PermissionRequest>>(`/permission-requests/${id}/approve`, payload).then(unwrapEnvelope),
+    reject: (id: string, reason: string) =>
+      http.post<Envelope<PermissionRequest>>(`/permission-requests/${id}/reject`, { reason }).then(unwrapEnvelope),
+  },
+}
+
+export interface PermissionRequest {
+  id: string
+  requester: string
+  requestedRoleId: string
+  requestedRoleKind: 'platform' | 'component'
+  requestedResourceType?: string
+  requestedResourceId?: string
+  reason: string
+  approver?: string
+  status: 'Pending' | 'Approved' | 'Rejected'
+  effectiveAt?: string
+  expiresAt?: string
+  createdAt: string
+  decidedAt?: string
 }
