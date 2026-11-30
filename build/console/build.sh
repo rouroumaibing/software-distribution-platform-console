@@ -1,26 +1,58 @@
 #!/bin/bash
 # 构建 software-distribution-platform-console（复刻 old/go-devops build.sh 打包结构，前端适配）：
 #   pnpm 构建 output/dist -> images/ dist tar.gz -> nginx 运行时镜像 + docker save
-#   charts/ chart 源目录 -> 打 tgz；最终 pack 成 <component>-<version>.tar.gz（charts + images 一起交付）
+#   charts/ chart 源目录 -> 打 tgz；交付包命名规范见 docs 仓 shared/VERSIONING.md：
+#   {短名}_{版本}_{架构}_{北京时间秒级时间戳}.tar.gz（如 console_26.12.0_amd64_20261130164426.tar.gz）
 #   生成物全部落 output/（vite 产物 output/dist 也在其中，见 vite.config.ts）——clean 即 rm -rf output
-# 用法: ./build.sh [version]    默认 v0.0.1
-#       ./build.sh clean        清理 output/
+# 用法: ./build.sh [version] [--amd64|--arm64]    默认 26.12.0 amd64（x86）
+#       ./build.sh clean                          清理 output/
+# 例:   ./build.sh 26.12.0 --arm64
 set -e
 
 PROJECT_ROOT=$(cd "$(dirname "$0")"/../..; pwd)
 OUTPUTDIR="${PROJECT_ROOT}/output"
 component=software-distribution-platform-console
-version=${1:-"v0.0.1"}
+shortName=console
+# 交付包名时间戳：北京时间（UTC+8）秒级（docs 仓 shared/VERSIONING.md §2）
+buildStamp=$(TZ=Asia/Shanghai date +%Y%m%d%H%M%S)
 
 function clean(){
     rm -rf "${OUTPUTDIR}"
     echo "${component} output cleaned."
 }
 
+# ----- 入参解析 -----
+function usage(){
+    cat <<EOF
+用法: $(basename "${0}") [version] [--amd64|--arm64]
+  version   SemVer 版本号，默认 26.12.0（兼容 v 前缀，进交付包名前剥掉）
+  --amd64   构建 x86_64（amd64）交付包（默认）
+  --arm64   构建 arm64 交付包
+  clean     清理 output/
+EOF
+}
+
+version=""
+arch=amd64
 if [ "${1:-}" = "clean" ]; then
     clean
     exit 0
 fi
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --amd64|--x86) arch=amd64 ;;
+        --arm64|--arm) arch=arm64 ;;
+        -h|--help) usage; exit 0 ;;
+        *) if [ -z "${version}" ]; then
+               version="$1"
+           else
+               echo "ERROR: 多余的入参 '${1}'（用法: ./build.sh [version] [--amd64|--arm64]）" >&2
+               exit 1
+           fi ;;
+    esac
+    shift
+done
+version=${version:-"26.12.0"}
 
 function prepare_build_file(){
     mkdir -p "${OUTPUTDIR}"
@@ -49,6 +81,31 @@ function is_semver(){
     local out
     out=$(printf '%s\n' "$1" | sed -nE '/^v?(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+]([0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*))?$/p')
     [ -n "${out}" ]
+}
+
+function is_pkg_name(){
+    # 交付包名规范（docs 仓 shared/VERSIONING.md §2）：
+    # {短名}_{SemVer 版本}_{amd64|arm64}_{14 位北京时间秒级时间戳}.tar.gz
+    # 字面量一律用 [.] 而非 \.，避免 BSD / GNU 的 ERE 转义差异
+    local out
+    out=$(printf '%s\n' "$1" | sed -nE '/^(hub|console|runner)_(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)_(amd64|arm64)_[0-9]{14}[.]tar[.]gz$/p')
+    [ -n "${out}" ]
+}
+
+function resolve_pkg_identity(){
+    # 版本身份 = SemVer 字符串；制品身份 = 完整交付包名（含架构与秒级时间戳）
+    # v 前缀是 git tag 约定，进入制品包名前剥掉
+    pkgVersion=${version#v}
+    case "${arch}" in amd64|arm64) ;; *)
+        echo "ERROR: 架构 '${arch}' 仅支持 amd64|arm64（用法: ./build.sh [version] [arch]）" >&2
+        exit 1 ;;
+    esac
+    pkgName="${shortName}_${pkgVersion}_${arch}_${buildStamp}.tar.gz"
+    if ! is_pkg_name "${pkgName}"; then
+        echo "ERROR: 交付包名 '${pkgName}' 不符合命名规范（docs 仓 shared/VERSIONING.md §2）" >&2
+        exit 1
+    fi
+    echo "== 交付包名: ${pkgName} =="
 }
 
 function render_chart_version(){
@@ -157,8 +214,8 @@ resolve_runtime; echo "== container runtime: ${SDP_RUNTIME} =="
 
 function build_console_docker_image(){
     pushd "${OUTPUTDIR}/images" > /dev/null
-    echo "== build ${component}:${version} (runtime=${SDP_RUNTIME}) =="
-    sdp_build . "${component}:${version}"
+    echo "== build ${component}:${version} (linux/${arch}, runtime=${SDP_RUNTIME}) =="
+    sdp_build . "${component}:${version}" --platform "linux/${arch}"
     sdp_save "${component}:${version}" "${OUTPUTDIR}/images/${component}-${version}.tar"
     if [ -f "${OUTPUTDIR}/images/${component}-${version}.tar" ]; then
         echo "${component} build image successfully."
@@ -183,9 +240,10 @@ function charts_pack(){
 
 function pack(){
     pushd "${OUTPUTDIR}" > /dev/null
-    tar -zcvf "${component}-${version}.tar.gz" charts images
-    if [ -f "${component}-${version}.tar.gz" ]; then
-        echo "${component} pack successfully."
+    # 交付包名规范见 docs 仓 shared/VERSIONING.md；构建入口已由 resolve_pkg_identity 校验生成
+    tar -zcvf "${pkgName}" charts images
+    if [ -f "${pkgName}" ]; then
+        echo "${component} pack successfully: ${pkgName}"
     else
         echo "${component} pack failed."
         exit 1
@@ -194,6 +252,7 @@ function pack(){
 }
 
 prepare_build_file
+resolve_pkg_identity
 render_chart_version
 build_console
 build_console_docker_image
