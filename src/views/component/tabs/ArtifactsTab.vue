@@ -19,8 +19,11 @@ onMounted(async () => {
 })
 
 async function download(a: Artifact) {
-  const url = await artifactApi.getDownloadUrl(a.id)
-  window.open(url, '_blank')
+  try {
+    await artifactApi.download(a.id)
+  } catch (e) {
+    showToast(`下载失败：${(e as Error).message}`, 'error')
+  }
 }
 
 async function remove(a: Artifact) {

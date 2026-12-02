@@ -64,9 +64,30 @@ export const artifactApi = {
 
   get: (id: string) => http.get<Envelope<Artifact>>(`/artifacts/${id}`).then(unwrapEnvelope),
 
-  // 后端返回的是一个短时效的签名 URL,不是直接把文件流给前端。
-  getDownloadUrl: (id: string) =>
-    http.get<Envelope<{ url: string }>>(`/artifacts/${id}/download`).then((r) => r.data.data.url),
+  // 统一下载入口直接跟随响应（不再先取 URL 再跳转）：对象存储后端 302 到
+  // 预签名 URL（XHR 自动跟随）；文件系统后端由 hub 流式回传二进制
+  // （Content-Disposition attachment）。凭据只在 XHR 里，浏览器直接打开
+  // 链接拿不到鉴权头，所以以 blob 接收后触发保存。
+  download: async (id: string): Promise<void> => {
+    const r = await http.get<Blob>(`/artifacts/${id}/download`, { responseType: 'blob' })
+    const blob = new Blob([r.data])
+    const cd = (r.headers['content-disposition'] as string | undefined) || ''
+    let filename = 'artifact'
+    const utf8 = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(cd)
+    const plain = /filename="?([^";]+)"?/i.exec(cd)
+    try {
+      if (utf8) filename = decodeURIComponent(utf8[1].trim())
+      else if (plain) filename = plain[1].trim()
+    } catch {
+      // 保持默认文件名
+    }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  },
 
   remove: (id: string) => http.delete(`/artifacts/${id}`),
 }

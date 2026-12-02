@@ -160,7 +160,7 @@ onMounted(() => { void loadTargets(); void loadOps() })
       <div v-if="loading" class="loading">加载中…</div>
       <div v-else-if="targets.length === 0" class="empty">暂无接入目标。可手动注册，Runner 上线后也会自动注册。</div>
       <table v-else class="table">
-        <thead><tr><th>名称</th><th>类型</th><th>厂商</th><th>区域</th><th>状态</th><th>Agent 版本</th><th>最近心跳</th><th></th></tr></thead>
+        <thead><tr><th>名称</th><th>类型</th><th>厂商</th><th>区域</th><th>状态</th><th>Agent 版本</th><th>OS / 架构</th><th>最近心跳</th><th></th></tr></thead>
         <tbody>
           <tr v-for="c in targets" :key="c.id">
             <td><b>{{ c.name }}</b></td>
@@ -169,6 +169,8 @@ onMounted(() => { void loadTargets(); void loadOps() })
             <td>{{ c.region || '—' }}</td>
             <td><span class="badge" :class="c.status === 'online' ? 'b-succ' : 'b-pend'"><span class="pt"></span>{{ c.status === 'online' ? '在线' : '离线' }}</span></td>
             <td class="mono">{{ c.agentVersion || '—' }}</td>
+            <!-- runner 探测上报的运行事实，只读展示（不自表单配置，避免手填漂移） -->
+            <td class="mono">{{ c.agentOs && c.agentArch ? `${c.agentOs}/${c.agentArch}` : '—' }}</td>
             <td class="mono">{{ fmtHeartbeat(c.lastHeartbeatAt) }}</td>
             <td class="row-actions">
               <a href="javascript:void(0)" @click="openJoinBundle(c)">安装命令</a>

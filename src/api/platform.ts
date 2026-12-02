@@ -12,11 +12,36 @@ export interface ChangeWindow {
   weekdays?: number[] // 0=周日…6=周六；空 = 每天
 }
 
+/** 平台级对象存储对接配置。凭据字段只在写请求中出现，读接口永不回显。 */
+export interface ObjectStorageConfig {
+  profile: string // minio | obs | oss | cos | s3（仅标识，驱动统一为 s3，均指客户自备存储）
+  driver: string // s3
+  endpoint: string // host[:port]，不带 scheme
+  bucket: string
+  region?: string
+  secure: boolean
+  autoCreateBucket: boolean
+  accessKey?: string // 留空 = 沿用已存凭据
+  secretKey?: string
+  sessionToken?: string
+}
+
+export interface ObjectStorageView extends ObjectStorageConfig {
+  credentialsSet: boolean
+  revision: string
+}
+
 export const platformApi = {
   getChangeWindow: () =>
     http.get<Envelope<ChangeWindow>>('/platform/settings/change-window').then(unwrapEnvelope),
   updateChangeWindow: (cw: ChangeWindow) =>
     http.put<Envelope<ChangeWindow>>('/platform/settings/change-window', cw).then(unwrapEnvelope),
+  getObjectStorage: () =>
+    http.get<Envelope<ObjectStorageView | null>>('/platform/settings/object-storage').then(unwrapEnvelope),
+  saveObjectStorage: (cfg: ObjectStorageConfig) =>
+    http.put<Envelope<ObjectStorageView>>('/platform/settings/object-storage', cfg).then(unwrapEnvelope),
+  testObjectStorage: (cfg: ObjectStorageConfig) =>
+    http.post<Envelope<{ ok: boolean; endpoint: string; bucket: string }>>('/platform/settings/object-storage/test', cfg).then(unwrapEnvelope),
 }
 
 /** "HH:MM" → 当日分钟数；非法返回 NaN。 */

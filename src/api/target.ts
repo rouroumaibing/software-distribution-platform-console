@@ -10,6 +10,10 @@ export interface Target {
   targetKind: 'k8s' | 'host'
   status: 'online' | 'offline'
   agentVersion?: string
+  /** runner 身份帧上报的运行事实（只读，不可配置）；空 = runner 从未上线。 */
+  agentOs?: string
+  agentArch?: string
+  agentGoVersion?: string
   lastHeartbeatAt?: string
   createdAt: string
 }
