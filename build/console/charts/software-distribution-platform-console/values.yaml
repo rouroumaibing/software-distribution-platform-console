@@ -4,7 +4,7 @@ namespace: sdp-workflow
 basic:
   # k8s 资源名统一用短名（镜像名才是全名）
   component: console
-  replicaCount: 1
+  replicaCount: 2
   update_versions: 0.0.1
 
 service:
