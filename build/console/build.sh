@@ -136,7 +136,7 @@ function build_console(){
     # pnpm install 一次性并发拉全量依赖，网络抖动时报 "fetch failed"（ETIMEDOUT）整跑报废。
     # 通过 npm_config_* 环境变量（pnpm 认 npm 约定的环境变量）限并发 + 加重试：
     #   - 默认值仅在本进程生效，外部同名变量优先，不覆盖用户/机器级配置；
-    #   - registry/镜像源的选择属环境层（见 env 仓 prod-deplyment/centos-stream-9-64bit-env.sh），
+    #   - registry/镜像源的选择属环境层（见 hub 仓 scripts/sdp-node-ops.sh init-centos），
     #     本脚本不钉 registry，保持仓库对非国内环境中立。
     export npm_config_network_concurrency="${npm_config_network_concurrency:-4}"
     export npm_config_fetch_retries="${npm_config_fetch_retries:-6}"
