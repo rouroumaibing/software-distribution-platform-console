@@ -149,7 +149,7 @@ function build_console(){
     # vite 产物落 output/dist（见 vite.config.ts 的 build.outDir），与交付产物同根，
     # 因此整条链的生成物都在 output/ 内，clean 只需 rm -rf output。
     if [ -f "${OUTPUTDIR}/dist/index.html" ]; then
-        tar -zcvf "${OUTPUTDIR}/images/console-dist.tar.gz" -C "${OUTPUTDIR}/dist" .
+        COPYFILE_DISABLE=1 tar --exclude '._*' --exclude '.DS_Store' -zcvf "${OUTPUTDIR}/images/console-dist.tar.gz" -C "${OUTPUTDIR}/dist" .
         echo "${component} build successfully."
     else
         echo "${component} build failed."
@@ -228,7 +228,7 @@ function build_console_docker_image(){
 
 function charts_pack(){
     pushd "${OUTPUTDIR}/charts" > /dev/null
-    tar -zcvf "${component}-${version}.tgz" "${component}"
+    COPYFILE_DISABLE=1 tar --exclude '._*' --exclude '.DS_Store' -zcvf "${component}-${version}.tgz" "${component}"
     if [ -f "${component}-${version}.tgz" ]; then
         echo "${component} charts pack successfully."
     else
@@ -241,7 +241,7 @@ function charts_pack(){
 function pack(){
     pushd "${OUTPUTDIR}" > /dev/null
     # 交付包名规范见 docs 仓 shared/VERSIONING.md；构建入口已由 resolve_pkg_identity 校验生成
-    tar -zcvf "${pkgName}" charts images
+    COPYFILE_DISABLE=1 tar --exclude '._*' --exclude '.DS_Store' -zcvf "${pkgName}" charts images
     if [ -f "${pkgName}" ]; then
         echo "${component} pack successfully: ${pkgName}"
     else
