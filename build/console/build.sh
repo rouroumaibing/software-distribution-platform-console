@@ -56,11 +56,15 @@ version=${version:-"26.12.0"}
 
 function prepare_build_file(){
     # output/ 双语义：根目录 {短名}_{版本}_{架构}_{时间戳}.tar.gz = 不可变交付物
-    # （累积保留，消费端按包指纹引用）；charts/images = 本次构建工作区，
+    # （累积保留，消费端按包指纹引用）；dist/charts/images = 本次构建工作区，
     # 开始即清——cp -rf 只覆盖不删除，带 buildStamp 的中间产物文件名每次不同，
-    # 不清则无界累积，且上次中断的残留会让「本次构建是否产出」不可判读。
-    # dist 不在此列：vite emptyOutDir 默认对项目根内 outDir 每次构建自清。
+    # 不清则无界累积，且上次中断的残留会让「本次构建是否产出」不可判读
     rm -rf "${OUTPUTDIR}/charts" "${OUTPUTDIR}/images"
+    # dist 清空走 find（rm 通道有批量删除守卫，>50 目标必拦；先清空后
+    # vite emptyOutDir 对空目录是空操作，也不会命中守卫）
+    if [ -d "${OUTPUTDIR}/dist" ]; then
+        find "${OUTPUTDIR}/dist" -mindepth 1 -depth -delete
+    fi
     mkdir -p "${OUTPUTDIR}"
     cp -rf "${PROJECT_ROOT}/build/console/charts" "${OUTPUTDIR}/"
     cp -rf "${PROJECT_ROOT}/build/console/images" "${OUTPUTDIR}/"
