@@ -2,7 +2,7 @@
 // B4 平台自升级审批流：列出待审批的 Runner 升级 op，批准/驳回。
 import { onMounted, ref } from 'vue'
 import { agentOpApi, agentOpStatusLabel, agentOpTypeLabel, type AgentOp } from '@/api/agentOp'
-import { failMsg } from '@/utils/permission'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
 const pendingUpgrades = ref<AgentOp[]>([])
@@ -29,7 +29,7 @@ async function approveUpgrade(op: AgentOp) {
     showToast('已批准升级，开始派发到目标 Runner', 'info')
     await loadUpgradeApprovals()
   } catch (e) {
-    showToast('批准失败：' + failMsg(e), 'error')
+    showToast('批准失败：' + apiErrorMessage(e), 'error')
   } finally {
     actingOpId.value = ''
   }
@@ -44,7 +44,7 @@ async function rejectUpgrade(op: AgentOp) {
     showToast('已驳回升级', 'info')
     await loadUpgradeApprovals()
   } catch (e) {
-    showToast('驳回失败：' + failMsg(e), 'error')
+    showToast('驳回失败：' + apiErrorMessage(e), 'error')
   } finally {
     actingOpId.value = ''
   }

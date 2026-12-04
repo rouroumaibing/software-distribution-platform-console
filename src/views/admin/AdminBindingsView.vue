@@ -5,9 +5,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { permissionApi, type PlatformRole, type PlatformRoleBinding } from '@/api/permission'
 import {
-  failMsg, formatExpiryISO, knownSubjects, subjectInputHint, subjectLabel,
+  formatExpiryISO, normalizeSubjects, subjectInputHint, subjectLabel,
   validateSubjectInput, type SubjectType,
 } from '@/utils/permission'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 import { useAdminDirectory } from './useAdminDirectory'
 
@@ -37,7 +38,7 @@ const bindForm = reactive({
 })
 
 const subjectOptions = computed(() => {
-  const known = knownSubjects(bindings.value).filter((s) => s.subjectType === bindForm.subjectType)
+  const known = normalizeSubjects(bindings.value).filter((s) => s.subjectType === bindForm.subjectType)
   const merged = new Map<string, string>()
   if (bindForm.subjectType === 'user') {
     for (const u of dirUsers.value) merged.set(u.id, u.username)
@@ -49,7 +50,7 @@ const subjectOptions = computed(() => {
 })
 const subjectHint = computed(() => subjectInputHint(bindForm.subjectType, bindForm.subjectValue))
 // 「已绑定主体」只读清单：这就是「用户与平台权限」页的全部人员可见性。
-const boundSubjects = computed(() => knownSubjects(bindings.value))
+const boundSubjects = computed(() => normalizeSubjects(bindings.value))
 const roleCountFor = (subjectId: string, subjectType: string) =>
   bindings.value.filter((b) => b.subjectId === subjectId && b.subjectType === subjectType).length
 
@@ -81,7 +82,7 @@ async function saveBinding() {
     bindModal.value = false
     await loadBindings()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     bindSaving.value = false
   }
@@ -92,7 +93,7 @@ async function removeBinding(id: string) {
     showToast('已解绑', 'info')
     await loadBindings()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 </script>

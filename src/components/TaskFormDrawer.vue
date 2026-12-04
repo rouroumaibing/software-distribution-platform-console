@@ -16,7 +16,7 @@ import {
   type ReleaseConfig,
 } from '@/api/pipeline'
 import { showToast } from '@/utils/toast'
-import { deriveTaskType, taskNature, type TaskDerivationInput } from '@/utils/pipeline'
+import { deriveTaskType, natureFromTaskConfig, type TaskDerivationInput } from '@/utils/pipeline'
 
 const props = defineProps<{
   open: boolean
@@ -89,7 +89,7 @@ const derivation = computed<TaskDerivationInput>(() => ({
   hasReleaseConfig: hasReleaseConfig.value,
   approvers: form.approvers,
 }))
-const nature = computed(() => taskNature(derivation.value))
+const nature = computed(() => natureFromTaskConfig(derivation.value))
 /** Release 优先级高于 Approval：两组都填时如实说明，而不是静默丢弃一组。 */
 const bothFilled = computed(() => hasReleaseConfig.value && form.approvers.trim() !== '')
 

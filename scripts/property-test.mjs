@@ -10,7 +10,7 @@ import {
 } from '../src/utils/tree.ts'
 import {
   formatExpiryISO,
-  knownSubjects,
+  normalizeSubjects,
   parseActions,
 } from '../src/utils/permission.ts'
 import { isRunCancellable, isRunTerminal } from '../src/utils/run.ts'
@@ -43,7 +43,7 @@ for (let i = 0; i < ROUNDS; i++) {
   ok(r.totalHeight === total * rowHeight, `totalHeight self-consistent`)
 }
 
-// ---- 模式二：幂等（parseActions / knownSubjects 二次归一不变） ----
+// ---- 模式二：幂等（parseActions / normalizeSubjects 二次归一不变） ----
 const seps = ['\n', ',', '，', ' ', '\t', '  ']
 for (let i = 0; i < ROUNDS; i++) {
   const n = int(0, 12)
@@ -58,12 +58,12 @@ for (let i = 0; i < ROUNDS; i++) {
     subjectType: pick(['user', 'group', undefined]),
     subjectId: pick(['u1', ' u1 ', 'g2', '', '  ', 'g1']),
   }))
-  const ks1 = knownSubjects(bindings)
-  const ks2 = knownSubjects(ks1)
-  ok(JSON.stringify(ks1) === JSON.stringify(ks2), `knownSubjects idempotent`)
+  const ks1 = normalizeSubjects(bindings)
+  const ks2 = normalizeSubjects(ks1)
+  ok(JSON.stringify(ks1) === JSON.stringify(ks2), `normalizeSubjects idempotent`)
   const keys = ks1.map((b) => `${b.subjectType}:${b.subjectId}`)
-  ok(new Set(keys).size === keys.length, `knownSubjects dedup`)
-  ok(keys.every((k) => !k.endsWith(':')), `knownSubjects drops empty id`)
+  ok(new Set(keys).size === keys.length, `normalizeSubjects dedup`)
+  ok(keys.every((k) => !k.endsWith(':')), `normalizeSubjects drops empty id`)
 }
 
 // ---- 模式三：round-trip（ensureVisible 后目标行必在视口内） ----

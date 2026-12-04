@@ -4,7 +4,8 @@
 import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { permissionApi, type ComponentRole, type PlatformRole } from '@/api/permission'
-import { COMPONENT_ROLE_ACTION_GROUPS, failMsg, parseActions } from '@/utils/permission'
+import { COMPONENT_ROLE_ACTION_GROUPS, parseActions } from '@/utils/permission'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
 const roles = ref<PlatformRole[]>([])
@@ -54,7 +55,7 @@ async function saveRole() {
     roleModal.value = false
     await loadRoles()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     roleSaving.value = false
   }
@@ -67,7 +68,7 @@ async function deleteRole(r: PlatformRole) {
     showToast('已删除角色', 'info')
     await loadRoles()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 
@@ -114,7 +115,7 @@ async function saveCompRole() {
     compRoleModal.value = false
     await loadComponentRoles()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     compRoleSaving.value = false
   }
@@ -127,7 +128,7 @@ async function deleteCompRole(r: ComponentRole) {
     showToast('已删除组件角色', 'info')
     await loadComponentRoles()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 </script>

@@ -3,9 +3,9 @@
 //
 // D3 之后 hub **不存用户表**（ACCOUNT-PERMISSION-MODEL §2.2），控制台因此也没有
 // 「用户目录」可拉。这里只做三件不涉及身份查询的事：
-//   1) 把 hub 自己绑定表里的主体去重成候选（knownSubjects）；
+//   1) 把 hub 自己绑定表里的主体去重成候选（normalizeSubjects）；
 //   2) 校验 / 提示手输的主体串（validateSubjectInput / subjectInputHint）；
-//   3) 把主体与错误响应渲染成文案（subjectLabel / failMsg）。
+//   3) 把主体与错误响应渲染成文案（subjectLabel）。
 // 不编造姓名或邮箱 —— 拿不到就说拿不到，显示真值比显示一个「像人」的假名安全。
 
 export type SubjectType = 'user' | 'group'
@@ -44,7 +44,7 @@ export function subjectLabel(b: { subjectType?: string; subjectId?: string }): s
 // 手输」。这个函数把已有绑定里的主体去重成候选项 —— 只列 hub 能解释的东西
 // （它自己绑定表里的主体），不引入 Keycloak Admin API
 // （§2.4.4 零外呼 / ACCOUNT-PERMISSION-DECISIONS §3.2）。
-export function knownSubjects(
+export function normalizeSubjects(
   bindings: ReadonlyArray<{ subjectType?: string; subjectId?: string }>,
 ): Array<{ subjectType: SubjectType; subjectId: string }> {
   const seen = new Map<string, { subjectType: SubjectType; subjectId: string }>()
@@ -95,13 +95,6 @@ export function subjectInputHint(type: SubjectType, raw: string): string | null 
 
 // 统一把 axios 错误翻成可展示文案：优先结构化的 reasons（如 409 删除被拒理由），
 // 其次服务端 error 字段，最后兜底 message。两个权限视图共用。
-export function failMsg(e: unknown): string {
-  const d = (e as { response?: { data?: { reasons?: string[]; error?: string } } })?.response?.data
-  if (d?.reasons?.length) return d.reasons.join('、')
-  if (d?.error) return d.error
-  return (e as { message?: string })?.message || '操作失败'
-}
-
 // 组件级自定义角色（/component-roles）可授予的权限点（§7.3 / hub
 // internal/permission/models/role.go 的组件相关项）。这些字符串是中间件真正
 // 按字面量校验的 `resource:action`，必须与 hub 侧 vocabulary 逐字对齐 —— 拼错

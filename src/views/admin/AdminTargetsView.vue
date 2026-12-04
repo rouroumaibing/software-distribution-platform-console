@@ -8,7 +8,7 @@ import { http, type Envelope } from '@/api/http'
 import { targetApi, type Target, type JoinBundle } from '@/api/target'
 import { credentialApi, type KubeParseResult } from '@/api/credential'
 import { buildJoinCommand, copyText } from '@/utils/runnerInstall'
-import { failMsg } from '@/utils/permission'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
 interface RunnerAgg {
@@ -76,7 +76,7 @@ async function previewKubeconfig() {
     const errs = kubeParse.value.errors || []
     if (errs.length) kubeParseErr.value = errs.join('；')
   } catch (e) {
-    kubeParseErr.value = failMsg(e)
+    kubeParseErr.value = apiErrorMessage(e)
     kubeParse.value = null
   }
 }
@@ -99,7 +99,7 @@ async function saveTarget() {
     await loadTargets()
     if (!enrollInfo.value) targetModal.value = false
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     targetSaving.value = false
   }
@@ -134,7 +134,7 @@ async function openJoinBundle(c: Target) {
     const st = (e as { response?: { status?: number } })?.response?.status
     joinErr.value = st === 501
       ? 'hub 未配置对外地址（publicUrl）或 TLS CA，无法生成安装命令（ADR-0002）'
-      : failMsg(e)
+      : apiErrorMessage(e)
   } finally {
     joinLoading.value = false
   }

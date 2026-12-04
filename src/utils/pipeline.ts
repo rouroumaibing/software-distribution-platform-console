@@ -60,7 +60,7 @@ export const TASK_TYPE_META: Record<DerivedTaskType, { nature: string; icon: str
 }
 
 /** 产品语言（编辑器**只**显示这一层）：入参是未提交的配置，先派生 type。 */
-export function taskNature(t: TaskDerivationInput): string {
+export function natureFromTaskConfig(t: TaskDerivationInput): string {
   return TASK_TYPE_META[deriveTaskType(t)].nature
 }
 

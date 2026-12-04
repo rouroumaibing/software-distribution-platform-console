@@ -34,7 +34,7 @@ import {
   sanitizeParamDecls,
   showFieldValue,
   summarizeDiff,
-  taskNature,
+  natureFromTaskConfig,
   taskTypeClass,
   taskTypeIcon,
   versionLabel,
@@ -83,18 +83,18 @@ check('派生只认 true，不认 truthy（hasReleaseConfig: 1 不算）', () =>
 })
 
 check('产品语言三态固定，且**不含**三态原词', () => {
-  assert.equal(taskNature({}), '构建 / 运行任务')
-  assert.equal(taskNature({ approvers: 'a' }), '人工审核阶段')
-  assert.equal(taskNature({ hasReleaseConfig: true }), '发布任务')
-  for (const s of [taskNature({}), taskNature({ approvers: 'a' }), taskNature({ hasReleaseConfig: true })]) {
+  assert.equal(natureFromTaskConfig({}), '构建 / 运行任务')
+  assert.equal(natureFromTaskConfig({ approvers: 'a' }), '人工审核阶段')
+  assert.equal(natureFromTaskConfig({ hasReleaseConfig: true }), '发布任务')
+  for (const s of [natureFromTaskConfig({}), natureFromTaskConfig({ approvers: 'a' }), natureFromTaskConfig({ hasReleaseConfig: true })]) {
     assert.ok(!/Build|Release|Approval/.test(s), `产品语言不应出现原词：${s}`)
   }
 })
 
 check('由已落库 type 反查的产品语言与派生侧措辞一致（两处不得漂移）', () => {
-  assert.equal(natureFromTaskType('Build'), taskNature({}))
-  assert.equal(natureFromTaskType('Release'), taskNature({ hasReleaseConfig: true }))
-  assert.equal(natureFromTaskType('Approval'), taskNature({ approvers: 'x' }))
+  assert.equal(natureFromTaskType('Build'), natureFromTaskConfig({}))
+  assert.equal(natureFromTaskType('Release'), natureFromTaskConfig({ hasReleaseConfig: true }))
+  assert.equal(natureFromTaskType('Approval'), natureFromTaskConfig({ approvers: 'x' }))
 })
 
 check('任务卡图标 / 样式类三态互不相同', () => {
@@ -314,7 +314,7 @@ check('TaskFormDrawer：模板里**不露**三态原词（§7.4 拍板）', () =
     assert.ok(!new RegExp(`\\b${word}\\b`).test(tpl), `表单模板仍出现原词 ${word}`)
   }
   assert.ok(src.includes('由填写内容自动识别，非类别选择'), '缺少"非类别选择"的说明文案')
-  assert.ok(src.includes('taskNature'), '表单未使用派生出的产品语言')
+  assert.ok(src.includes('natureFromTaskConfig'), '表单未使用派生出的产品语言')
 })
 
 check('TaskFormDrawer：不再有三选一的 mode 单选控件', () => {

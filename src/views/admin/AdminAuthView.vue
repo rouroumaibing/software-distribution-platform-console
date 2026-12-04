@@ -5,7 +5,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { authApi, type IdentityProvider } from '@/api/auth'
-import { failMsg } from '@/utils/permission'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
 const authLoginMode = ref<'default' | 'keycloak'>('default')
@@ -37,7 +37,7 @@ async function saveLoginMode() {
     await loadAuthSettings()
   } catch (e) {
     const st = (e as { response?: { status?: number } })?.response?.status
-    showToast(st === 409 ? '已有启用的身份提供商，无法切回自研账号登录（SSO 用户会失联）' : failMsg(e), 'error')
+    showToast(st === 409 ? '已有启用的身份提供商，无法切回自研账号登录（SSO 用户会失联）' : apiErrorMessage(e), 'error')
   } finally {
     authModeSaving.value = false
   }
@@ -101,7 +101,7 @@ async function saveIdp() {
     idpModal.value = false
     await loadAuthSettings()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     idpSaving.value = false
   }
@@ -113,7 +113,7 @@ async function deleteIdp(idp: IdentityProvider) {
     showToast('已删除身份提供商', 'info')
     await loadAuthSettings()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 

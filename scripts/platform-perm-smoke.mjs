@@ -9,14 +9,14 @@
 // 只显示真值、并挡住必然绑定不上的输入（不做「补全成张三（z@sdp.io）」式假名）。
 import assert from 'node:assert/strict'
 import {
-  failMsg,
   formatExpiryISO,
-  knownSubjects,
+  normalizeSubjects,
   parseActions,
   subjectInputHint,
   subjectLabel,
   validateSubjectInput,
 } from '../src/utils/permission.ts'
+import { apiErrorMessage } from '../src/utils/httpError.ts'
 
 let pass = 0
 const cases = []
@@ -79,9 +79,9 @@ check('subjectLabel 缺失 -> 占位符', () => {
   assert.equal(subjectLabel({ subjectType: 'user', subjectId: '   ' }), '—')
 })
 
-// knownSubjects：绑定表派生候选（(b′) 的列表来源），去重 + 分类排序。
-check('knownSubjects 去重并区分类型', () => {
-  const got = knownSubjects([
+// normalizeSubjects：绑定表派生候选（(b′) 的列表来源），去重 + 分类排序。
+check('normalizeSubjects 去重并区分类型', () => {
+  const got = normalizeSubjects([
     { subjectType: 'user', subjectId: 'sub-b' },
     { subjectType: 'user', subjectId: 'sub-a' },
     { subjectType: 'user', subjectId: 'sub-b' },
@@ -95,8 +95,8 @@ check('knownSubjects 去重并区分类型', () => {
     { subjectType: 'user', subjectId: 'sub-b' },
   ])
 })
-check('knownSubjects 空输入 -> []', () => {
-  assert.deepEqual(knownSubjects([]), [])
+check('normalizeSubjects 空输入 -> []', () => {
+  assert.deepEqual(normalizeSubjects([]), [])
 })
 
 // validateSubjectInput：只挡「必然绑定不上」的输入。
@@ -129,14 +129,14 @@ check('subjectInputHint 空输入不提醒', () => {
   assert.equal(subjectInputHint('user', ''), null)
 })
 
-// failMsg：结构化 reasons 优先（409 删除被拒的展示源）。
-check('failMsg 优先 reasons', () => {
-  assert.equal(failMsg({ response: { data: { reasons: ['a', 'b'] } } }), 'a、b')
+// apiErrorMessage：结构化 reasons 优先（409 删除被拒的展示源）。
+check('apiErrorMessage 优先 reasons', () => {
+  assert.equal(apiErrorMessage({ response: { data: { reasons: ['a', 'b'] } } }), 'a、b')
 })
-check('failMsg 退化到 error / message', () => {
-  assert.equal(failMsg({ response: { data: { error: 'boom' } } }), 'boom')
-  assert.equal(failMsg({ message: 'network' }), 'network')
-  assert.equal(failMsg(undefined), '操作失败')
+check('apiErrorMessage 退化到 error / message', () => {
+  assert.equal(apiErrorMessage({ response: { data: { error: 'boom' } } }), 'boom')
+  assert.equal(apiErrorMessage({ message: 'network' }), 'network')
+  assert.equal(apiErrorMessage(undefined), '操作失败')
 })
 
 // ===========================================================================

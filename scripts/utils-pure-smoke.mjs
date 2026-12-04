@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import {
   deriveTaskType,
-  taskNature,
+  natureFromTaskConfig,
   natureFromTaskType,
   isStageExecutionMode,
   nextExecutionMode,
@@ -56,10 +56,10 @@ check('deriveTaskType：发布信号优先于审批', () => {
   eq(deriveTaskType({ releaseTarget: 't1' }), 'Release')
   eq(deriveTaskType({ hasReleaseConfig: false }), 'Build', 'false 不算填')
 })
-check('taskNature / natureFromTaskType 与元数据表一致', () => {
-  eq(taskNature({ approvers: 'a' }), '人工审核阶段')
-  eq(natureFromTaskType('Build'), taskNature({}))
-  eq(natureFromTaskType('Release'), taskNature({ hasReleaseConfig: true }))
+check('natureFromTaskConfig / natureFromTaskType 与元数据表一致', () => {
+  eq(natureFromTaskConfig({ approvers: 'a' }), '人工审核阶段')
+  eq(natureFromTaskType('Build'), natureFromTaskConfig({}))
+  eq(natureFromTaskType('Release'), natureFromTaskConfig({ hasReleaseConfig: true }))
 })
 check('阶段执行模式判定与切换', () => {
   eq(isStageExecutionMode('parallel'), true)

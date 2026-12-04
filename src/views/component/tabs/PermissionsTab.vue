@@ -9,13 +9,13 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { permissionApi, type ComponentRole, type ComponentRoleBinding } from '@/api/permission'
 import {
-  failMsg,
-  knownSubjects,
+  normalizeSubjects,
   subjectInputHint,
   subjectLabel,
   validateSubjectInput,
   type SubjectType,
 } from '@/utils/permission'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
@@ -35,7 +35,7 @@ const form = reactive({
 // 下拉候选 = 本组件**已绑定过**的主体（去重、按当前类型过滤）。
 // 它只是省事的候选，不是白名单 —— 手输任何合法主体都允许。
 const subjectOptions = computed(() =>
-  knownSubjects(bindings.value).filter((s) => s.subjectType === form.subjectType),
+  normalizeSubjects(bindings.value).filter((s) => s.subjectType === form.subjectType),
 )
 const subjectHint = computed(() => subjectInputHint(form.subjectType, form.subjectValue))
 
@@ -80,7 +80,7 @@ async function save() {
     resetForm()
     await load()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     saving.value = false
   }
@@ -92,7 +92,7 @@ async function remove(id: string) {
     showToast('已解绑', 'info')
     await load()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 

@@ -5,7 +5,7 @@ import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { directoryApi, type KCUser } from '@/api/permission'
 import { copyText } from '@/utils/runnerInstall'
-import { failMsg } from '@/utils/permission'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 import { useAdminDirectory } from './useAdminDirectory'
 
@@ -36,7 +36,7 @@ async function saveUser() {
     }
     await loadDirectory()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     userSaving.value = false
   }
@@ -47,7 +47,7 @@ async function resetPassword(u: KCUser) {
     const r = await directoryApi.users.resetPassword(u.id)
     pwShow.value = { title: '密码已重置', username: u.username, password: r?.password ?? '' }
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 async function toggleUser(u: KCUser) {
@@ -58,7 +58,7 @@ async function toggleUser(u: KCUser) {
     showToast(`已${verb}`, 'info')
     await loadDirectory()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 
@@ -86,7 +86,7 @@ async function saveGroup() {
     groupModal.value = false
     await loadDirectory()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   } finally {
     groupSaving.value = false
   }
@@ -106,7 +106,7 @@ async function openMembers(g: (typeof dirGroups.value)[number]) {
   try {
     members.value = await directoryApi.groups.listMembers(g.id)
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
     members.value = []
   } finally {
     membersLoading.value = false
@@ -120,7 +120,7 @@ async function addMember() {
     await openMembers(g)
     await loadDirectory()
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 async function removeMember(u: KCUser) {
@@ -131,7 +131,7 @@ async function removeMember(u: KCUser) {
     await directoryApi.groups.removeMember(g.id, u.id)
     await openMembers(g)
   } catch (e) {
-    showToast(failMsg(e), 'error')
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 async function copyPw() {
