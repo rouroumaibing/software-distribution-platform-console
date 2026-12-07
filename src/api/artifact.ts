@@ -64,7 +64,7 @@ export const artifactApi = {
 
   get: (id: string) => http.get<Envelope<Artifact>>(`/artifacts/${id}`).then(unwrapEnvelope),
 
-  // 统一下载入口直接跟随响应（不再先取 URL 再跳转）：对象存储后端 302 到
+  // 统一下载入口直接跟随响应：对象存储后端 302 到
   // 预签名 URL（XHR 自动跟随）；文件系统后端由 hub 流式回传二进制
   // （Content-Disposition attachment）。凭据只在 XHR 里，浏览器直接打开
   // 链接拿不到鉴权头，所以以 blob 接收后触发保存。

@@ -5,7 +5,7 @@ import { useAuthStore, AuthError } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 
 // 自有登录页（AUTH-ARCHITECTURE.md §9 / ui-05 §7.15.1）：协议层 login 模式
-// （GET /api/auth/config，未登录态可读）决定入口形态 —— 单一入口，废弃旧版
+// （GET /api/auth/config，未登录态可读）决定入口形态 —— 单一入口
 // 「登录 + SSO 登录」双按钮：
 // - default：自研用户名 + 密码表单（Flow A）→ POST /api/auth/login
 //     - 200 → 入系统
