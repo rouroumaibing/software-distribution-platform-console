@@ -2,20 +2,35 @@
 // 组件详情容器（IA v2）：全屏页面，页头 + Tab 导航（子路由）+ <router-view>。
 // Tab 内容在 ./tabs/ 下，各自按 componentId 加载数据。
 // 路由表见 router/index.ts /components/:id 子路由（CONSOLE-LAYOUT §3.3 v2）。
-import { onMounted, ref, computed } from 'vue'
+import { onMounted, ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { componentApi, type Component } from '@/api/component'
+import { capabilitiesApi } from '@/api/capabilities'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const componentId = route.params.id as string
 
 const component = ref<Component>()
 const loading = ref(true)
 
+// UI 降级（PLANS #30）：caps 为 null = 不降级（认证旁路 dev 态 / 拉取失败时
+// 保持全量展示，服务端 403 仍是墙）；数组 = 按有效动作集收敛展示。
+const caps = ref<string[] | null>(null)
+const can = (action: string) => caps.value === null || caps.value.includes(action)
+
 onMounted(async () => {
   try {
     component.value = await componentApi.get(componentId)
+    if (!auth.authDisabled) {
+      try {
+        caps.value = (await capabilitiesApi.get(componentId)).actions
+      } catch {
+        caps.value = null // UX 降级失败 ≠ 拒绝访问：回退全量展示
+      }
+    }
   } finally {
     loading.value = false
   }
@@ -28,7 +43,7 @@ const crumb = computed(() => {
   return from || '服务树'
 })
 
-const tabs = [
+const allTabs = [
   { path: 'overview', label: '概览' },
   { path: 'config', label: '配置' },
   { path: 'pipelines', label: '流水线' },
@@ -36,13 +51,22 @@ const tabs = [
   { path: 'releases', label: '发布' },
   { path: 'artifacts', label: '制品' },
   { path: 'environments', label: '环境' },
-  { path: 'permissions', label: '权限' },
+  { path: 'permissions', label: '权限', action: 'component:manage' },
   { path: 'audit', label: '审计' },
   { path: 'logs', label: '日志' },
   { path: 'vars', label: '变量与密钥' },
 ]
+// 无 action 字段的 tab 人人可见；带 action 的按有效动作集收敛。
+const tabs = computed(() => allTabs.filter((t) => !t.action || can(t.action)))
 
 const activeTab = computed(() => (route.name as string)?.replace('component-', '') ?? 'overview')
+
+// 直链越权兜底：动作收敛后当前 tab 不可见则回概览（服务端 403 仍是墙，
+// 这里只是不让用户停在一个必然失败的页面上）。
+watch(activeTab, (tab) => {
+  const hit = allTabs.find((t) => t.path === tab)
+  if (hit?.action && !can(hit.action)) router.replace(`/components/${componentId}/overview`)
+})
 </script>
 
 <template>
