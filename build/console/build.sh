@@ -156,6 +156,13 @@ function build_console(){
     export npm_config_fetch_retry_mintimeout="${npm_config_fetch_retry_mintimeout:-20000}"
     export npm_config_fetch_retry_maxtimeout="${npm_config_fetch_retry_maxtimeout:-120000}"
     export npm_config_fetch_timeout="${npm_config_fetch_timeout:-600000}"
+    # ----- 共享构建缓存（PERFORMANCE-100X P-7，三仓 build.sh 同型同步）-----
+    # pnpm store 指向仓外稳定目录（可挂 PVC/NFS 共享）：install 命中 store 时
+    # 只做硬链接不再走网络；SDP_PNPM_STORE_DIR 置空恢复 pnpm 默认 store。
+    if [ -n "${SDP_PNPM_STORE_DIR:-}" ]; then
+        mkdir -p "${SDP_PNPM_STORE_DIR}"
+        pnpm config set store-dir "${SDP_PNPM_STORE_DIR}"
+    fi
     pnpm install --frozen-lockfile
     pnpm build
     popd > /dev/null
