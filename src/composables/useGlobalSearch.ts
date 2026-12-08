@@ -64,10 +64,16 @@ const NAV_HITS: SearchHit[] = [
   { kind: 'nav', id: '/dashboard', name: '总览', path: '页面' },
   { kind: 'nav', id: '/service-tree', name: '服务树', path: '页面' },
   { kind: 'nav', id: '/runs', name: '运行中心', path: '页面' },
-  { kind: 'nav', id: '/admin/permissions', name: '用户与平台权限', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/dashboard', name: '平台管理台', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/permissions', name: '用户与权限', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/permission-approvals', name: '权限审批', path: '页面 · 平台管理' },
   { kind: 'nav', id: '/admin/targets', name: '接入管理', path: '页面 · 平台管理' },
   { kind: 'nav', id: '/admin/credentials', name: '凭据管理', path: '页面 · 平台管理' },
-  { kind: 'nav', id: '/admin/audit', name: '平台审计日志', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/cluster-permissions', name: '集群权限', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/auth', name: '认证设置', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/audit', name: '审计日志', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/settings', name: '平台设置', path: '页面 · 平台管理' },
+  { kind: 'nav', id: '/admin/upgrade-approvals', name: '升级审批', path: '页面 · 平台管理' },
 ]
 
 /** 结果只取前 SEARCH_LIMIT 条（§5.3）；空查询给一份可浏览的尾部视图。

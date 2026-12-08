@@ -7,8 +7,9 @@
 // 本脚本把「谁是事实源」落成代码：源码常量是唯一基准，另两方须逐字对齐；
 // 差异即 FAIL，不允许「人工核对」这种无强制力的关卡。
 //
-// 范围：页面集合 / 运行中心视图 key / 组件 Tab key / 权威声明存在性。
-// 菜单布局属已拍板的设计决策，不在本契约内（原型方案 A vs 代码旧分组是已知待同步项）。
+// 范围：页面集合 / 运行中心视图 key / 组件 Tab key / 左栏导航分组 / 权威声明存在性。
+// 菜单布局方案 A（3 组 7 项）已同步到源码；本契约以源码 visibleGroups 为事实源，
+// 原型 NAV_GROUPS 与文档声明均须逐字对齐。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +23,9 @@ const src = {
   router: read(path.join(REPO, 'src/router/index.ts')),
   views: read(path.join(REPO, 'src/constants/runCenter.ts')),
   tabs: read(path.join(REPO, 'src/views/ComponentDetailView.vue')),
+  layout: read(path.join(REPO, 'src/layout/MainLayout.vue')),
+  dashboard: read(path.join(REPO, 'src/views/AdminDashboardView.vue')),
+  search: read(path.join(REPO, 'src/composables/useGlobalSearch.ts')),
 }
 const proto = read(path.join(DOCS, 'CONSOLE-UI-prototype.html'))
 const docIndex = read(path.join(DOCS, 'CONSOLE-UI-DESIGN.md'))
@@ -110,6 +114,89 @@ check('源码主路由在原型 PAGES 均有对应页', () => {
     assert.ok(pageBlock.includes(`'${k}'`) || pageBlock.includes(`${k}:`),
       `原型 PAGES 缺 ${k}`)
   }
+})
+
+// ---- 契约 4b：左栏导航分组（源码 visibleGroups = 事实源，方案 A 3 组 7 项）----
+function navGroupsFromSrc(text) {
+  const at = text.indexOf('const visibleGroups = computed')
+  assert.ok(at >= 0, '源码找不到 visibleGroups')
+  const end = text.indexOf('\n})', at)
+  const slice = text.slice(at, end)
+  const groups = []
+  // 按 `label: 'xxx'` 与紧随的 items 数组分块；主区第一组也有 label。
+  const re = /label:\s*'([^']+)',\s*items:\s*\[([\s\S]*?)\]\s*,?\s*\}/g
+  let m
+  while ((m = re.exec(slice)) !== null) {
+    const paths = []
+    const pre = /path:\s*'([^']+)'/g
+    let pm
+    while ((pm = pre.exec(m[2])) !== null) paths.push(pm[1].replace(/^\//, ''))
+    groups.push({ label: m[1], paths })
+  }
+  return groups
+}
+function navGroupsFromProto(text) {
+  const at = text.indexOf('const NAV_GROUPS = [')
+  assert.ok(at >= 0, '原型找不到 NAV_GROUPS')
+  // 括号配对截取到 `];`
+  let depth = 0, end = -1
+  for (let i = at + text.slice(at).indexOf('['); i < text.length; i++) {
+    if (text[i] === '[') depth++
+    else if (text[i] === ']' && --depth === 0) { end = i; break }
+  }
+  const slice = text.slice(at, end)
+  const groups = []
+  const re = /\{label:'([^']+)',\s*items:\[([\s\S]*?)\]\}/g
+  let m
+  while ((m = re.exec(slice)) !== null) {
+    const paths = []
+    const pre = /\['([^']+)'/g
+    let pm
+    while ((pm = pre.exec(m[2])) !== null) paths.push(pm[1])
+    groups.push({ label: m[1], paths })
+  }
+  return groups
+}
+const srcNav = navGroupsFromSrc(src.layout)
+const protoNav = navGroupsFromProto(proto)
+const NAV_CANON = [
+  { label: '工作台', paths: ['dashboard', 'service-tree', 'runs'] },
+  { label: '权限与审计', paths: ['admin/permissions', 'admin/permission-approvals', 'admin/audit'] },
+  { label: '接入与环境', paths: ['admin/targets'] },
+]
+check('源码左栏为方案 A 3 组 7 项', () => {
+  assert.deepEqual(srcNav, NAV_CANON, `源码分组=${JSON.stringify(srcNav)}`)
+})
+// 原型的 id 是 SPA 内部页面 key，与源码路由 path 分属两个命名空间；
+// 这张映射表本身是契约的一部分（原型导航项 → 已落地路由），重命名任一端都要改这里。
+const NAV_PROTO_TO_ROUTE = {
+  dashboard: 'dashboard', catalog: 'service-tree', runs: 'runs',
+  'admin-perm': 'admin/permissions', 'admin-approval': 'admin/permission-approvals',
+  'admin-audit': 'admin/audit', 'admin-target': 'admin/targets',
+}
+check('原型 NAV_GROUPS 对齐源码（经页面 key→路由映射）', () => {
+  const normalized = protoNav.map((g) => ({
+    label: g.label,
+    paths: g.paths.map((k) => {
+      assert.ok(NAV_PROTO_TO_ROUTE[k], `原型导航 key ${k} 无对应源码路由映射`)
+      return NAV_PROTO_TO_ROUTE[k]
+    }),
+  }))
+  assert.deepEqual(normalized, srcNav,
+    `源码=${JSON.stringify(srcNav)} 原型归一化=${JSON.stringify(normalized)}`)
+})
+check('被收拢的 6 个管理域在平台管理台入口页仍可达', () => {
+  for (const p of ['admin/auth', 'admin/credentials', 'admin/cluster-permissions',
+    'admin/settings', 'admin/upgrade-approvals', 'admin/permission-approvals']) {
+    assert.ok(src.dashboard.includes(`path: '/${p}'`), `入口页缺 ${p}`)
+    assert.ok(src.search.includes(`id: '/${p}'`), `全局搜索缺 ${p}`)
+  }
+})
+check('旧分组标签已从源码与原型清除', () => {
+  assert.ok(!src.layout.includes("label: '平台治理'") && !src.layout.includes("label: '交付前置'"),
+    '源码仍残留旧分组 label')
+  assert.ok(!proto.includes("label:'平台治理'") && !proto.includes("label:'交付前置'"),
+    '原型仍残留旧分组 label')
 })
 
 // ---- 契约 5：三方权威声明各自就位且不自相矛盾 ----

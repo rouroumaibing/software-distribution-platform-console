@@ -295,7 +295,7 @@ async function main() {
   }), { screenshot: s9b, probe: { logEmpty, logNav1Text: logNav1.text.slice(-200) }, screenshots: [s9a, s9b] })
 
   // S10 五态灰阶可辨：StatusBadge 统一圆点+文字、无五种形状 DOM，转缺陷清单（形状可辨无法机器判定）。
-  suite.skip('UI-S10', '五态灰阶可辨', 'StatusBadge 五态共用圆点+文字，无五种形状 DOM；灰阶开关已可验但形状可辨无判据——转缺陷清单')
+  suite.skip('UI-S10', '注入灰阶下五态可辨', 'StatusBadge 五态共用圆点+文字，无五种形状 DOM；产品无灰阶开关，UI-B12 注入滤镜验证通用可辨性，形状可辨无机器判据——转缺陷清单')
 
   ws.close()
   suite.finish()

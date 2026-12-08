@@ -1,4 +1,4 @@
-// 主题 / 灰阶的**运行时状态 + 副作用**。纯逻辑在 `src/utils/theme.ts`（那边不碰 DOM，
+// 主题的**运行时状态 + 副作用**。纯逻辑在 `src/utils/theme.ts`（那边不碰 DOM，
 // 可被 node 冒烟测试直接 import），本文件只负责「读一次 → 落属性 → 存回去」。
 // 设计依据：CONSOLE-UI-DESIGN.md §9.6 主题机制。
 //
@@ -7,20 +7,15 @@
 // 先拿 pinia 实例，得不偿失。
 import { reactive } from 'vue'
 import {
-  GRAY_CLASS,
-  GRAY_STORAGE_KEY,
   THEME_ATTR,
   THEME_STORAGE_KEY,
   nextTheme,
-  parseGray,
   resolveInitialTheme,
-  serializeGray,
   type ThemeMode,
 } from '@/utils/theme'
 
 const state = reactive({
   theme: 'light' as ThemeMode,
-  gray: false,
 })
 
 /** 系统是否偏好暗色。matchMedia 缺失（老浏览器 / SSR 兜底）时按明色处理。 */
@@ -37,7 +32,6 @@ function prefersDark(): boolean {
 function apply() {
   const el = document.documentElement
   el.setAttribute(THEME_ATTR, state.theme)
-  el.classList.toggle(GRAY_CLASS, state.gray)
 }
 
 function readStorage(key: string): string | null {
@@ -64,7 +58,6 @@ function writeStorage(key: string, value: string) {
  */
 export function initTheme() {
   state.theme = resolveInitialTheme(readStorage(THEME_STORAGE_KEY), prefersDark())
-  state.gray = parseGray(readStorage(GRAY_STORAGE_KEY))
   apply()
 }
 
@@ -74,13 +67,7 @@ export function toggleTheme() {
   apply()
 }
 
-export function toggleGray() {
-  state.gray = !state.gray
-  writeStorage(GRAY_STORAGE_KEY, serializeGray(state.gray))
-  apply()
-}
-
 /** 组件侧只读状态 + 两个动作；状态本身是响应式的，模板直接用即可。 */
 export function useTheme() {
-  return { theme: state, toggleTheme, toggleGray }
+  return { theme: state, toggleTheme }
 }

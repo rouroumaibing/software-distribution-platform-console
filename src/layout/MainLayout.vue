@@ -12,7 +12,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { toggleGray, toggleTheme, useTheme } from '@/composables/useTheme'
+import { toggleTheme, useTheme } from '@/composables/useTheme'
 import { themeToggleLabel, themeToggleTitle } from '@/utils/theme'
 import { openPalette } from '@/composables/useGlobalSearch'
 import { notificationApi, streamNotifications, type Notification, type NotificationList } from '@/api/notification'
@@ -195,11 +195,15 @@ interface MenuGroup {
 }
 
 // 菜单由 userinfo 驱动（ACCESS-CONTROL §6：L1 → 平台级菜单树；L2 → 组织作用域菜单）。
-// 主区三项是全部已登录用户可见的恒量；平台管理与组织两组按角色/组织管理员身份
-// 条件渲染。资源树、"最近访问" 仍不许进左栏（§5.1 设计铁律 S5 不变）。
+// 左栏 3 组 7 项（方案 A）：工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/
+// 权限审批/审计日志) · 接入与环境(接入管理)。平台管理面按 platform-admin 条件渲染，
+// 组织工作台按 org_admin 条件渲染；资源树与"最近访问"不进左栏（§5.1 设计铁律 S5：
+// 条目数与资源规模解耦）。被收拢的管理域不删路由，深链 / ⌘K / 平台管理台入口页
+// 仍可达全部管理功能。
 const visibleGroups = computed<MenuGroup[]>(() => {
   const g: MenuGroup[] = [
     {
+      label: '工作台',
       items: [
         { path: '/dashboard', label: '总览', icon: 'grid' },
         { path: '/service-tree', label: '服务树', icon: 'layers' },
@@ -208,26 +212,20 @@ const visibleGroups = computed<MenuGroup[]>(() => {
     },
   ]
   // L1：仅 platform-admin 见平台管理面（认证旁路 VITE_AUTH_DISABLED 下可见）。
-  // 九个管理域按「管的是什么」分两组：平台治理管人与规则，交付前置管部署条件。
   // 两组均为固定入口，不随资源或用户行为增长（S5）。
   if (auth.authDisabled || auth.roles.includes('platform-admin')) {
     g.push({
-      label: '平台治理',
+      label: '权限与审计',
       items: [
-        { path: '/admin/permission-approvals', label: '权限审批', icon: 'check', badge: permApprovalPending.value || undefined },
         { path: '/admin/permissions', label: '用户与权限', icon: 'shield' },
-        { path: '/admin/auth', label: '认证设置', icon: 'key' },
+        { path: '/admin/permission-approvals', label: '权限审批', icon: 'check', badge: permApprovalPending.value || undefined },
         { path: '/admin/audit', label: '审计日志', icon: 'list' },
-        { path: '/admin/settings', label: '平台设置', icon: 'gear' },
-        { path: '/admin/upgrade-approvals', label: '升级审批', icon: 'arrowup' },
       ],
     })
     g.push({
-      label: '交付前置',
+      label: '接入与环境',
       items: [
         { path: '/admin/targets', label: '接入管理', icon: 'cloud' },
-        { path: '/admin/credentials', label: '凭据管理', icon: 'lock' },
-        { path: '/admin/cluster-permissions', label: '集群权限', icon: 'server' },
       ],
     })
   }
@@ -245,16 +243,17 @@ const visibleGroups = computed<MenuGroup[]>(() => {
   return g
 })
 
-// 高亮映射：组件详情前缀归服务树；admin 区分具体子项（其余 admin 页归管理台）；
+// 高亮映射：组件详情前缀归服务树；被收拢的管理路径归其宿主左栏项（方案 A）；
 // org 工作台按 ?org= 精确匹配。
 const activePath = computed(() => {
   const p = route.path
   if (p.startsWith('/components/')) return '/service-tree'
   if (p.startsWith('/admin/')) {
+    if (p.startsWith('/admin/auth')) return '/admin/permissions'
+    if (p.startsWith('/admin/credentials') || p.startsWith('/admin/cluster-permissions')) return '/admin/targets'
+    if (p.startsWith('/admin/settings') || p.startsWith('/admin/upgrade-approvals')) return '/admin/dashboard'
     const adminPaths = [
-      '/admin/permission-approvals', '/admin/permissions', '/admin/auth',
-      '/admin/audit', '/admin/settings', '/admin/upgrade-approvals',
-      '/admin/targets', '/admin/credentials', '/admin/cluster-permissions',
+      '/admin/permission-approvals', '/admin/permissions', '/admin/audit', '/admin/targets',
     ]
     const hit = adminPaths.find((path) => p.startsWith(path))
     return hit ?? '/admin/dashboard'
@@ -341,14 +340,6 @@ async function logout() {
               v-html="`<svg viewBox='0 0 24 24'>${theme.theme === 'dark' ? ICON.sun : ICON.moon}</svg>`"
             ></span>
             {{ themeToggleLabel(theme.theme) }}
-          </button>
-          <button
-            class="tbtn"
-            :class="{ on: theme.gray }"
-            title="灰阶模式（验证状态在无彩色下是否仍可辨，§9.6）"
-            @click="toggleGray()"
-          >
-            灰阶
           </button>
           <div class="notif" ref="notifRoot">
             <button

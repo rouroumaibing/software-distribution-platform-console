@@ -7,16 +7,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  GRAY_CLASS,
-  GRAY_STORAGE_KEY,
   THEME_ATTR,
   THEME_STORAGE_KEY,
   isThemeMode,
   nextTheme,
   normalizeTheme,
-  parseGray,
   resolveInitialTheme,
-  serializeGray,
   themeToggleLabel,
 } from '../src/utils/theme.ts'
 import {
@@ -51,9 +47,7 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
 check('存储键与属性名固定（index.html 内联脚本按字面量依赖它们）', () => {
   assert.equal(THEME_ATTR, 'data-theme')
-  assert.equal(GRAY_CLASS, 'gray')
   assert.equal(THEME_STORAGE_KEY, 'sdp.console.theme')
-  assert.equal(GRAY_STORAGE_KEY, 'sdp.console.gray')
 })
 
 check('normalizeTheme 只认 light/dark，大小写与垃圾值一律 null', () => {
@@ -87,23 +81,10 @@ check('顶栏按钮文案 = 下一步动作（暗色时显示「明」）', () =
   assert.equal(themeToggleLabel('light'), '暗')
 })
 
-check('灰阶开关只认字符串 "1"（"0"/null/布尔真都不算开）', () => {
-  assert.equal(parseGray('1'), true)
-  assert.equal(parseGray('0'), false)
-  assert.equal(parseGray(null), false)
-  assert.equal(parseGray('true'), false)
-  assert.equal(parseGray(true), false)
-  assert.equal(serializeGray(true), '1')
-  assert.equal(serializeGray(false), '0')
-  assert.equal(parseGray(serializeGray(true)), true)
-})
-
 check('index.html 内联脚本与 utils/theme.ts 的键名/属性/取值同步（防白闪逻辑漂移）', () => {
   const html = read('../index.html')
   assert.ok(html.includes(`localStorage.getItem('${THEME_STORAGE_KEY}')`), 'index.html 未读主题存储键')
-  assert.ok(html.includes(`localStorage.getItem('${GRAY_STORAGE_KEY}')`), 'index.html 未读灰阶存储键')
   assert.ok(html.includes(`'${THEME_ATTR}'`), 'index.html 未设置 data-theme')
-  assert.ok(html.includes(`classList.add('${GRAY_CLASS}')`), 'index.html 未挂灰阶 class')
   assert.ok(html.includes("'light'") && html.includes("'dark'"), 'index.html 未处理两个主题取值')
   // 必须在 </head> 之前 —— 否则样式先绘制，白闪照旧
   assert.ok(
@@ -122,8 +103,6 @@ check('令牌表：暗色块存在、左栏走 --rail-bg、海军蓝已清除', 
   // 源码注释里的背景说明不参与本断言，不会被误伤。
   assert.ok(!/background(-color)?\s*:\s*#001529/i.test(css), 'tokens.css 仍把海军蓝 #001529 当底色（P4 未清）')
   assert.ok(!css.includes('--menu-bg'), '仍残留 --menu-bg 别名，应按 §9.2 统一为 --rail-bg')
-  // 灰阶自检（§9.6）
-  assert.ok(/^:root\.gray\s*\{/.test(css.trim()) || css.includes(':root.gray {'), '缺少 :root.gray 灰阶规则')
   // 暗色块必须真的覆盖关键令牌，而不是空壳
   const dark = css.slice(css.indexOf(':root[data-theme="dark"]'))
   for (const token of ['--bg:', '--surface:', '--text:', '--accent:', '--rail-bg:', '--succeeded-bg:', '--failed-fg:']) {

@@ -2,7 +2,7 @@ name: ci
 
 # L0 验证层 —— 纯检查、零产物、不触发发布（发布见 release.yml）。
 # 触发: push main + 任意 PR；文档/设计类改动不排队。
-# 命令: pnpm lint + pnpm typecheck (vue-tsc --noEmit) + pnpm test (全量契约冒烟 8 套件) + pnpm build (vue-tsc --noEmit && vite build)
+# 命令: pnpm lint + pnpm typecheck (vue-tsc --noEmit) + pnpm test (全量契约冒烟 12 套件) + pnpm build (vue-tsc --noEmit && vite build)
 
 on:
   push:
@@ -42,7 +42,7 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Test (全量契约冒烟 8 套件 + 属性测试)
+      - name: Test (全量契约冒烟 12 套件 + 属性测试)
         run: pnpm test
 
       - name: Build

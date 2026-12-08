@@ -1,4 +1,4 @@
-// 双主题 + 灰阶的**纯逻辑**（不触碰 DOM），供三处共用：
+// 双主题的**纯逻辑**（不触碰 DOM），供三处共用：
 //   1) `index.html` 的首屏内联脚本 —— 只能内联，无法 import，故此处逻辑必须
 //      **可逐行照抄**（键名/取值见下方常量，改一个必须同步改另一个，两处都有交叉注释）；
 //   2) `src/composables/useTheme.ts` —— 运行时状态与副作用；
@@ -9,13 +9,9 @@ export type ThemeMode = 'light' | 'dark'
 
 /** localStorage 键（index.html 内联脚本里是字面量，两边必须一致）。 */
 export const THEME_STORAGE_KEY = 'sdp.console.theme'
-export const GRAY_STORAGE_KEY = 'sdp.console.gray'
 
 /** 主题落在 `<html>` 上的属性名（§9.6：`data-theme`，不是 class）。 */
 export const THEME_ATTR = 'data-theme'
-
-/** 灰阶开时挂在 `<html>` 上的 class（§9.6：`filter: grayscale(1)`）。 */
-export const GRAY_CLASS = 'gray'
 
 export const THEME_MODES: readonly ThemeMode[] = ['light', 'dark']
 
@@ -53,11 +49,3 @@ export function themeToggleTitle(current: ThemeMode): string {
   return current === 'dark' ? '切换到明色主题' : '切换到暗色主题'
 }
 
-/** 灰阶是纯开关，只在 '1' 时为开（'0' / null / 垃圾值都当关，避免"存了个真值"就开）。 */
-export function parseGray(stored: unknown): boolean {
-  return stored === '1'
-}
-
-export function serializeGray(on: boolean): string {
-  return on ? '1' : '0'
-}

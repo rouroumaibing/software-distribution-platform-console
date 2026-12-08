@@ -422,7 +422,7 @@ watch(
 )
 
 // 虚拟窗口要用**实时视口高度**：用 ResizeObserver 而不是 window.resize，
-// 因为面板高度会被布局变化（灰阶、侧栏折叠、内容增减）影响而窗口尺寸没变。
+// 因为面板高度会被布局变化（主题切换、侧栏折叠、内容增减）影响而窗口尺寸没变。
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   if (searchTimer) clearTimeout(searchTimer)

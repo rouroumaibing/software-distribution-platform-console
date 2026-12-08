@@ -148,8 +148,6 @@
   color-scheme: dark;
 }
 
-/* 灰阶自检（§9.6）：一键验证「状态 = 图标 + 文字 + 色」在无彩色下仍可辨（S4）。 */
-:root.gray { filter: grayscale(1); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #app { height: 100%; }

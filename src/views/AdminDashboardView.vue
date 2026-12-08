@@ -6,10 +6,15 @@ import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 
+// 方案 A 左栏只保留「用户与权限 / 权限审批 / 审计日志 / 接入管理」四项；
+// 被收拢的六个管理域全部在本页保留入口，功能不因导航精简而丢失。
 const sections = [
   { path: '/admin/permissions', label: '用户与平台权限', desc: '用户 / 用户组 / 组织与平台角色绑定' },
-  { path: '/admin/targets', label: '接入管理', desc: '目标集群接入与凭据' },
+  { path: '/admin/auth', label: '认证设置', desc: '登录模式与身份提供商（realmsettings）' },
+  { path: '/admin/permission-approvals', label: '权限审批', desc: 'permission_requests 待审与历史' },
+  { path: '/admin/targets', label: '接入管理', desc: '目标集群 / 主机 / Runner / 凭据 / 集群权限' },
   { path: '/admin/credentials', label: '凭据管理', desc: '平台级凭据存储' },
+  { path: '/admin/cluster-permissions', label: '集群权限', desc: 'K8s RBAC 授权层（ClusterBinding）' },
   { path: '/admin/audit', label: '平台审计日志', desc: '平台操作审计' },
   { path: '/admin/settings', label: '平台设置', desc: '平台全局配置' },
   { path: '/admin/upgrade-approvals', label: '升级审批', desc: '组件升级审批流' },

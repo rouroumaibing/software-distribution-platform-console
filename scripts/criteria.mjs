@@ -72,8 +72,8 @@ export const CRITERIA = {
     positive: [{ kind: 'flag', name: 'reopenedClean' }, { kind: 'count', name: 'components', value: 4 }],
   },
   'UI-B12': {
-    suite: 'UI-B', spec: `${SPEC.plan} §三 UI-B12`, target: '双主题与灰阶切换后图标形状可辨、文字对比度达标',
-    positive: [{ kind: 'flag', name: 'themeToggled' }, { kind: 'flag', name: 'grayToggled' }, { kind: 'flag', name: 'contrastOk' }],
+    suite: 'UI-B', spec: `${SPEC.plan} §三 UI-B12`, target: '双主题切换 + 注入无彩色滤镜后，状态仍靠图标+文字可辨且对比度达标',
+    positive: [{ kind: 'flag', name: 'themeToggled' }, { kind: 'flag', name: 'grayscaleLegible' }, { kind: 'flag', name: 'contrastOk' }],
   },
 
   // ---------- UI-S 五态与异常态（10，S00 为映射表附件）----------
@@ -128,8 +128,8 @@ export const CRITERIA = {
     // 与断线重连态无入口，转缺陷清单。契约只断言日志区自身可稳定观测的面板与空态。
   },
   'UI-S10': {
-    suite: 'UI-S', spec: `${SPEC.fiveStates} §1.1 灰阶可辨`, target: '灰阶开关可逆，五态图标形状可辨',
-    positive: [{ kind: 'flag', name: 'grayToggled' }, { kind: 'flag', name: 'shapesDistinct' }],
+    suite: 'UI-S', spec: `${SPEC.fiveStates} §1.1 灰阶可辨`, target: '注入无彩色滤镜后，五态图标形状仍可辨',
+    positive: [{ kind: 'flag', name: 'grayscaleLegible' }, { kind: 'flag', name: 'shapesDistinct' }],
   },
 
   // ---------- UI-V 视觉基线与协议（5）----------

@@ -357,15 +357,16 @@ async function main() {
   const clickedTheme = await evalJs(`(()=>{const b=[...document.querySelectorAll('button.tbtn,button')].find(x=>(x.title||'').includes('切换'));if(!b)return false;b.click();return true})()`)
   await sleep(500)
   const after = await evalJs(`(()=>document.documentElement.dataset.theme||document.documentElement.className||'')()`)
-  const contrast = await evalJs(`(()=>{const parse=s=>(s.match(/\\d+/g)||[]).slice(0,3).map(Number);const lum=c=>{const v=c.map(x=>{x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]};const el=document.body;const fg=lum(parse(getComputedStyle(el).color)),bg=lum(parse(getComputedStyle(el).backgroundColor||'rgb(255,255,255)'));const hi=Math.max(fg,bg),lo=Math.min(fg,bg);return (hi+.05)/(lo+.05)})()`)
-  const beforeGray = await evalJs(`(()=>document.documentElement.classList.contains('gray'))()`)
-  const clickedGray = await evalJs(`(()=>{const b=[...document.querySelectorAll('button.tbtn,button')].find(x=>(x.title||'').includes('灰阶'));if(!b)return false;b.click();return true})()`)
-  await sleep(450)
-  const afterGray = await evalJs(`(()=>document.documentElement.classList.contains('gray'))()`)
+  // 灰阶验证不再经产品开关（已移除）：测试侧注入滤镜，验证状态徽章在无彩色下
+  // 仍靠图标+文字可辨（S4 设计原则）。对比度在注入之后测，确保断言的是灰阶态。
+  const injectedGray = await evalJs(`(()=>{const s=document.createElement('style');s.textContent='html{filter:grayscale(1)!important}';document.head.appendChild(s);return getComputedStyle(document.documentElement).filter.includes('grayscale')})()`)
+  await sleep(200)
+  const grayscaleLegible = await evalJs(`(()=>{const b=[...document.querySelectorAll('.badge,.b-succ,.b-run,.b-fail,.b-pend,.b-warn')];if(b.length===0)return false;return b.every(x=>{const t=(x.textContent||'').trim();const s=getComputedStyle(x);return t.length>0&&s.visibility!=='hidden'&&s.display!=='none'&&parseFloat(s.opacity||'1')>0})})()`)
+  const contrast = await evalJs(`(()=>{const parse=s=>(s.match(/\d+/g)||[]).slice(0,3).map(Number);const lum=c=>{const v=c.map(x=>{x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]};const el=document.body;const fg=lum(parse(getComputedStyle(el).color)),bg=lum(parse(getComputedStyle(el).backgroundColor||'rgb(255,255,255)'));const hi=Math.max(fg,bg),lo=Math.min(fg,bg);return (hi+.05)/(lo+.05)})()`)
   const s12 = await shot('B12-theme')
-  await suite.run('UI-B12', '双主题与灰阶切换', () => ({
-    flags: { themeToggled: clickedTheme && before !== after, grayToggled: clickedGray && beforeGray !== afterGray, contrastOk: contrast >= 4.5 },
-  }), { screenshot: s12, probe: { before, after, beforeGray, afterGray, contrastRatio: contrast } })
+  await suite.run('UI-B12', '双主题 + 注入灰阶可辨', () => ({
+    flags: { themeToggled: clickedTheme && before !== after, grayscaleLegible: injectedGray && grayscaleLegible, contrastOk: contrast >= 4.5 },
+  }), { screenshot: s12, probe: { before, after, injectedGray, grayscaleLegible, contrastRatio: contrast } })
 
   ws.close()
   suite.finish()

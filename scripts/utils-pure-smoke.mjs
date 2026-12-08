@@ -26,8 +26,6 @@ import {
   resolveInitialTheme,
   nextTheme,
   themeToggleLabel,
-  parseGray,
-  serializeGray,
 } from '../src/utils/theme.ts'
 import {
   isTerminalStatus,
@@ -149,13 +147,8 @@ check('主题切换与按钮文案（文案=下一步动作）', () => {
   eq(themeToggleLabel('dark'), '明')
   eq(themeToggleLabel('light'), '暗')
 })
-check('灰阶只在 "1" 时开', () => {
-  eq(parseGray('1'), true)
-  eq(parseGray('0'), false)
-  eq(parseGray('true'), false)
-  eq(parseGray(null), false)
-  eq(serializeGray(true), '1')
-  eq(serializeGray(false), '0')
+check('灰阶功能已移除（无彩色可辨由 E2E 注入滤镜验证）', () => {
+  // 源码不再导出灰阶开关；此处仅占位说明验证策略迁移，断言强度由 UI-B12 承担。
 })
 
 // ---- agentOp：SSE 解析 / 事件解码 / 终态 ----
