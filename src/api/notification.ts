@@ -1,4 +1,5 @@
 import { http, unwrapEnvelope, type Envelope } from './http'
+import { parseSSERawEvent } from '@/utils/agentOp'
 
 export interface Notification {
   id: string
@@ -49,3 +50,56 @@ export const SUBSCRIPTION_EVENTS: Array<{ key: SubscriptionEvent; label: string 
   { key: 'run_finished', label: '运行成功（终态）' },
   { key: 'run_failed', label: '运行失败 / 取消' },
 ]
+
+// ---- 通知 SSE（PERFORMANCE-100X P-1）----------------------------------------
+// GET /notifications/stream：回放 + 变化推送（payload 与 list 同形），无终态
+// 常驻，连接断开即结束。与 run.ts 的 subscribeSSE 同款传输层（fetch +
+// credentials:'include'；EventSource 无法控制 credentials 故手动解析）。
+// 30s 轮询保留为降级兜底。
+
+export interface NotificationStreamHandlers {
+  onNotifications?: (list: NotificationList) => void
+  onError?: (err: unknown) => void
+}
+
+/** 订阅通知流。返回 AbortController 供组件卸载取消。 */
+export function streamNotifications(handlers: NotificationStreamHandlers): AbortController {
+  const ctrl = new AbortController()
+  const base = (http.defaults.baseURL || '/api/v1').replace(/\/$/, '')
+  const url = `${base}/notifications/stream`
+
+  void (async () => {
+    try {
+      const res = await fetch(url, { credentials: 'include', signal: ctrl.signal })
+      if (!res.ok || !res.body) {
+        handlers.onError?.(new Error(`stream http ${res.status}`))
+        return
+      }
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let sep: number
+        while ((sep = buffer.indexOf('\n\n')) >= 0) {
+          const block = buffer.slice(0, sep)
+          buffer = buffer.slice(sep + 2)
+          const parsed = parseSSERawEvent(block)
+          if (!parsed) continue
+          if (parsed.event !== 'notifications') continue
+          try {
+            handlers.onNotifications?.(JSON.parse(parsed.data) as NotificationList)
+          } catch {
+            // 坏块跳过，流保持
+          }
+        }
+      }
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return
+      handlers.onError?.(err)
+    }
+  })()
+  return ctrl
+}

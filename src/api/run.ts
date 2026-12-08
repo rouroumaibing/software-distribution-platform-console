@@ -230,3 +230,105 @@ export function streamRunLogs(runId: string, handlers: RunLogStreamHandlers): Ab
 
   return ctrl
 }
+
+// ---- 通用 SSE 订阅（PERFORMANCE-100X P-1）-----------------------------------
+// 与 streamRunLogs 同款传输层：fetch + credentials:'include' + 手动解析。
+// hub 端均为「回放 + 变化推送」的轮询式 SSE，payload 与对应 REST 端点同形。
+
+interface SSEEventHandlers {
+  onEvent?: (event: string, data: unknown) => void
+  onEnd?: () => void
+  onError?: (err: unknown) => void
+}
+
+function subscribeSSE(url: string, handlers: SSEEventHandlers): AbortController {
+  const ctrl = new AbortController()
+  void (async () => {
+    try {
+      const res = await fetch(url, {
+        credentials: 'include',
+        signal: ctrl.signal,
+      })
+      if (!res.ok || !res.body) {
+        handlers.onError?.(new Error(`stream http ${res.status}`))
+        return
+      }
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let sep: number
+        while ((sep = buffer.indexOf('\n\n')) >= 0) {
+          const block = buffer.slice(0, sep)
+          buffer = buffer.slice(sep + 2)
+          const parsed = parseSSERawEvent(block)
+          if (!parsed) continue
+          if (parsed.event === 'end') {
+            handlers.onEnd?.()
+            return
+          }
+          try {
+            handlers.onEvent?.(parsed.event, JSON.parse(parsed.data))
+          } catch {
+            // 坏块跳过，流保持
+          }
+        }
+      }
+      handlers.onEnd?.()
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return
+      handlers.onError?.(err)
+    }
+  })()
+  return ctrl
+}
+
+export interface RunProgress {
+  phase: PipelineRunPhase
+  message?: string
+  tasks: TaskRun[]
+}
+
+export interface RunProgressStreamHandlers {
+  onProgress?: (p: RunProgress) => void
+  onEnd?: () => void
+  onError?: (err: unknown) => void
+}
+
+/** 订阅运行进度流（GET /runs/:id/progress/stream）。返回 AbortController。 */
+export function streamRunProgress(runId: string, handlers: RunProgressStreamHandlers): AbortController {
+  const base = (http.defaults.baseURL || '/api/v1').replace(/\/$/, '')
+  const url = `${base}/runs/${encodeURIComponent(runId)}/progress/stream`
+  return subscribeSSE(url, {
+    onEvent: (event, data) => {
+      if (event === 'progress') handlers.onProgress?.(data as RunProgress)
+    },
+    onEnd: handlers.onEnd,
+    onError: handlers.onError,
+  })
+}
+
+export interface SnapshotStreamHandlers {
+  onSnapshots?: (rows: unknown[]) => void
+  onEnd?: () => void
+  onError?: (err: unknown) => void
+}
+
+/** 订阅灰度快照流（GET /releases/snapshot/stream?pipelineRunId=…）。 */
+export function streamReleaseSnapshots(
+  pipelineRunId: string,
+  handlers: SnapshotStreamHandlers,
+): AbortController {
+  const base = (http.defaults.baseURL || '/api/v1').replace(/\/$/, '')
+  const url = `${base}/releases/snapshot/stream?pipelineRunId=${encodeURIComponent(pipelineRunId)}`
+  return subscribeSSE(url, {
+    onEvent: (event, data) => {
+      if (event === 'snapshots') handlers.onSnapshots?.(data as unknown[])
+    },
+    onEnd: handlers.onEnd,
+    onError: handlers.onError,
+  })
+}

@@ -6,7 +6,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import HighRiskConfirm from '@/components/HighRiskConfirm.vue'
-import { runApi, type PipelineRun, type TaskRun } from '@/api/run'
+import { runApi, streamReleaseSnapshots, type PipelineRun, type TaskRun } from '@/api/run'
 import { releaseApi, type RolloutRun } from '@/api/release'
 import { showToast } from '@/utils/toast'
 
@@ -19,6 +19,7 @@ const snapshots = ref<RolloutRun[]>([])
 const loading = ref(true)
 const controlling = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
+let snapshotStream: AbortController | undefined
 
 async function pollOnce() {
   if (!run.value) return
@@ -41,10 +42,21 @@ onMounted(async () => {
       await pollOnce()
     }
   }, 3000)
+  // 灰度快照 SSE（PERFORMANCE-100X P-1）：真实权重变化即时推送（步宽调节的
+  // 反馈环延迟 3s → 事件到达即刷新）；3s 轮询兜底保留，SSE 失败静默。
+  snapshotStream = streamReleaseSnapshots(runId, {
+    onSnapshots: (rows) => {
+      snapshots.value = rows as RolloutRun[]
+    },
+    onError: () => {
+      /* SSE 失败静默：3s 轮询兜底仍在 */
+    },
+  })
 })
 
 onUnmounted(() => {
   if (timer) clearInterval(timer)
+  snapshotStream?.abort()
 })
 
 // Release 任务即发布单元。

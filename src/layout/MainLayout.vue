@@ -15,7 +15,7 @@ import { useAuthStore } from '@/stores/auth'
 import { toggleGray, toggleTheme, useTheme } from '@/composables/useTheme'
 import { themeToggleLabel, themeToggleTitle } from '@/utils/theme'
 import { openPalette } from '@/composables/useGlobalSearch'
-import { notificationApi, type Notification } from '@/api/notification'
+import { notificationApi, streamNotifications, type Notification, type NotificationList } from '@/api/notification'
 import { permissionApi } from '@/api/permission'
 
 const route = useRoute()
@@ -62,24 +62,36 @@ const unread = computed(() => {
 })
 
 let notifTimer: ReturnType<typeof setInterval> | undefined
+let notifStream: AbortController | undefined
 async function loadNotifications() {
   try {
-    const resp = await notificationApi.list()
-    notifications.value = resp.data
-    // 服务端给出 unreadCount 即视为权威；旧 hub 无该字段 → undefined → 降级
-    serverUnread.value = resp.unreadCount
+    applyNotifications(await notificationApi.list())
   } catch {
     notifications.value = []
     serverUnread.value = undefined
   }
 }
+// SSE 推送与轮询共用同一条落地路径（PERFORMANCE-100X P-1：感知延迟 30s → 事件到达即刷新）。
+function applyNotifications(resp: NotificationList) {
+  notifications.value = resp.data
+  // 服务端给出 unreadCount 即视为权威；旧 hub 无该字段 → undefined → 降级
+  serverUnread.value = resp.unreadCount
+}
 function startNotifPolling() {
   loadNotifCursor()
   void loadNotifications()
   notifTimer = setInterval(loadNotifications, 30_000)
+  // 通知 SSE：变化推送为主，30s 轮询降级为兜底（SSE 失败静默）。
+  notifStream = streamNotifications({
+    onNotifications: (list) => applyNotifications(list),
+    onError: () => {
+      /* SSE 失败静默：30s 轮询兜底仍在 */
+    },
+  })
 }
 function stopNotifPolling() {
   if (notifTimer !== undefined) clearInterval(notifTimer)
+  notifStream?.abort()
 }
 function toggleNotif() {
   notifOpen.value = !notifOpen.value

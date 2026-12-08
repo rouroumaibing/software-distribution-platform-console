@@ -5,7 +5,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Modal from '@/components/Modal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { runApi, streamRunLogs, type PipelineRun, type TaskRun, type TaskRunLog } from '@/api/run'
+import { runApi, streamRunLogs, streamRunProgress, type PipelineRun, type PipelineRunPhase, type TaskRun, type TaskRunLog } from '@/api/run'
 import { isRunCancellable, isTaskRerunnable } from '@/utils/run'
 import { showToast } from '@/utils/toast'
 
@@ -44,14 +44,19 @@ onMounted(async () => {
   }, 3000)
   // 运行级日志 SSE（ui-12 §5.5）：活跃时订阅增量，end/错误后静默 —— 轮询兜底不变。
   startLogStream()
+  // 进度 SSE（PERFORMANCE-100X P-1）：变化推送（感知延迟 3s → 事件到达即刷新），
+  // onEnd 后不再有增量；轮询兜底保留，SSE 失败静默。
+  startProgressStream()
 })
 
 onUnmounted(() => {
   if (timer) clearInterval(timer)
   logStream?.abort()
+  progressStream?.abort()
 })
 
 let logStream: AbortController | undefined
+let progressStream: AbortController | undefined
 
 function startLogStream() {
   logStream = streamRunLogs(runId, {
@@ -61,6 +66,15 @@ function startLogStream() {
       const matches = bucket === '__run__' ? !chunk.taskName : chunk.taskName === bucket
       if (matches) logs.value.push(chunk)
     },
+    onError: () => {
+      /* SSE 失败静默：3s 轮询兜底仍在 */
+    },
+  })
+}
+
+function startProgressStream() {
+  progressStream = streamRunProgress(runId, {
+    onProgress: (p) => applyProgress(p),
     onError: () => {
       /* SSE 失败静默：3s 轮询兜底仍在 */
     },
@@ -98,16 +112,20 @@ async function loadLogs() {
   }
 }
 
+// 应用一份进度快照（SSE 推送与轮询共用同一条落地路径）。
+function applyProgress(p: { phase: PipelineRunPhase; tasks: TaskRun[] }) {
+  if (run.value) run.value.phase = p.phase
+  tasks.value = p.tasks
+  if (selected.value) {
+    selected.value = p.tasks.find((t) => t.taskName === selected.value?.taskName) ?? selected.value
+  }
+  // 运行活跃时同步刷新日志流。
+  if (isActive.value) void loadLogs()
+}
+
 async function pollProgress() {
   try {
-    const p = await runApi.progress(runId)
-    if (run.value) run.value.phase = p.phase
-    tasks.value = p.tasks
-    if (selected.value) {
-      selected.value = p.tasks.find((t) => t.taskName === selected.value?.taskName) ?? selected.value
-    }
-    // 运行活跃时同步刷新日志流。
-    if (isActive.value) await loadLogs()
+    applyProgress(await runApi.progress(runId))
   } catch {
     // 轮询失败静默,下个周期重试
   }
