@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-// 路由表（IA v4.4，CONSOLE-UI-DESIGN.md §5.1.2）：左侧菜单恒 7 项
-// （总览/服务树/运行中心 + 平台管理 4 项：权限审批/用户与权限/审计日志/接入管理）；
+// 路由表（IA v4.4+，CONSOLE-UI-DESIGN.md §5.1.2）：左侧菜单按角色分层——
+// 主区恒 3 项（总览/服务树/运行中心）；platform-admin 另见平台治理 6 项 +
+// 交付前置 3 项；组织管理员见其名下组织入口（菜单树真源 = MainLayout visibleGroups）。
 // 组件详情 = /components/:id 全屏子路由 Tab（概览/配置/流水线/运行/发布/制品/环境/权限/日志）；
 // 运行中心的 运行/发布 是同一页的两个视图，用 ?view= 承载而不是子路由（附 B N-13；
 // IA v4.4 无「流水线」顶层视图，其列表归属「组件详情 · 交付 · 流水线」）。
@@ -91,10 +92,12 @@ const router = createRouter({
         // ---- 全局错误态（STATUS #21）----
         // 403：http 响应拦截器（api/http.ts）统一跳转；也可直达 /forbidden。
         { path: 'forbidden', component: () => import('@/views/ErrorView.vue'), props: { kind: 'forbidden' }, meta: { title: '没有访问权限' } },
-        // 404：catch-all 必须放 children 最后；/forbidden 自身不进 catch-all。
-        { path: ':pathMatch(.*)*', component: () => import('@/views/ErrorView.vue'), props: { kind: 'not-found' }, meta: { title: '页面不存在' } },
+        // 下钻路由排在 catch-all 之前（Vue Router 4 虽按路径特异性打分、顺序不影
+        // 响命中，但具体路由置于 catch-all 之后是脆弱写法，调整时易踩坑）。
         { path: 'admin/targets/:targetId/agent-ops', component: () => import('@/views/AgentOpsView.vue'), props: true, meta: { title: '操作台账' } },
         { path: 'admin/clusters', redirect: '/admin/targets' },
+        // 404：catch-all 放 children 最后；/forbidden 自身不进 catch-all。
+        { path: ':pathMatch(.*)*', component: () => import('@/views/ErrorView.vue'), props: { kind: 'not-found' }, meta: { title: '页面不存在' } },
 
         // ---- 旧 flat 菜单路由 → redirect（deep link 兼容）----
         // 「发布」是运行中心的视图（IA v4 无顶层「发布」页）—— 旧链要直接落到该视图，

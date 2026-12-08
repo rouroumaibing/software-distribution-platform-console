@@ -22,7 +22,19 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const { theme } = useTheme()
-const collapsed = ref(false)
+
+// 折叠状态持久化（刷新不丢）；窄屏（≤1024px）经 matchMedia 自动折叠。
+// 手动折叠仍可用且会持久化——断点只在 resize 时刻驱动，手动选择优先。
+const COLLAPSED_KEY = 'sdp.rail.collapsed'
+const collapsed = ref(localStorage.getItem(COLLAPSED_KEY) === '1')
+const narrowQuery = window.matchMedia('(max-width: 1024px)')
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value
+  localStorage.setItem(COLLAPSED_KEY, collapsed.value ? '1' : '0')
+}
+function applyNarrowCollapse() {
+  if (narrowQuery.matches) collapsed.value = true
+}
 
 // ---- 通知中心（§2 #7）：铃铛消费待审批运行流 ----
 // 30s 轮询：通知是待审批/失败运行的聚合视图，审批与运行状态随时变化，
@@ -80,7 +92,12 @@ function applyNotifications(resp: NotificationList) {
 function startNotifPolling() {
   loadNotifCursor()
   void loadNotifications()
-  notifTimer = setInterval(loadNotifications, 30_000)
+  // 待审批角标与通知同周期刷新：此前只在挂载时拉一次，审批动作发生后
+  // 角标就停在旧值，与旁边实时刷新的通知角标形成不一致的观感。
+  notifTimer = setInterval(() => {
+    void loadNotifications()
+    void loadPermApprovalCount()
+  }, 30_000)
   // 通知 SSE：变化推送为主，30s 轮询降级为兜底（SSE 失败静默）。
   notifStream = streamNotifications({
     onNotifications: (list) => applyNotifications(list),
@@ -102,8 +119,34 @@ function openNotif(n: Notification) {
   markNotifsRead()
   router.push(n.link)
 }
-onMounted(startNotifPolling)
-onBeforeUnmount(stopNotifPolling)
+// 浮层关闭的最小完备集：点击面板外 / 按 Esc 收起通知面板与个人中心下拉。
+// 此前只有按钮 toggle 一条路——用户点别处后面板悬空挂着，且无键盘逃逸。
+const notifRoot = ref<HTMLElement | null>(null)
+const profileRoot = ref<HTMLElement | null>(null)
+function onDocPointerDown(e: PointerEvent) {
+  const t = e.target as Node
+  if (notifOpen.value && notifRoot.value && !notifRoot.value.contains(t)) notifOpen.value = false
+  if (profileOpen.value && profileRoot.value && !profileRoot.value.contains(t)) profileOpen.value = false
+}
+function onDocKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    notifOpen.value = false
+    profileOpen.value = false
+  }
+}
+onMounted(() => {
+  startNotifPolling()
+  applyNarrowCollapse()
+  narrowQuery.addEventListener('change', applyNarrowCollapse)
+  document.addEventListener('pointerdown', onDocPointerDown)
+  document.addEventListener('keydown', onDocKeydown)
+})
+onBeforeUnmount(() => {
+  stopNotifPolling()
+  narrowQuery.removeEventListener('change', applyNarrowCollapse)
+  document.removeEventListener('pointerdown', onDocPointerDown)
+  document.removeEventListener('keydown', onDocKeydown)
+})
 
 // 权限审批待办角标（仅平台管理员可见/可查）；与通知铃铛的运行审批待办严格分区。
 const permApprovalPending = ref(0)
@@ -259,7 +302,7 @@ async function logout() {
           class="collapse"
           :title="collapsed ? '展开菜单' : '折叠菜单'"
           :aria-expanded="!collapsed"
-          @click="collapsed = !collapsed"
+          @click="toggleCollapsed()"
         >
           {{ collapsed ? '»' : '«' }}
         </button>
@@ -289,7 +332,7 @@ async function logout() {
         <div class="tb-right">
           <button class="search" title="全局搜索（⌘K）" @click="openPalette()">
             <span class="si" v-html="`<svg viewBox='0 0 24 24'>${ICON.search}</svg>`"></span>
-            搜索组件 / 流水线…
+            <span class="stext">搜索组件 / 流水线…</span>
             <span class="kbd">⌘K</span>
           </button>
           <button class="tbtn" :title="themeToggleTitle(theme.theme)" @click="toggleTheme()">
@@ -307,8 +350,14 @@ async function logout() {
           >
             灰阶
           </button>
-          <div class="notif">
-            <button class="tbtn notif-btn" title="通知中心" @click="toggleNotif()">
+          <div class="notif" ref="notifRoot">
+            <button
+              class="tbtn notif-btn"
+              title="通知中心"
+              aria-haspopup="true"
+              :aria-expanded="notifOpen"
+              @click="toggleNotif()"
+            >
               <span
                 class="si"
                 v-html="`<svg viewBox='0 0 24 24'><path d='M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9'/><path d='M13.7 21a2 2 0 0 1-3.4 0'/></svg>`"
@@ -332,11 +381,13 @@ async function logout() {
               </div>
             </div>
           </div>
-          <div class="user-chip">
+          <div class="user-chip" ref="profileRoot">
             <button
               class="chip-btn"
               :class="{ open: profileOpen }"
               title="个人中心"
+              aria-haspopup="true"
+              :aria-expanded="profileOpen"
               @click="profileOpen = !profileOpen"
             >
               <span class="avatar">{{ userName.slice(0, 2).toUpperCase() }}</span>
@@ -408,7 +459,7 @@ async function logout() {
 .nav-item .ni { width: 19px; height: 19px; flex: 0 0 19px; display: grid; place-items: center; }
 .nav-item .nav-badge {
   margin-left: auto; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
-  background: var(--failed-fg); color: #fff; font-size: 10px; font-weight: 700;
+  background: var(--todo-badge-bg); color: #fff; font-size: 10px; font-weight: 700;
   line-height: 17px; text-align: center;
 }
 .rail.collapsed .nav-badge { position: absolute; top: 4px; right: 4px; margin: 0; min-width: 14px; height: 14px; line-height: 14px; }
@@ -486,7 +537,7 @@ async function logout() {
 .notif-btn { position: relative; }
 .notif-btn .badge {
   position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px;
-  padding: 0 4px; border-radius: 9px; background: var(--failed-fg); color: #fff;
+  padding: 0 4px; border-radius: 9px; background: var(--todo-badge-bg); color: #fff;
   font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
 }
 .notif-pop {
@@ -520,4 +571,17 @@ async function logout() {
 /* ---------- 内容区（§7.1：padding 24 · max-width 1280） ---------- */
 .content { flex: 1; overflow-y: auto; padding: 24px 28px; }
 .content > * { max-width: 1280px; margin: 0 auto; }
+/* 满宽白名单：运行监控 / 编排画布等天然横向铺满的视图，
+   给直接子元素加 .full-bleed 即可逃出 1280 限宽，其余页面不受影响。 */
+.content > .full-bleed { max-width: none; }
+
+/* ---------- 窄屏响应（布局壳层；表格/卡片侧在 tokens.css） ---------- */
+/* 断点与 tokens.css 的 768px 对齐：窄屏收掉搜索文案与快捷键标签、
+   收紧顶栏与内容区内边距；rail 的自动折叠由脚本侧 matchMedia(≤1024px) 驱动。 */
+@media (max-width: 768px) {
+  .topbar { padding: 0 14px; gap: 8px; }
+  .search { min-width: 0; padding: 7px 9px; }
+  .search .stext, .search .kbd { display: none; }
+  .content { padding: 16px; }
+}
 </style>
