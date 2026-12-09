@@ -7,14 +7,10 @@ import { userinfoApi, type UserInfo } from '@/api/userinfo'
 // （/user/login，LoginView.vue），state.mode 在 login / updatePassword 间切换。
 
 // 配置解析：window.__APP_CONFIG__（chart config.yaml 注入）> import.meta.env（dev）。
-interface AppConfig {
-  VITE_AUTH_DISABLED?: string
-}
-const runtimeCfg: AppConfig = (window as unknown as { __APP_CONFIG__?: AppConfig }).__APP_CONFIG__ ?? {}
-const cfg = (key: keyof AppConfig): string | undefined => runtimeCfg[key] ?? import.meta.env[key]
-
-// 开发旁路：VITE_AUTH_DISABLED=true 时跳过认证，直接进入已登录态（本地无 hub/KC）。
-const AUTH_DISABLED = cfg('VITE_AUTH_DISABLED') === 'true'
+// 开发旁路仅存在于 vite dev server（本地无 hub/KC 的纯 UI 开发）：import.meta.env.DEV
+// 在生产 build 中静态编译为 false，产物里旁路代码不可达——运行时配置不携带任何
+// 认证开关（安全不变量：伪造登录态的能力不允许出现在部署产物上）。
+const AUTH_DISABLED = import.meta.env.DEV && import.meta.env.VITE_AUTH_DISABLED === 'true'
 
 export type LoginMode = 'login' | 'updatePassword'
 

@@ -211,7 +211,7 @@ const visibleGroups = computed<MenuGroup[]>(() => {
       ],
     },
   ]
-  // L1：仅 platform-admin 见平台管理面（认证旁路 VITE_AUTH_DISABLED 下可见）。
+  // L1：仅 platform-admin 见平台管理面（dev server 旁路下亦可见，见 auth.ts）。
   // 两组均为固定入口，不随资源或用户行为增长（S5）。
   if (auth.authDisabled || auth.roles.includes('platform-admin')) {
     g.push({

@@ -53,11 +53,10 @@ api:
   baseUrl: ""
 
 # 前端认证配置（chart values -> ConfigMap -> config.js，改这里 helm upgrade 即可，无需重建镜像）。
-# authDisabled=true：跳过 Keycloak 直接进入已登录态（本地无 Keycloak 时用，本期保持）。
-# 接入真实 Keycloak：authDisabled=false 并填全 keycloakIssuerUrl/ClientId/RedirectUri，
-# clientId 需与 hub 的 KEYCLOAK_CLIENT_ID 一致（hub 校验 token azp）。
+# 认证恒开启：产物不带任何运行时认证开关（2026-12-09 裁定：authDisabled 运行时旁路
+# 属安全隐患，已整体移除；纯 UI 开发走 vite dev server 的 dev-server 限定旁路，见
+# src/stores/auth.ts）。clientId 需与 hub 的 KEYCLOAK_CLIENT_ID 一致（hub 校验 token azp）。
 auth:
-  authDisabled: "true"
   keycloakIssuerUrl: ""
   keycloakClientId: ""
   keycloakRedirectUri: ""
