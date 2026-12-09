@@ -43,6 +43,11 @@
       "label": "环境"
     },
     {
+      "path": "approval-policies",
+      "label": "审批策略",
+      "action": "component:manage"
+    },
+    {
       "path": "permissions",
       "label": "权限",
       "action": "component:manage"

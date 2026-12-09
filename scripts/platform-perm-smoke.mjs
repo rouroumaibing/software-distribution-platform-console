@@ -161,6 +161,21 @@ check('/org: 载体组不渲染删除入口', () => {
   assert.match(dirSrc, /v-if="!g\.path\.startsWith\('\/org:'\)"[^>]*@click="openDelete/)
 })
 
+// 审批策略编辑入口契约（N4）：PUT /components/:id/approval-policies 的 UI 落点 +
+// 组件详情 tab 注册（component:manage 收敛）+ mode=n 校验，源码文本钉死。
+const policySrc = readFileSync(new URL('../src/views/component/tabs/ApprovalPoliciesTab.vue', import.meta.url), 'utf8')
+const detailSrc = readFileSync(new URL('../src/views/ComponentDetailView.vue', import.meta.url), 'utf8')
+check('审批策略 Tab 注册并按 component:manage 收敛', () => {
+  assert.match(detailSrc, /path: 'approval-policies', label: '审批策略', action: 'component:manage'/)
+})
+check('ApprovalPoliciesTab 走 approvalApi.upsertPolicy 且 mode=n 校验 minApprovals', () => {
+  assert.match(policySrc, /approvalApi\.upsertPolicy\(props\.componentId,/)
+  assert.match(policySrc, /mode === 'n' && form\.minApprovals < 1/)
+})
+check('ApprovalPoliciesTab 编辑已有档位禁改生效范围（upsert 按 scope 匹配）', () => {
+  assert.match(policySrc, /:disabled="!!editing\?\.environmentId"/)
+})
+
 // ===========================================================================
 const total = cases.length
 console.log(`\n平台权限 UI 纯逻辑冒烟：${pass}/${total} 通过`)

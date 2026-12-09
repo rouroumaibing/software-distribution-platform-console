@@ -51,6 +51,7 @@ const allTabs = [
   { path: 'releases', label: '发布' },
   { path: 'artifacts', label: '制品' },
   { path: 'environments', label: '环境' },
+  { path: 'approval-policies', label: '审批策略', action: 'component:manage' },
   { path: 'permissions', label: '权限', action: 'component:manage' },
   { path: 'audit', label: '审计' },
   { path: 'logs', label: '日志' },

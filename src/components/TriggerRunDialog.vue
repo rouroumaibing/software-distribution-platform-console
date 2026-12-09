@@ -20,7 +20,11 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; triggered: [run: PipelineRun] }>()
 
 const targets = ref<Target[]>([])
-const targetId = ref('')
+// N1 一次扇出多环境：目标改为多选。勾选 ≥1 个即按 targetIds 扇出（hub 每目标
+// 建一条独立 run，targetNamespace/params 对全部 run 生效；目标只需存在，离线
+// 目标由持久派发队列在 Runner 重连后补投）。默认勾选第一个目标，单环境用户
+// 行为不变。
+const selectedTargets = ref<string[]>([])
 const namespace = ref('')
 const params = ref<Param[]>([])
 const triggering = ref(false)
@@ -43,7 +47,7 @@ const declNames = computed(() => new Set(decls.value.map((d) => d.name)))
 onMounted(async () => {
   const p = await targetApi.list({ page: 1, pageSize: 100 })
   targets.value = p.items
-  if (targets.value.length > 0) targetId.value = targets.value[0].id
+  if (targets.value.length > 0) selectedTargets.value = [targets.value[0].id]
 })
 
 // 打开时把组件参数管理里的 key 预置为本次运行参数(值可改)。
@@ -120,18 +124,22 @@ async function trigger() {
   triggering.value = true
   refusal.value = null
   try {
+    // 扇出统一走 targetIds（hub 契约：TargetIDs 优先，TargetID 被忽略）——
+    // 单选即长度为 1 的扇出，与多选共用同一条请求路径。
     const runs = await runApi.trigger(props.pipelineId, {
-      targetId: targetId.value || undefined,
+      targetIds: selectedTargets.value.length ? selectedTargets.value : undefined,
       targetNamespace: namespace.value || undefined,
       params: [...declared, ...params.value.filter((p) => p.name.trim() && !declNames.value.has(p.name.trim()))],
     })
-    // targetIds 扇出会返回多条 run；此对话框按单目标触发，展示第一条。
     const run = runs[0]
     if (!run) {
       showToast('触发请求已受理，但后端未返回运行记录', 'error')
       return
     }
-    showToast(`已触发运行 ${run.crName || run.id}`, 'info')
+    showToast(
+      runs.length > 1 ? `已扇出触发 ${runs.length} 条运行（每目标一条）` : `已触发运行 ${run.crName || run.id}`,
+      'info',
+    )
     emit('triggered', run)
     emit('close')
   } catch (e: unknown) {
@@ -153,13 +161,18 @@ async function trigger() {
 <template>
   <Modal :open="open" title="触发运行" :width="560" @close="emit('close')">
     <div class="field">
-      <label>接入目标</label>
-      <select v-model="targetId" class="select">
-        <option v-if="targets.length === 0" value="">（无可用目标）</option>
-        <option v-for="c in targets" :key="c.id" :value="c.id">
-          {{ c.name }}（{{ c.status === 'online' ? '在线' : '离线' }}）
-        </option>
-      </select>
+      <label>接入目标（可多选，一次扇出多环境）</label>
+      <div v-if="targets.length === 0" class="hint">（无可用目标）</div>
+      <div v-else class="target-list">
+        <label v-for="c in targets" :key="c.id" class="target-row" :title="c.id">
+          <input v-model="selectedTargets" type="checkbox" :value="c.id" class="target-check" />
+          <span class="target-name">{{ c.name }}</span>
+          <span class="target-status" :class="c.status === 'online' ? 'is-online' : 'is-offline'">
+            {{ c.status === 'online' ? '在线' : '离线（重连后补投）' }}
+          </span>
+        </label>
+      </div>
+      <div class="hint">每个目标生成一条独立运行；同一版本包发多环境，构建一次、晋级多处。</div>
     </div>
     <div class="field">
       <label>目标命名空间（可选）</label>
@@ -219,7 +232,7 @@ async function trigger() {
     </div>
     <template #foot>
       <button class="btn btn-pearl" @click="emit('close')">取消</button>
-      <button class="btn btn-primary" :disabled="triggering || !targetId || changeWindowBlocked" @click="trigger">
+      <button class="btn btn-primary" :disabled="triggering || selectedTargets.length === 0 || changeWindowBlocked" @click="trigger">
         {{ triggering ? '触发中…' : '▶ 触发' }}
       </button>
     </template>
@@ -243,4 +256,16 @@ async function trigger() {
 .ver-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .ver-label { font-size: 13px; color: var(--text-secondary, #666); white-space: nowrap; }
 .ver-row .select { flex: 1; }
+/* 目标多选列表（N1 一次扇出）：勾选行 + 在线状态徽标，纵向滚动防目标过多撑爆弹窗。 */
+.target-list {
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 180px; overflow-y: auto;
+  border: 1px solid var(--border, #ddd); border-radius: 8px; padding: 6px 8px;
+}
+.target-row { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 3px 2px; }
+.target-row .target-check { flex: 0 0 auto; }
+.target-row .target-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.target-row .target-status { flex: 0 0 auto; font-size: 12px; }
+.target-row .target-status.is-online { color: var(--success-fg, #2e7d32); }
+.target-row .target-status.is-offline { color: var(--text-secondary, #999); }
 </style>

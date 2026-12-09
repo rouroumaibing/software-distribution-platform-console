@@ -680,6 +680,15 @@ check('触发对话框：按声明渲染表单 + 必填缺失就地阻断', () =
   assert.ok(src.includes('declNames.value.has'), '自由注入行未与声明去重')
 })
 
+check('触发对话框：多目标扇出走 targetIds（N1 一次扇出多环境）', () => {
+  const src = read('../src/components/TriggerRunDialog.vue')
+  assert.ok(src.includes('selectedTargets'), '目标仍是单选状态（未改多选）')
+  assert.ok(src.includes('targetIds: selectedTargets.value'), '触发未按 targetIds 扇出')
+  assert.ok(!/targetId:\s*targetId\.value/.test(src), '残留单目标 targetId 触发路径')
+  assert.ok(src.includes('type="checkbox"'), '多选未用 checkbox 呈现')
+  assert.ok(src.includes('selectedTargets.length === 0'), '未勾选任何目标未禁用触发按钮')
+})
+
 console.log(cases.join('\n'))
 console.log(`\n${pass}/${cases.length} passed`)
 process.exit(pass === cases.length ? 0 : 1)

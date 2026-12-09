@@ -114,8 +114,11 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
       `sub`（在 Keycloak 用户详情里复制）。
     </div>
     <div class="perm-note warn">
-      <b>自审拦截：</b>组件 owner 触发含审批节点的流水线后，<b>不能审批自己触发的这次运行</b>。
-      请确保除 owner 外，另有用户或用户组被授予 <b>component-approver</b>（推荐用组，避免单人阻塞）。
+      <b>审批人配置：</b>组件审批人持有 <code>approval:approve</code>（内置
+      <code>component-approver</code> / <code>component-admin</code>）。合法审批人
+      <b>可以审批自己发起的运行</b>（自审放行，审计侧按
+      <code>requested_by_sub == approver</code> 留痕，plans/INITIATED-BY-ME §4.4 拍板）。
+      推荐用组绑定，避免单人阻塞。
     </div>
 
     <div class="toolbar">

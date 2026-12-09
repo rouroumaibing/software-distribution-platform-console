@@ -50,6 +50,7 @@ const router = createRouter({
             { path: 'releases', name: 'component-releases', component: () => import('@/views/component/tabs/ReleasesTab.vue'), meta: { title: '组件发布' } },
             { path: 'artifacts', name: 'component-artifacts', component: () => import('@/views/component/tabs/ArtifactsTab.vue'), meta: { title: '组件制品' } },
             { path: 'environments', name: 'component-environments', component: () => import('@/views/component/tabs/EnvironmentsTab.vue'), meta: { title: '组件环境' } },
+            { path: 'approval-policies', name: 'component-approval-policies', component: () => import('@/views/component/tabs/ApprovalPoliciesTab.vue'), meta: { title: '组件审批策略' } },
             { path: 'permissions', name: 'component-permissions', component: () => import('@/views/component/tabs/PermissionsTab.vue'), meta: { title: '组件权限' } },
             { path: 'audit', name: 'component-audit', component: () => import('@/views/component/tabs/AuditTab.vue'), meta: { title: '组件审计' } },
             { path: 'logs', name: 'component-logs', component: () => import('@/views/component/tabs/LogsTab.vue'), meta: { title: '组件日志' } },
