@@ -117,6 +117,8 @@ function toggleNotif() {
 function openNotif(n: Notification) {
   notifOpen.value = false
   markNotifsRead()
+  // 告警类通知可能无深链（未知 alertname）：只收面板不跳转。
+  if (!n.link) return
   router.push(n.link)
 }
 // 浮层关闭的最小完备集：点击面板外 / 按 Esc 收起通知面板与个人中心下拉。

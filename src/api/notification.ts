@@ -3,7 +3,7 @@ import { parseSSERawEvent } from '@/utils/agentOp'
 
 export interface Notification {
   id: string
-  type: 'approval'
+  type: 'approval' | 'alert' // alert = 平台告警（alerting-rules-design §2.4 第二档）
   title: string
   body: string
   link: string
@@ -29,7 +29,11 @@ export const notificationApi = {
 
 // ---- §5.2 通知订阅（决策 #5 收敛：本期渠道 = 邮箱） -----------------------
 
-export type SubscriptionEvent = 'approval_required' | 'run_finished' | 'run_failed'
+export type SubscriptionEvent =
+  | 'approval_required'
+  | 'run_finished'
+  | 'run_failed'
+  | 'alert_firing'
 
 export interface Subscription {
   subject?: string
@@ -49,6 +53,7 @@ export const SUBSCRIPTION_EVENTS: Array<{ key: SubscriptionEvent; label: string 
   { key: 'approval_required', label: '待我审批（行动项）' },
   { key: 'run_finished', label: '运行成功（终态）' },
   { key: 'run_failed', label: '运行失败 / 取消' },
+  { key: 'alert_firing', label: '平台告警（触发时）' },
 ]
 
 // ---- 通知 SSE（PERFORMANCE-100X P-1）----------------------------------------
