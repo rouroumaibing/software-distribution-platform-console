@@ -7,7 +7,10 @@ import Modal from '@/components/Modal.vue'
 import { http, type Envelope } from '@/api/http'
 import { targetApi, type Target, type JoinBundle } from '@/api/target'
 import { credentialApi, type KubeParseResult } from '@/api/credential'
+import { agentOpApi } from '@/api/agentOp'
+import { packageVersionApi } from '@/api/packageversion'
 import { buildJoinCommand, copyText } from '@/utils/runnerInstall'
+import { hasNewerRunnerVersion } from '@/utils/runnerVersion'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
@@ -25,6 +28,49 @@ const loading = ref(true)
 const opsRunners = ref<RunnerAgg[]>([])
 const opsOnline = ref(0)
 const opsHealth = ref('')
+
+// 期望态版本 = GET /package-versions.runner（hub 版本矩阵，人工维护的 channel head）。
+// 观测态 = 每行 Target.agentVersion（runner 身份帧自报）。只有严格更新才开放升级。
+const availableRunnerVersion = ref('')
+const upgradingTargetId = ref('')
+
+async function loadAvailableVersion() {
+  try {
+    const v = await packageVersionApi.get()
+    availableRunnerVersion.value = v.runner || ''
+  } catch {
+    availableRunnerVersion.value = ''
+  }
+}
+
+function upgradeAvailable(c: Target): boolean {
+  return hasNewerRunnerVersion(c.agentVersion, availableRunnerVersion.value)
+}
+
+function upgradeHint(c: Target): string {
+  if (!availableRunnerVersion.value) return '版本矩阵不可用（GET /package-versions）'
+  if (!upgradeAvailable(c)) return `当前 ${c.agentVersion || '未知'} 已是最新版本`
+  return `当前 ${c.agentVersion || '未知'} → 可升级至 ${availableRunnerVersion.value}`
+}
+
+async function upgradeRunner(c: Target) {
+  if (!upgradeAvailable(c) || upgradingTargetId.value) return
+  upgradingTargetId.value = c.id
+  try {
+    // 事务锁：已有在途升级（待审批 / 排队 / 执行中）时不重复申请。
+    const p = await agentOpApi.listByTarget(c.id, { page: 1, pageSize: 50 })
+    if (p.items.some((op) => op.opType === 'upgrade' && ['pending_approval', 'queued', 'running'].includes(op.status))) {
+      showToast('该目标已有升级申请在途，请到操作记录查看', 'info')
+      return
+    }
+    await agentOpApi.upgrade(c.id)
+    showToast(`升级申请已提交（目标 ${availableRunnerVersion.value}），待平台管理员审批`, 'info')
+  } catch (e) {
+    showToast('升级申请失败：' + apiErrorMessage(e), 'error')
+  } finally {
+    upgradingTargetId.value = ''
+  }
+}
 
 async function loadTargets() {
   try {
@@ -146,7 +192,7 @@ async function copyJoin(part: 'script' | 'env') {
   else showToast('复制失败，请手动选择文本复制', 'error')
 }
 
-onMounted(() => { void loadTargets(); void loadOps() })
+onMounted(() => { void loadTargets(); void loadOps(); void loadAvailableVersion() })
 </script>
 
 <template>
@@ -168,13 +214,19 @@ onMounted(() => { void loadTargets(); void loadOps() })
             <td>{{ c.vendor || '—' }}</td>
             <td>{{ c.region || '—' }}</td>
             <td><span class="badge" :class="c.status === 'online' ? 'b-succ' : 'b-pend'"><span class="pt"></span>{{ c.status === 'online' ? '在线' : '离线' }}</span></td>
-            <td class="mono">{{ c.agentVersion || '—' }}</td>
+            <td class="mono">{{ c.agentVersion || '—' }}<span v-if="upgradeAvailable(c)" class="chip chip-warn" style="margin-left: 6px">可升级</span></td>
             <!-- runner 探测上报的运行事实，只读展示（不自表单配置，避免手填漂移） -->
             <td class="mono">{{ c.agentOs && c.agentArch ? `${c.agentOs}/${c.agentArch}` : '—' }}</td>
             <td class="mono">{{ fmtHeartbeat(c.lastHeartbeatAt) }}</td>
             <td class="row-actions">
               <a href="javascript:void(0)" @click="openJoinBundle(c)">安装命令</a>
               <router-link :to="`/admin/targets/${c.id}/agent-ops`">操作记录</router-link>
+              <button
+                class="btn btn-pearl btn-sm"
+                :disabled="!upgradeAvailable(c) || upgradingTargetId === c.id"
+                :title="upgradeHint(c)"
+                @click="upgradeRunner(c)"
+              >{{ upgradingTargetId === c.id ? '提交中…' : '升级' }}</button>
             </td>
           </tr>
         </tbody>

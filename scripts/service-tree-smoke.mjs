@@ -326,6 +326,38 @@ check('搜索类型标签与后端模型取值一致（service/component/pipelin
   assert.deepEqual(keys.filter((k) => k !== 'nav'), ['component', 'pipeline', 'service'])
 })
 
+// ===========================================================================
+// 五、页面形态契约（服务树页 = 树 + 搜索框，无视图切换 / 组织下拉）
+// ===========================================================================
+
+check('服务树页只有树视图：无树/制品库切换、无制品库第二视图', () => {
+  const src = read('../src/views/ServiceTreeView.vue')
+  assert.ok(!src.includes('stView'), '不应有树/制品库视图切换状态')
+  assert.ok(!src.includes('loadArtifacts') && !src.includes('afRows'), '不应保留制品库第二视图的检索逻辑')
+  assert.ok(!src.includes("from '@/api/artifact'"), '制品检索已移出本页，不应再引入 artifactApi')
+  assert.ok(!src.includes('seg-btn'), '不应残留视图切换按钮样式')
+})
+
+check('服务树页无组织下拉，但选中组织节点会同步 orgId（添加服务不打到错组织）', () => {
+  const src = read('../src/views/ServiceTreeView.vue')
+  assert.ok(!src.includes('onOrgChange'), '不应保留组织下拉的 change handler')
+  assert.ok(!/@change="onOrgChange"/.test(src), '不应渲染组织下拉')
+  // 下拉移除后 orgId 的唯一赋值来源变成「点选组织节点」：缺了它会让
+  // openServiceDialog 用旧 orgId 去取 serviceTree —— 静默加到别的组织下。
+  assert.ok(/if \(node\.kind === 'org'\) orgId\.value = node\.id/.test(src),
+    'selectRow 必须在选中组织时同步 orgId，否则「＋ 添加服务」会用错组织')
+  assert.ok(src.includes('openServiceDialog') && src.includes('orgApi.getServiceTree(orgId.value)'),
+    '添加服务仍须按当前 orgId 取服务树')
+})
+
+check('服务树页保留搜索框与服务端搜索（本轮只删切换/下拉，不删搜索）', () => {
+  const src = read('../src/views/ServiceTreeView.vue')
+  assert.ok(src.includes('v-model="query"'), '搜索框必须保留')
+  assert.ok(src.includes('class="input" placeholder="🔍'), '搜索框占位文案')
+  assert.ok(src.includes('searchApi.query('), '服务端搜索必须保留')
+  assert.ok(src.includes('SEARCH_DEBOUNCE_MS') && src.includes('searchSeq'), '防抖与丢弃过期响应必须保留')
+})
+
 console.log(cases.join('\n'))
 console.log(`\n${pass}/${cases.length} passed`)
 process.exit(pass === cases.length ? 0 : 1)

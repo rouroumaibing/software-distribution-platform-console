@@ -6,6 +6,7 @@
 // 只 import type，运行时零解析，node 可直接加载。
 import assert from 'node:assert/strict'
 import { buildJoinCommand, copyText } from '../src/utils/runnerInstall.ts'
+import { hasNewerRunnerVersion, parseRunnerVersion, compareRunnerVersion } from '../src/utils/runnerVersion.ts'
 
 let pass = 0
 let total = 0
@@ -65,6 +66,28 @@ await check('verifyCommand 带期望指纹', () => {
   assert.equal(c.verifyCommand.includes('期望 sha256:ab12cd34'), true)
 })
 
+await check('runner 版本：严格更新才可用（跨 minor / 构建戳 / v 前缀）', () => {
+  assert.equal(hasNewerRunnerVersion('26.12.0.20261208193243', '26.12.0.20261209100000'), true)
+  assert.equal(hasNewerRunnerVersion('v0.4.2', 'v0.5.0'), true)
+  assert.equal(hasNewerRunnerVersion('26.12.0', '26.13.0'), true)
+})
+await check('runner 版本：相同 / 回滚 / 裸 SemVer 对 imageTag 不放行', () => {
+  assert.equal(hasNewerRunnerVersion('26.12.0.20261208193243', '26.12.0.20261208193243'), false)
+  assert.equal(hasNewerRunnerVersion('26.12.0.20261208193243', '26.12.0'), false)
+  assert.equal(hasNewerRunnerVersion('26.12.0', '26.12.0.20261208193243'), false)
+  assert.equal(hasNewerRunnerVersion('26.13.0', '26.12.0.20261209100000'), false)
+})
+await check('runner 版本：dev / 空值 / 非法输入 fail-closed', () => {
+  assert.equal(hasNewerRunnerVersion('dev', '26.12.0'), false)
+  assert.equal(hasNewerRunnerVersion('', '26.12.0'), false)
+  assert.equal(hasNewerRunnerVersion('26.12.0', ''), false)
+  assert.equal(parseRunnerVersion('latest'), null)
+})
+await check('runner 版本：预发布标识低于正式版', () => {
+  assert.equal(hasNewerRunnerVersion('26.12.1-r1', '26.12.1'), true)
+  assert.equal(hasNewerRunnerVersion('26.12.1', '26.12.1-r1'), false)
+  assert.equal(compareRunnerVersion(parseRunnerVersion('26.12.1-r2'), parseRunnerVersion('26.12.1-r1')), 1)
+})
 await check('copyText 无剪贴板环境降级返回 false（不抛异常）', () => copyText('x').then((r) => assert.equal(r, false)))
 
 console.log(cases.join('\n'))

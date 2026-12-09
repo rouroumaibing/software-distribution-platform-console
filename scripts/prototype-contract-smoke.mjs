@@ -26,6 +26,8 @@ const src = {
   layout: read(path.join(REPO, 'src/layout/MainLayout.vue')),
   dashboard: read(path.join(REPO, 'src/views/AdminDashboardView.vue')),
   search: read(path.join(REPO, 'src/composables/useGlobalSearch.ts')),
+  adminTargets: read(path.join(REPO, 'src/views/admin/AdminTargetsView.vue')),
+  versionUtil: read(path.join(REPO, 'src/utils/runnerVersion.ts')),
 }
 const proto = read(path.join(DOCS, 'CONSOLE-UI-prototype.html'))
 const docIndex = read(path.join(DOCS, 'CONSOLE-UI-DESIGN.md'))
@@ -216,6 +218,22 @@ check('原型无「两视图」「恒 5 项」等过期表述', () => {
 check('ui-12 记录审批视图已落地', () => {
   const ui12 = read(path.join(DOCS, 'features/ui-12-console-completion-design.md'))
   assert.ok(ui12.includes('第三视图「审批」'), 'ui-12 缺审批视图记录')
+})
+
+// ---- 契约 7：接入管理 Runner 升级入口（源码 = 事实源）----
+check('升级按钮源码契约：消费版本矩阵 + 严格比对 + 在途锁', () => {
+  assert.ok(src.adminTargets.includes('packageVersionApi.get()'), '源码未加载版本矩阵')
+  assert.ok(src.adminTargets.includes('hasNewerRunnerVersion'), '源码未使用版本比对纯函数')
+  assert.ok(src.adminTargets.includes('agentOpApi.upgrade(c.id)'), '源码未接升级端点')
+  assert.ok(src.adminTargets.includes(':disabled="!upgradeAvailable(c)'), '升级按钮没有可用性门禁')
+  assert.ok(src.adminTargets.includes("['pending_approval', 'queued', 'running']"), '源码缺在途升级锁')
+  assert.ok(src.versionUtil.includes('export function hasNewerRunnerVersion'), '缺版本比对纯函数定义')
+})
+check('原型与文档同步升级入口契约', () => {
+  assert.ok(proto.includes("const PLATFORM_RUNNER_VERSION = '"), '原型缺期望版本 mock')
+  assert.ok(proto.includes('function protoHasNewerVersion('), '原型缺比对函数')
+  assert.ok(proto.includes('data-act="runner-upgrade"'), '原型缺升级动作')
+  assert.ok(docIndex.includes('接入管理 Runner 升级按钮基线'), '设计文档缺升级入口基线')
 })
 
 console.log('prototype contract smoke (事实源 = console 源码)')
