@@ -30,11 +30,29 @@ jobs:
         with:
           path: software-distribution-platform-console
 
-      # prototype-contract smoke 读 docs 仓原型 / 设计文档；两仓必须同时检出。
+      # docs 双检出，语义不同（详见 AGENTS.md「跨仓检出语义与 pin 纪律」）：
+      #   software-distribution-platform-docs @docs.pin —— 原型/设计文档生成块是 console src 的派生物，
+      #     contract:check 与契约 smoke 属"权威验派生"，按 pin 检出，判定不取决于 docs 推送时序；
+      #   docs-live @main —— governance 自检里 docs baseline 是权威（派生读权威），跟随 live head。
+      - name: Read docs pin
+        id: docs-pin
+        working-directory: software-distribution-platform-console
+        run: |
+          sha=$(grep -v '^#' contract/docs.pin | grep -v '^$' | head -1)
+          test -n "$sha" || { echo "empty docs.pin"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
         with:
           repository: rouroumaibing/software-distribution-platform-docs
+          ref: ${{ steps.docs-pin.outputs.sha }}
           path: software-distribution-platform-docs
+
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-docs
+          ref: main
+          path: docs-live
 
       # 读 package.json packageManager（pnpm@11.10.0）
       - uses: pnpm/action-setup@v4
@@ -72,5 +90,5 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Governance baseline (本仓 redlines 生成块)
-        run: python ../software-distribution-platform-docs/shared/governance/sync.py --check --repo console
+      - name: Governance baseline (本仓 redlines 生成块 vs 权威 @main)
+        run: python ../docs-live/shared/governance/sync.py --check --repo console
