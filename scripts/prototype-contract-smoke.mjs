@@ -30,6 +30,7 @@ const src = {
   dashboard: read(path.join(REPO, 'src/views/AdminDashboardView.vue')),
   search: read(path.join(REPO, 'src/composables/useGlobalSearch.ts')),
   adminTargets: read(path.join(REPO, 'src/views/admin/AdminTargetsView.vue')),
+  adminPermissions: read(path.join(REPO, 'src/views/admin/AdminPermissionsView.vue')),
   versionUtil: read(path.join(REPO, 'src/utils/runnerVersion.ts')),
 }
 const proto = read(path.join(DOCS, 'CONSOLE-UI-prototype.html'))
@@ -237,6 +238,21 @@ check('原型与文档同步升级入口契约', () => {
   assert.ok(proto.includes('function protoHasNewerVersion('), '原型缺比对函数')
   assert.ok(proto.includes('data-act="runner-upgrade"'), '原型缺升级动作')
   assert.ok(docIndex.includes('接入管理 Runner 升级按钮基线'), '设计文档缺升级入口基线')
+})
+
+// ---- 契约 9：用户与权限页 3 Tab（源码 / 原型 / 设计文档三方一致）----
+check('用户与权限页 3 Tab 三方口径一致', () => {
+  const s = src.adminPermissions
+  for (const label of ['用户', '用户组', '角色与绑定']) {
+    assert.ok(s.includes(`label: '${label}'`), `源码缺 Tab ${label}`)
+  }
+  assert.ok(!s.includes("'auth'"), '认证设置是左栏独立页，不应再作为权限页 Tab')
+  assert.ok(
+    proto.includes("const tabs = [['users','用户',KC_USERS.length],['groups','用户组',KC_GROUPS.length],['roles','角色与绑定',PLATFORM_BINDINGS.length]]"),
+    '原型权限页 Tab 数/顺序与源码不一致',
+  )
+  const ui05 = read(path.join(DOCS, 'features/ui-05-page-layouts.md'))
+  assert.ok(ui05.includes('3 个 Tab：用户 / 用户组 / 角色与绑定'), '设计文档 §7.16 缺 3 Tab 契约')
 })
 
 // ---- 契约 8：生成链（源码 → JSON → 原型块 / 文档表格）全链一致 ----

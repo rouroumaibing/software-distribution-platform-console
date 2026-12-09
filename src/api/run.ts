@@ -91,11 +91,15 @@ export const runApi = {
     listPaged<PipelineRun>(`/pipelines/${pipelineId}/runs`, p, undefined, cfg),
 
   // 全局运行列表（运行中心）：跨 pipeline 巡视，phase / componentId / createdAfter /
-  // triggeredBy 均为可选过滤（createdAfter = ISO 时间戳，只返回该时刻之后的运行，hub 端点已支持）。
+  // triggeredBy / assignee 均为可选过滤（createdAfter = ISO 时间戳，只返回该时刻之后的运行，
+  // hub 端点已支持）。assignee 只接受 'me'（N-2 收口）：按审批中心同一身份谓词筛
+  // 「待我审批」的运行，主体由 hub 从登录态解析，前端不能指定他人。
   // componentId 是流水线列表「最近运行」列要的：**一次**取回该组件下全部运行，
   // 客户端按 pipelineId 分组取最新 —— 否则每条流水线各打一次 → N+1。
-  listAll: (p?: Pagination & { phase?: string; componentId?: string; createdAfter?: string; triggeredBy?: string }) =>
-    listPaged<PipelineRun>('/runs', p),
+  listAll: (
+    p?: Pagination & { phase?: string; componentId?: string; createdAfter?: string; triggeredBy?: string; assignee?: 'me' },
+    cfg?: { skip403Redirect?: boolean },
+  ) => listPaged<PipelineRun>('/runs', p, undefined, cfg),
 
   listTasks: (runId: string) =>
     http.get<Envelope<TaskRun[]>>(`/runs/${runId}/tasks`).then(unwrapEnvelope),

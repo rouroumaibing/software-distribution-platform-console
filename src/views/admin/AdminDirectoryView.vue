@@ -3,13 +3,57 @@
 // 临时口令由 hub 生成、响应只返回一次；requiredActions=[UPDATE_PASSWORD] 首登强制改密。
 import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
-import { directoryApi, type KCUser } from '@/api/permission'
+import { directoryApi, type KCUser, type KCGroup } from '@/api/permission'
+import { isAxiosStatus } from '@/api/http'
 import { copyText } from '@/utils/runnerInstall'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 import { useAdminDirectory } from './useAdminDirectory'
 
+// 权限页 Tab 化：宿主指定只渲染用户或用户组一块；独立使用时（无 prop）两块都渲染。
+const props = defineProps<{ section?: 'users' | 'groups' }>()
 const { dirUsers, dirGroups, dirAvailable, loadDirectory } = useAdminDirectory()
+
+// 硬删确认门：输入主体名与显示名逐字一致才放行（不可逆，且会连带清权限绑定/会话）。
+// 用户与组共用一个弹窗，避免两份几乎相同的确认逻辑。
+type DeleteTarget = { kind: 'user'; item: KCUser } | { kind: 'group'; item: KCGroup }
+const deleteTarget = ref<DeleteTarget | null>(null)
+const deleteModal = ref(false)
+const deleteConfirmInput = ref('')
+const deleteSaving = ref(false)
+const deleteNameMatches = () => {
+  const t = deleteTarget.value
+  return !!t && deleteConfirmInput.value.trim() === (t.kind === 'user' ? t.item.username : t.item.name)
+}
+function openDelete(t: DeleteTarget) {
+  deleteTarget.value = t
+  deleteConfirmInput.value = ''
+  deleteModal.value = true
+}
+async function confirmDelete() {
+  const t = deleteTarget.value
+  if (!t || !deleteNameMatches()) return
+  const label = t.kind === 'user' ? t.item.username : t.item.name
+  deleteSaving.value = true
+  try {
+    if (t.kind === 'user') await directoryApi.users.remove(t.item.id)
+    else await directoryApi.groups.remove(t.item.id)
+    deleteModal.value = false
+    showToast(`已删除${t.kind === 'user' ? '用户' : '用户组'}「${label}」`, 'info')
+    await loadDirectory()
+  } catch (e) {
+    // 已不存在 = 目标态已达成，按幂等成功处理；其余错误照常提示。
+    if (isAxiosStatus(e, 404)) {
+      deleteModal.value = false
+      showToast(`「${label}」已不存在`, 'info')
+      await loadDirectory()
+    } else {
+      showToast(apiErrorMessage(e), 'error')
+    }
+  } finally {
+    deleteSaving.value = false
+  }
+}
 
 const userModal = ref(false)
 const userSaving = ref(false)
@@ -143,53 +187,59 @@ onMounted(loadDirectory)
 
 <template>
   <template v-if="dirAvailable">
-    <div class="toolbar">
-      <h2 class="h2" style="margin: 0">用户</h2>
-      <div class="spacer"></div>
-      <button class="btn btn-pearl" @click="openCreateUser">＋ 新建用户</button>
-    </div>
-    <div class="card flush">
-      <div v-if="dirUsers.length === 0" class="empty">目录中没有用户</div>
-      <table v-else class="table">
-        <thead><tr><th>用户名</th><th>邮箱</th><th>状态</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="u in dirUsers" :key="u.id">
-            <td class="mono" :title="u.id">{{ u.username }}</td>
-            <td>{{ u.email || '—' }}</td>
-            <td>
-              <span class="badge" :style="u.enabled ? '' : 'background: var(--failed-fg)'">{{ u.enabled ? '启用' : '停用' }}</span>
-              <span v-if="(u.requiredActions ?? []).includes('UPDATE_PASSWORD')" class="chip" style="margin-left: 6px">待改密</span>
-            </td>
-            <td class="row-actions">
-              <a @click="resetPassword(u)">重置密码</a>
-              <a @click="toggleUser(u)">{{ u.enabled ? '停用' : '启用' }}</a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-if="!props.section || props.section === 'users'">
+      <div class="toolbar">
+        <h2 class="h2" style="margin: 0">用户</h2>
+        <div class="spacer"></div>
+        <button class="btn btn-pearl" @click="openCreateUser">＋ 新建用户</button>
+      </div>
+      <div class="card flush">
+        <div v-if="dirUsers.length === 0" class="empty">目录中没有用户</div>
+        <table v-else class="table">
+          <thead><tr><th>用户名</th><th>邮箱</th><th>状态</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="u in dirUsers" :key="u.id">
+              <td class="mono" :title="u.id">{{ u.username }}</td>
+              <td>{{ u.email || '—' }}</td>
+              <td>
+                <span class="badge" :style="u.enabled ? '' : 'background: var(--failed-fg)'">{{ u.enabled ? '启用' : '停用' }}</span>
+                <span v-if="(u.requiredActions ?? []).includes('UPDATE_PASSWORD')" class="chip" style="margin-left: 6px">待改密</span>
+              </td>
+              <td class="row-actions">
+                <a @click="resetPassword(u)">重置密码</a>
+                <a @click="toggleUser(u)">{{ u.enabled ? '停用' : '启用' }}</a>
+                <a style="color: var(--failed-fg)" @click="openDelete({ kind: 'user', item: u })">删除</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
 
-    <div class="toolbar">
-      <h2 class="h2" style="margin: 0">用户组</h2>
-      <div class="spacer"></div>
-      <button class="btn btn-pearl" @click="openCreateGroup">＋ 新建用户组</button>
-    </div>
-    <div class="card flush">
-      <div v-if="dirGroups.length === 0" class="empty">目录中没有用户组</div>
-      <table v-else class="table">
-        <thead><tr><th>组名</th><th>路径</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="g in dirGroups" :key="g.id">
-            <td>{{ g.name }}</td>
-            <td class="mono">{{ g.path }}</td>
-            <td class="row-actions">
-              <a @click="openMembers(g)">成员</a>
-              <span v-if="g.path.startsWith('/org:')" class="muted" title="组织载体组由系统自动管理（§2.3），不可在此修改">系统管理</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-if="!props.section || props.section === 'groups'">
+      <div class="toolbar">
+        <h2 class="h2" style="margin: 0">用户组</h2>
+        <div class="spacer"></div>
+        <button class="btn btn-pearl" @click="openCreateGroup">＋ 新建用户组</button>
+      </div>
+      <div class="card flush">
+        <div v-if="dirGroups.length === 0" class="empty">目录中没有用户组</div>
+        <table v-else class="table">
+          <thead><tr><th>组名</th><th>路径</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="g in dirGroups" :key="g.id">
+              <td>{{ g.name }}</td>
+              <td class="mono">{{ g.path }}</td>
+              <td class="row-actions">
+                <a @click="openMembers(g)">成员</a>
+                <a v-if="!g.path.startsWith('/org:')" style="color: var(--failed-fg)" @click="openDelete({ kind: 'group', item: g })">删除</a>
+                <span v-if="g.path.startsWith('/org:')" class="muted" title="组织载体组由系统自动管理（§2.3），不可在此修改">系统管理</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
   </template>
 
   <Modal :open="userModal" title="新建用户" @close="userModal = false">
@@ -249,5 +299,22 @@ onMounted(loadDirectory)
       </table>
     </div>
     <template #foot><button class="btn btn-primary" @click="membersModal = false">完成</button></template>
+  </Modal>
+
+  <Modal :open="deleteModal" :title="`删除${deleteTarget?.kind === 'user' ? '用户' : '用户组'}`" @close="deleteModal = false">
+    <p>
+      将永久删除<strong>{{ deleteTarget?.kind === 'user' ? '用户' : '用户组' }}「{{ deleteTarget?.kind === 'user' ? deleteTarget.item.username : deleteTarget?.item.name }}」</strong>，
+      其权限绑定与登录会话一并清除，操作不可撤销。
+    </p>
+    <div class="field">
+      <label>输入名称「{{ deleteTarget?.kind === 'user' ? deleteTarget.item.username : deleteTarget?.item.name }}」确认</label>
+      <input v-model="deleteConfirmInput" class="input" type="text" />
+    </div>
+    <template #foot>
+      <button class="btn btn-pearl" @click="deleteModal = false">取消</button>
+      <button class="btn btn-primary" :disabled="!deleteNameMatches() || deleteSaving" @click="confirmDelete">
+        {{ deleteSaving ? '删除中…' : '确认删除' }}
+      </button>
+    </template>
   </Modal>
 </template>

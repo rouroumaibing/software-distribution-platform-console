@@ -11,15 +11,17 @@
 //   ③ 历史栈纪律 —— 视图切换 / 筛选 / 分页一律 replace，只有下钻详情才 push。
 //
 // 数据源（不臆想，按 hub 实际端点）：
-//   · 运行视图 → GET /api/v1/runs?page=&pageSize=&phase=（服务端过滤，已存在）
-//   · 发布视图 → 仍走 GET /runs 扫描 + 按流水线 kind 前端聚合，见
-//     useResourceMap.buildResourceIndex()。hub 侧全局 GET /releases 已存在（附 A N-3），
-//     但 console 尚无对应 api 封装 —— 切过去是独立一条待办，不在本轮。
+//   · 运行视图 → GET /api/v1/runs?page=&pageSize=&phase=（服务端过滤）
+//   · 发布视图 → GET /api/v1/releases?scope=global&state=（RolloutRun 灰度实体，服务端过滤+分页）。
+//     与运行视图不再共用 PipelineRun 列表；state 语义键见 constants/runCenter.ts。
+//     注意：/releases 不支持 componentId / triggeredBy / createdAfter，这三个筛选仅在
+//     运行视图渲染，避免"点了没反应"的死控件。
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import { runApi, type PipelineRun } from '@/api/run'
+import { releaseApi, type RolloutRun } from '@/api/release'
 import { approvalApi, parseAssignees, type CenterApproval, type CenterView } from '@/api/approval'
 import {
   buildResourceIndex,
@@ -42,19 +44,17 @@ const route = useRoute()
 const router = useRouter()
 
 const PAGE_SIZE = 20
-// 发布视图（前端聚合）一次拉取上限：console 侧接上全局 /releases 前的过渡手段。
-const AGGREGATE_SCAN = 200
 
 const view = ref<RunViewKey>(DEFAULT_RUN_VIEW)
 const phase = ref('')
-const time = ref('') // 时间范围 key（'' = 全部），下推 hub createdAfter
-const componentId = ref('') // 组件筛选（'' = 全部），下推 hub componentId
-const triggeredBy = ref('') // 触发人筛选（'' = 全部），下推 hub triggeredBy
+const time = ref('') // 时间范围 key（'' = 全部），仅运行视图下推 createdAfter
+const componentId = ref('') // 组件筛选（'' = 全部），仅运行视图
+const triggeredBy = ref('') // 触发人筛选（'' = 全部），仅运行视图
 const page = ref(1)
 const total = ref(0)
 
-const runRows = ref<PipelineRun[]>([]) // 运行视图 / 发布视图共用
-const truncated = ref(false) // 聚合窗口被截断（共 N 条 > 实际扫描数）
+const runRows = ref<PipelineRun[]>([]) // 运行视图
+const releaseRows = ref<RolloutRun[]>([]) // 发布视图（RolloutRun 灰度实体）
 const index = ref<ResourceIndex>(emptyResourceIndex())
 const loading = ref(true)
 
@@ -144,8 +144,6 @@ let token = 0
 async function load() {
   const t = ++token
   loading.value = true
-  // 每轮先复位：截断提示只属于「正在做前端聚合」的那个视图，切视图不能带过去
-  truncated.value = false
   try {
     const idx = await ensureIndex()
     if (t !== token) return
@@ -157,33 +155,26 @@ async function load() {
       if (t !== token) return
       approvalRows.value = items
       total.value = items.length
-      truncated.value = false
       return
     }
 
     if (view.value === 'releases') {
-      // 发布 = kind==='release' 的流水线的运行。hub 的 GET /runs 只能按 phase /
-      // createdAfter 过滤，按 kind 过滤只能前端做 —— 所以这里扫描一屏运行再筛
-      // （N-3 落地后可换成 GET /releases?scope=global）。
-      const snap = await runApi
-        .listAll({
-          page: 1,
-          pageSize: AGGREGATE_SCAN,
-          phase: phase.value || undefined,
-          createdAfter: timeToCreatedAfter(time.value),
-          componentId: componentId.value || undefined,
-          triggeredBy: triggeredBy.value || undefined,
-        })
-        .catch(() => undefined)
+      // 发布 = RolloutRun 灰度实体，直接取 hub GET /releases（服务端 state 过滤 + 分页）。
+      const snap = await releaseApi.listGlobal({
+        state: phase.value || 'all',
+        page: page.value,
+        pageSize: PAGE_SIZE,
+      })
       if (t !== token) return
-      const rel = (snap?.items ?? []).filter((r) => idx.byPipelineId.get(r.pipelineId)?.kind === 'release')
-      truncated.value = (snap?.total ?? 0) > (snap?.items.length ?? 0)
-      total.value = rel.length
-      runRows.value = rel.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE)
+      releaseRows.value = snap.items
+      total.value = snap.total
       return
     }
 
-    // 运行视图：phase / createdAfter / componentId / triggeredBy 下推服务端
+    // 运行视图：phase / createdAfter / componentId / triggeredBy 下推服务端。
+    // 「待我审批」下推 assignee=me（N-2 收口）：不再是"所有人的 WaitingApproval"，
+    // 而是按审批中心同一身份谓词筛"待我决策"的运行；URL 契约不变（身份由登录态解析，
+    // 不进 URL）。hub 旧版不识别该参数时静默忽略 → 退化为旧语义（发布说明标注版本前置）。
     const p = await runApi.listAll({
       page: page.value,
       pageSize: PAGE_SIZE,
@@ -191,9 +182,9 @@ async function load() {
       createdAfter: timeToCreatedAfter(time.value),
       componentId: componentId.value || undefined,
       triggeredBy: triggeredBy.value || undefined,
+      assignee: phase.value === 'WaitingApproval' ? 'me' : undefined,
     })
     if (t !== token) return
-    truncated.value = false
     runRows.value = p.items
     total.value = p.total
   } finally {
@@ -246,8 +237,10 @@ function openRun(r: PipelineRun) {
   router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)
 }
 
-function openRelease(r: PipelineRun) {
-  router.push(`/releases/${r.id}?pipelineId=${r.pipelineId}`)
+function openRelease(r: RolloutRun) {
+  // RolloutRun 自身只有 taskRunId；hub 在 List 时从 task_runs 回填 pipelineRunId。
+  if (!r.pipelineRunId) return
+  router.push(`/releases/${r.pipelineRunId}`)
 }
 
 function openComponent(componentId: string) {
@@ -281,32 +274,33 @@ function openComponent(componentId: string) {
         :class="phase === f.value ? 'btn-dark' : 'btn-pearl'"
         @click="setPhase(f.value)"
       >{{ f.label }}</button>
-      <span style="width: 1px; height: 16px; background: var(--hairline); margin: 0 6px"></span>
-      <button
-        v-for="t in RUN_TIME_RANGES"
-        :key="t.value"
-        class="btn btn-sm"
-        :class="time === t.value ? 'btn-dark' : 'btn-pearl'"
-        @click="setTime(t.value)"
-      >{{ t.label }}</button>
-      <span style="width: 1px; height: 16px; background: var(--hairline); margin: 0 6px"></span>
-      <select class="select" :value="componentId" @change="setComponent(($event.target as HTMLSelectElement).value)">
-        <option value="">全部组件</option>
-        <option v-for="c in index.components" :key="c.componentId" :value="c.componentId">
-          {{ c.componentName }}
-        </option>
-      </select>
-      <input
-        class="input"
-        style="width: 130px"
-        placeholder="触发人…"
-        :value="triggeredBy"
-        @change="setTriggeredBy(($event.target as HTMLInputElement).value)"
-      />
+      <!-- /releases 不支持 createdAfter / componentId / triggeredBy，发布视图不渲染死控件。 -->
+      <template v-if="view === 'runs'">
+        <span style="width: 1px; height: 16px; background: var(--hairline); margin: 0 6px"></span>
+        <button
+          v-for="t in RUN_TIME_RANGES"
+          :key="t.value"
+          class="btn btn-sm"
+          :class="time === t.value ? 'btn-dark' : 'btn-pearl'"
+          @click="setTime(t.value)"
+        >{{ t.label }}</button>
+        <span style="width: 1px; height: 16px; background: var(--hairline); margin: 0 6px"></span>
+        <select class="select" :value="componentId" @change="setComponent(($event.target as HTMLSelectElement).value)">
+          <option value="">全部组件</option>
+          <option v-for="c in index.components" :key="c.componentId" :value="c.componentId">
+            {{ c.componentName }}
+          </option>
+        </select>
+        <input
+          class="input"
+          style="width: 130px"
+          placeholder="触发人…"
+          :value="triggeredBy"
+          @change="setTriggeredBy(($event.target as HTMLInputElement).value)"
+        />
+      </template>
       <div class="spacer"></div>
-      <span class="sub">
-        共 {{ total }} 条<template v-if="truncated">（按最近 {{ AGGREGATE_SCAN }} 条运行聚合，全局聚合端点待补）</template>
-      </span>
+      <span class="sub">共 {{ total }} 条</span>
     </div>
 
     <div class="card flush">
@@ -331,7 +325,8 @@ function openComponent(componentId: string) {
           <tbody>
             <tr v-for="a in approvalRows" :key="a.id">
               <td class="mono">{{ a.runId.slice(0, 8) }}</td>
-              <td>{{ a.requestedBy || '—' }}</td>
+              <!-- 发起人列：展示名优先（可空），空时兜底身份快照，两者皆空 = 自动触发 -->
+              <td>{{ a.requestedBy || a.requestedBySub || '系统触发' }}</td>
               <td>{{ parseAssignees(a.assignee).join('、') || '任意审批人' }}</td>
               <td>{{ approvalStatusText[a.status] ?? a.status }}</td>
               <td class="mono">{{ fmtTime(a.createdAt) }}</td>
@@ -345,20 +340,16 @@ function openComponent(componentId: string) {
         </table>
       </template>
 
-      <!-- 发布视图 -->
-      <div v-else-if="view === 'releases' && runRows.length === 0" class="empty">暂无发布记录（kind=release 的流水线运行）</div>
+      <!-- 发布视图：RolloutRun 灰度实体，与运行视图的 PipelineRun 列表彻底分开 -->
+      <div v-else-if="view === 'releases' && releaseRows.length === 0" class="empty">暂无发布记录</div>
       <table v-else-if="view === 'releases'" class="table">
-        <thead><tr><th>发布</th><th>组件</th><th>环境</th><th>流水线</th><th>状态</th><th>开始时间</th><th></th></tr></thead>
+        <thead><tr><th>工作负载</th><th>灰度状态</th><th>权重</th><th>步骤</th><th>开始时间</th><th></th></tr></thead>
         <tbody>
-          <tr v-for="r in runRows" :key="r.id" style="cursor: pointer" @click="openRelease(r)">
-            <td class="mono">{{ r.crName || r.id.slice(0, 8) }}</td>
-            <td>
-              <a v-if="ref_(r)" @click.stop="openComponent(ref_(r)!.componentId)">{{ ref_(r)!.componentName }}</a>
-              <span v-else class="mono">{{ r.pipelineId.slice(0, 8) }}</span>
-            </td>
-            <td class="mono">{{ r.targetId ? r.targetId.slice(0, 8) : '—' }}</td>
-            <td>{{ ref_(r)?.pipelineName ?? r.pipelineId.slice(0, 8) }}</td>
+          <tr v-for="r in releaseRows" :key="r.id" style="cursor: pointer" @click="openRelease(r)">
+            <td class="mono">{{ r.workloadRef }}</td>
             <td><StatusBadge :phase="r.phase" /></td>
+            <td class="mono">{{ r.currentWeight }}%</td>
+            <td class="mono">{{ r.currentStepIndex }}</td>
             <td class="mono">{{ fmtTime(r.startTime) }}</td>
             <td><a>灰度详情 →</a></td>
           </tr>

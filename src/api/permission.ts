@@ -41,6 +41,7 @@ export const directoryApi = {
         .then(unwrapEnvelope),
     update: (id: string, payload: { enabled?: boolean; email?: string }) =>
       http.put(`/keycloak/users/${id}`, payload),
+    remove: (id: string) => http.delete(`/keycloak/users/${id}`),
     resetPassword: (id: string, password?: string) =>
       http
         .put<Envelope<{ temporary: boolean; password: string }>>(`/keycloak/users/${id}/password`,
@@ -54,6 +55,7 @@ export const directoryApi = {
         .then(unwrapEnvelope),
     create: (name: string) =>
       http.post<Envelope<KCGroup>>('/keycloak/groups', { name }).then(unwrapEnvelope),
+    remove: (id: string) => http.delete(`/keycloak/groups/${id}`),
     listMembers: (id: string) =>
       http.get<Envelope<KCUser[]>>(`/keycloak/groups/${id}/members`).then(unwrapEnvelope),
     addMember: (id: string, userId: string) =>

@@ -8,6 +8,7 @@
 // ACCOUNT-PERMISSION-DECISIONS §3.5），所以本文件的断言约束为：主体显示
 // 只显示真值、并挡住必然绑定不上的输入（不做「补全成张三（z@sdp.io）」式假名）。
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   formatExpiryISO,
   normalizeSubjects,
@@ -137,6 +138,27 @@ check('apiErrorMessage 退化到 error / message', () => {
   assert.equal(apiErrorMessage({ response: { data: { error: 'boom' } } }), 'boom')
   assert.equal(apiErrorMessage({ message: 'network' }), 'network')
   assert.equal(apiErrorMessage(undefined), '操作失败')
+})
+
+// 用户/组删除入口契约（ui-05 §7.14 M1 的生命周期收口）：API 路径 + 确认门 +
+// /org: 只读，靠源码文本钉死（这些是拼错即静默失效的字符串，编译不报错）。
+const apiSrc = readFileSync(new URL('../src/api/permission.ts', import.meta.url), 'utf8')
+const dirSrc = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
+check('directoryApi.users.remove 打 DELETE /keycloak/users/:id', () => {
+  assert.match(apiSrc, /remove:\s*\(id:\s*string\)\s*=>\s*http\.delete\(`\/keycloak\/users\/\$\{id\}`\)/)
+})
+check('directoryApi.groups.remove 打 DELETE /keycloak/groups/:id', () => {
+  assert.match(apiSrc, /remove:\s*\(id:\s*string\)\s*=>\s*http\.delete\(`\/keycloak\/groups\/\$\{id\}`\)/)
+})
+check('删除确认门：输入名逐字匹配前禁用确认按钮', () => {
+  assert.match(dirSrc, /:disabled="!deleteNameMatches\(\)/)
+  assert.match(dirSrc, /deleteConfirmInput\.value\.trim\(\) === \(t\.kind === 'user' \? t\.item\.username : t\.item\.name\)/)
+})
+check('404 幂等：isAxiosStatus(e, 404) 视为已删除', () => {
+  assert.match(dirSrc, /isAxiosStatus\(e, 404\)/)
+})
+check('/org: 载体组不渲染删除入口', () => {
+  assert.match(dirSrc, /v-if="!g\.path\.startsWith\('\/org:'\)"[^>]*@click="openDelete/)
 })
 
 // ===========================================================================

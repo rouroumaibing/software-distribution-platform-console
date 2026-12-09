@@ -10,6 +10,9 @@ export interface CenterApproval {
   componentId: string
   status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'
   requestedBy: string
+  // 发起时的身份快照（token sub / svc: 服务主体）；requestedBy 是展示名/来源串，
+  // 可空 —— 发起人列空值兜底显示用（plans/INITIATED-BY-ME-2026-12-09.md §4.5）。
+  requestedBySub?: string
   approver?: string
   assignee?: string // JSON 数组字符串；空 = 任意审批人
   decisionComment?: string

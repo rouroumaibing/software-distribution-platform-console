@@ -31,8 +31,9 @@ export const RUN_VIEWS: RunViewDef[] = [
     label: '运行',
     // phase 直传 hub GET /runs?phase=，服务端过滤。
     // 筛选项按原型 RUN_FILTERS.runs（文档 §7.6）：全部 / 运行中 / 失败 / 待我审批。
-    // 「待我审批」的"待我"这层身份过滤需 hub 的 assignee=me（附 A N-2），未落地前
-    // 退化为 phase=WaitingApproval（会列出所有人的待审批）—— 标签表达的意图先于能力。
+    // 「待我审批」= phase=WaitingApproval + assignee=me（N-2 已收口）：RunCenterShell
+    // 在 phase=WaitingApproval 时自动下推 assignee=me，按审批中心同一身份谓词筛
+    // "待我决策"的运行 —— 不再是"所有人的待审批"。身份由登录态解析，不进 URL。
     filters: [
       { value: '', label: '全部' },
       { value: 'Running', label: '运行中' },
@@ -43,19 +44,14 @@ export const RUN_VIEWS: RunViewDef[] = [
   {
     key: 'releases',
     label: '发布',
-    // 发布 = kind=release 的流水线的运行，所以筛的仍是运行 phase（发布没有自己的
-    // phase 枚举）。
-    //
-    // 原型 RUN_FILTERS.releases = 全部 / 进行中 / 已暂停 / 成功。其中「已暂停」在真实
-    // 实现版**暂不渲染**：Paused 是 Rollout（runner Rollout CRD）的**任务级**状态，
-    // 不在 PipelineRunPhase 六枚举（Pending/Running/WaitingApproval/Succeeded/Failed/
-    // Cancelled）里，要按它筛列表必须逐 run 拉 GET /runs/:id/tasks（N+1）。等 hub 提供
-    // GET /releases?scope=global&state=paused（附 A N-3 / 附 B B.9）后再补该筛选项；
-    // 在此之前不渲染该死控件（原型铁律：不渲染无 handler 的装饰控件）。
+    // 发布视图数据源 = GET /releases?scope=global&state=；筛选项取 hub
+    // mapReleaseState 的语义键 all/running/paused/succeeded（→ RolloutPhase）。
+    // 与运行视图的 PipelineRunPhase 是两套枚举，不可混用。
     filters: [
       { value: '', label: '全部' },
-      { value: 'Running', label: '进行中' },
-      { value: 'Succeeded', label: '成功' },
+      { value: 'running', label: '进行中' },
+      { value: 'paused', label: '已暂停' },
+      { value: 'succeeded', label: '成功' },
     ],
   },
   {
@@ -100,13 +96,17 @@ export function isValidRunFilter(key: unknown, value: unknown): boolean {
 
 export interface RunCenterQuery {
   view: RunViewKey
-  /** '' = 全部 */
+  /**
+   * '' = 全部。运行视图是 PipelineRunPhase（GET /runs?phase=）；
+   * 发布视图是 release state 语义键 running/paused/succeeded（GET /releases?state=）。
+   * 同一 URL 槽靠 view 区分，切视图时 setView 会重置。
+   */
   phase: string
-  /** 时间范围 key（'' = 全部）。取值见 RUN_TIME_RANGES，下推 hub GET /runs?createdAfter=。 */
+  /** 时间范围 key（'' = 全部）。仅运行视图下推 GET /runs?createdAfter=；/releases 不支持。 */
   time: string
-  /** 组件筛选（'' = 全部）。下推 hub GET /runs?componentId=。 */
+  /** 组件筛选（'' = 全部）。仅运行视图下推 GET /runs?componentId=；/releases 不支持。 */
   componentId: string
-  /** 触发人筛选（'' = 全部）。下推 hub GET /runs?triggeredBy=（2026-10-08 hub 端点已支持）。 */
+  /** 触发人筛选（'' = 全部）。仅运行视图下推 GET /runs?triggeredBy=；/releases 不支持。 */
   triggeredBy: string
   page: number
 }
@@ -135,9 +135,12 @@ export function canonicalRunQuery(query: Record<string, unknown>): RunCenterQuer
   const view: RunViewKey = isRunViewKey(query.view) ? query.view : DEFAULT_RUN_VIEW
   const rawPhase = typeof query.phase === 'string' ? query.phase : ''
   const phase = isValidRunFilter(view, rawPhase) ? rawPhase : ''
-  const time = typeof query.time === 'string' && TIME_KEYS.includes(query.time) ? query.time : ''
-  const componentId = typeof query.componentId === 'string' ? query.componentId : ''
-  const triggeredBy = typeof query.triggeredBy === 'string' ? query.triggeredBy : ''
+  // /releases 只支持 state（占用 phase 槽）+ 分页；其余筛选在该视图下丢弃，
+  // 避免地址栏留下"页面不消费"的死参数。
+  const runScoped = view !== 'releases'
+  const time = runScoped && typeof query.time === 'string' && TIME_KEYS.includes(query.time) ? query.time : ''
+  const componentId = runScoped && typeof query.componentId === 'string' ? query.componentId : ''
+  const triggeredBy = runScoped && typeof query.triggeredBy === 'string' ? query.triggeredBy : ''
   const rawPage = typeof query.page === 'string' ? Number(query.page) : NaN
   const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : DEFAULT_PAGE
   return { view, phase, time, componentId, triggeredBy, page }

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-// F2 总览：KPI + 异常 Runner 提示 + 最近运行(CONSOLE-LAYOUT §3.1)。
+// F2 总览：待办三卡 + KPI + 异常 Runner 提示 + 最近运行(CONSOLE-LAYOUT §3.1)。
+// 三卡契约（ui-04 §79 / 原型 todoCard / plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md
+// §4.3）：数量取真实 total（不写死示意值）；深链指向真实生效的筛选；五态按
+// CONSOLE-FRONTEND-FIVES-STATES —— 加载中 …、403/失败就地重试，不伪装成 0。
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -9,6 +12,7 @@ import { catalogApi } from '@/api/catalog'
 import { componentApi } from '@/api/component'
 import { pipelineApi } from '@/api/pipeline'
 import { runApi, type PipelineRun } from '@/api/run'
+import { releaseApi } from '@/api/release'
 import { environmentApi } from '@/api/environment'
 import { isAxiosStatus } from '@/api/http'
 
@@ -67,7 +71,35 @@ async function load() {
   }
 }
 
-onMounted(load)
+// ---- 待办三卡：与主列表独立加载，单卡失败不拖垮整页 ----
+// null = 加载中或失败（与 0 区分开，0 是真实空态）。
+const todoPending = ref<number | null>(null) // 待我审批
+const todoFailed = ref<number | null>(null) // 近 24h 失败运行
+const todoPaused = ref<number | null>(null) // 暂停的灰度
+const todoError = ref(false)
+
+async function loadTodos() {
+  todoError.value = false
+  todoPending.value = null
+  todoFailed.value = null
+  todoPaused.value = null
+  const dayAgo = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
+  // 三源并行、逐卡落值；skip403Redirect：总览页对 403 就地呈现（ui-05 §7.9）。
+  const [pending, failed, paused] = await Promise.allSettled([
+    runApi.listAll({ page: 1, pageSize: 1, phase: 'WaitingApproval', assignee: 'me' }, { skip403Redirect: true }),
+    runApi.listAll({ page: 1, pageSize: 1, phase: 'Failed', createdAfter: dayAgo }, { skip403Redirect: true }),
+    releaseApi.listGlobal({ state: 'paused', page: 1, pageSize: 1 }),
+  ])
+  todoPending.value = pending.status === 'fulfilled' ? pending.value.total : null
+  todoFailed.value = failed.status === 'fulfilled' ? failed.value.total : null
+  todoPaused.value = paused.status === 'fulfilled' ? paused.value.total : null
+  todoError.value = [pending, failed, paused].some((r) => r.status === 'rejected')
+}
+
+onMounted(() => {
+  void load()
+  void loadTodos()
+})
 
 function fmtTime(s?: string) {
   return s ? new Date(s).toLocaleString('zh-CN', { hour12: false }) : '—'
@@ -90,6 +122,24 @@ function duration(r: PipelineRun) {
 
     <div v-if="targets.length > 0 && onlineTargets() < targets.length" class="err-box">
       ⚠ {{ targets.length - onlineTargets() }} 个目标离线，Runner 重连后将自动重放 Pending 任务。
+    </div>
+
+    <div class="todo-grid">
+      <div class="card todo" style="cursor: pointer" @click="router.push('/runs?view=runs&phase=WaitingApproval')">
+        <div class="label">待我审批</div>
+        <div class="num">{{ todoPending === null ? '…' : todoPending }}</div>
+      </div>
+      <div class="card todo" style="cursor: pointer" @click="router.push('/runs?view=runs&phase=Failed&time=24h')">
+        <div class="label">失败运行（近 24h）</div>
+        <div class="num" :style="{ color: (todoFailed ?? 0) > 0 ? 'var(--failed-fg)' : '' }">{{ todoFailed === null ? '…' : todoFailed }}</div>
+      </div>
+      <div class="card todo" style="cursor: pointer" @click="router.push('/runs?view=releases&phase=paused')">
+        <div class="label">暂停的灰度</div>
+        <div class="num">{{ todoPaused === null ? '…' : todoPaused }}</div>
+      </div>
+    </div>
+    <div v-if="todoError" class="err-box">
+      ⚠ 待办数据加载失败 <button class="link-btn" @click="loadTodos">重试</button>
     </div>
 
     <div class="kpi-grid">
@@ -140,6 +190,9 @@ function duration(r: PipelineRun) {
 </template>
 
 <style scoped>
+.todo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
+.todo .label { font-size: 13px; color: var(--sub); }
+.todo .num { font-size: 28px; font-weight: 700; margin-top: 6px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 18px; }
 .kpi .label { font-size: 13px; color: var(--sub); }
 .kpi .num { font-size: 32px; font-weight: 700; margin-top: 6px; }

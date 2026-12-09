@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useAuthStore, AuthError } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 
@@ -15,7 +15,6 @@ import { authApi } from '@/api/auth'
 //     表单不渲染（强制改密等由 Keycloak 自身承接）。
 const auth = useAuthStore()
 const router = useRouter()
-const route = useRoute()
 
 const username = ref('')
 const password = ref('')
@@ -45,8 +44,9 @@ async function onLogin() {
   loading.value = true
   try {
     await auth.login(username.value, password.value)
-    const redirect = (route.query.redirect as string) || '/'
-    router.replace(redirect)
+    // 登录后固定落地 /dashboard：守卫仍会带 query.redirect 保留深链信息，
+    // 这里刻意不消费它——登录后总到总览，不回到被打断的页面。
+    router.replace('/dashboard')
   } catch (e) {
     if (e instanceof AuthError) {
       if (e.reason === 'UPDATE_PASSWORD') {

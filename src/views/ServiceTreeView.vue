@@ -750,9 +750,6 @@ function rowHint(node: TreeNode): string {
               </div>
             </div>
             <div class="toolbar">
-              <button v-if="selected.state !== 'expanded'" class="btn btn-pearl btn-sm" @click="toggleNode(selected)">
-                展开
-              </button>
               <button class="btn btn-primary btn-sm" @click="openServiceDialog">＋ 添加服务</button>
               <button class="btn btn-danger btn-sm" @click="openDelete(selected)">🗑 删除组织</button>
             </div>
@@ -768,9 +765,6 @@ function rowHint(node: TreeNode): string {
               </div>
             </div>
             <div class="toolbar">
-              <button v-if="selected.state !== 'expanded'" class="btn btn-pearl btn-sm" @click="toggleNode(selected)">
-                加载组件
-              </button>
               <button class="btn btn-primary btn-sm" @click="compDialog = true">＋ 添加组件</button>
               <button class="btn btn-danger btn-sm" @click="openDelete(selected)">🗑 删除服务</button>
             </div>

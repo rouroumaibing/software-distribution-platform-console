@@ -48,10 +48,16 @@ check('?view=pipelines（已删视图）→ 回落 runs，且不残留 kind 筛�
   assert.deepEqual(runQueryParams(q), { view: 'runs' })
 })
 
-check('深链完整形态原样保留', () => {
-  const q = canonicalRunQuery({ view: 'releases', phase: 'Running', time: '24h', page: '2' })
-  assert.deepEqual(q, { view: 'releases', phase: 'Running', time: '24h', componentId: '', triggeredBy: '', page: 2 })
-  assert.deepEqual(runQueryParams(q), { view: 'releases', phase: 'Running', time: '24h', page: '2' })
+check('深链完整形态原样保留（运行视图）', () => {
+  const q = canonicalRunQuery({ view: 'runs', phase: 'Failed', time: '24h', page: '2' })
+  assert.deepEqual(q, { view: 'runs', phase: 'Failed', time: '24h', componentId: '', triggeredBy: '', page: 2 })
+  assert.deepEqual(runQueryParams(q), { view: 'runs', phase: 'Failed', time: '24h', page: '2' })
+})
+
+check('发布视图深链：state 保留，/releases 不支持的筛选丢弃', () => {
+  const q = canonicalRunQuery({ view: 'releases', phase: 'paused', time: '24h', componentId: 'x', triggeredBy: 'alice', page: '2' })
+  assert.deepEqual(q, { view: 'releases', phase: 'paused', time: '', componentId: '', triggeredBy: '', page: 2 })
+  assert.deepEqual(runQueryParams(q), { view: 'releases', phase: 'paused', page: '2' })
 })
 
 check('componentId / triggeredBy 深链保留、缺省不写进地址栏', () => {
@@ -67,9 +73,9 @@ check('视图/筛选混搭被丢弃（?view=releases&phase=Failed 之外的 kind
   assert.deepEqual(runQueryParams(q), { view: 'releases' })
 })
 
-check('视图内合法筛选保留（?view=releases&phase=Running）', () => {
-  const q = canonicalRunQuery({ view: 'releases', phase: 'Running' })
-  assert.deepEqual(runQueryParams(q), { view: 'releases', phase: 'Running' })
+check('视图内合法筛选保留（?view=releases&phase=paused）', () => {
+  const q = canonicalRunQuery({ view: 'releases', phase: 'paused' })
+  assert.deepEqual(runQueryParams(q), { view: 'releases', phase: 'paused' })
 })
 
 check('非法 page（0 / abc / 1.7）回落到 1 或取整', () => {
@@ -100,9 +106,9 @@ check('归一化幂等（replace 不会自我循环）', () => {
   }
 })
 
-check('?phase=paused 不被接受（Paused 是 Rollout 任务级状态，不是 run phase）', () => {
-  const q = canonicalRunQuery({ view: 'releases', phase: 'paused' })
-  assert.equal(q.phase, '')
+check('?phase=paused 在发布视图被接受、在运行视图被丢弃', () => {
+  assert.equal(canonicalRunQuery({ view: 'releases', phase: 'paused' }).phase, 'paused')
+  assert.equal(canonicalRunQuery({ view: 'runs', phase: 'paused' }).phase, '')
 })
 
 // ---- ⑥ 时间范围（§7.13 ⑤）：?time= 下推 hub createdAfter ----
@@ -175,22 +181,23 @@ check('每个视图筛选项首个是「全部」且 value 唯一', () => {
   }
 })
 
-check('筛选值只落在真实枚举内（run phase）', () => {
+check('筛选值只落在各视图真实枚举内（run phase / release state）', () => {
   const PHASES = ['Pending', 'Running', 'WaitingApproval', 'Succeeded', 'Failed', 'Cancelled']
+  const RELEASE_STATES = ['running', 'paused', 'succeeded']
   assert.deepEqual(getRunView('runs').filters.map((f) => f.value), ['', 'Running', 'Failed', 'WaitingApproval'])
-  assert.deepEqual(getRunView('releases').filters.map((f) => f.value), ['', 'Running', 'Succeeded'])
-  for (const v of RUN_VIEWS) {
-    for (const f of v.filters) {
-      if (f.value !== '') assert.ok(PHASES.includes(f.value), `${v.key}.${f.value} 不在真实枚举内`)
-    }
+  assert.deepEqual(getRunView('releases').filters.map((f) => f.value), ['', 'running', 'paused', 'succeeded'])
+  for (const f of getRunView('runs').filters) {
+    if (f.value !== '') assert.ok(PHASES.includes(f.value), `runs.${f.value} 不在 run phase 枚举内`)
+  }
+  for (const f of getRunView('releases').filters) {
+    if (f.value !== '') assert.ok(RELEASE_STATES.includes(f.value), `releases.${f.value} 不在 release state 枚举内`)
   }
 })
 
-check('「已暂停」在实现版是非法筛选值（后端 N-3 缺口，故意不渲染该控件）', () => {
-  // 原型把「已暂停」做成一等筛选；实现版必须显式拒绝它，否则会静默落成 ?phase=paused
-  // 并被 hub 忽略（筛选点了没反应 = 比没有该筛选更糟）。等 N-3 端点落地再放开。
-  assert.equal(isValidRunFilter('releases', 'paused'), false)
-  assert.equal(isValidRunFilter('releases', 'Paused'), false)
+check('「已暂停」是发布视图一等筛选（hub /releases?state=paused 已落地）', () => {
+  assert.equal(isValidRunFilter('releases', 'paused'), true)
+  assert.equal(isValidRunFilter('releases', 'Paused'), false, 'hub 语义键是小写，不接受大小写变体')
+  assert.equal(isValidRunFilter('runs', 'paused'), false, 'paused 不得混入运行视图')
 })
 
 check('isRunViewKey 只认真实 key', () => {
@@ -220,6 +227,47 @@ check('旧 flat 路由 redirect 指向正确目标（静态断言）', () => {
     !src.includes("view: 'pipelines'"),
     "router 里仍残留已删视图 view: 'pipelines'",
   )
+})
+
+// ---- ⑥ 「待我审批」身份下推（N-2 收口，plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md §4.2）----
+// URL 契约不变（assignee 不进 URL，身份由登录态解析）；下推逻辑用静态断言固化，防回退成
+// "所有人的 WaitingApproval"。
+check('待我审批筛选的 URL 契约不变（phase=WaitingApproval 深链保留）', () => {
+  const q = canonicalRunQuery({ view: 'runs', phase: 'WaitingApproval' })
+  assert.deepEqual(runQueryParams(q), { view: 'runs', phase: 'WaitingApproval' })
+  assert.ok(!('assignee' in runQueryParams(q)), 'assignee 由登录态解析，不得进 URL')
+})
+
+check('WaitingApproval 时自动下推 assignee=me（静态断言）', () => {
+  const shell = readFileSync(new URL('../src/views/RunCenterShell.vue', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(
+    shell.includes("assignee: phase.value === 'WaitingApproval' ? 'me' : undefined"),
+    'RunCenterShell 未下推 assignee=me —— 待我审批会退化成所有人的 WaitingApproval',
+  )
+  const api = readFileSync(new URL('../src/api/run.ts', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(api.includes("assignee?: 'me'"), 'runApi.listAll 缺 assignee 参数')
+})
+
+// ---- ⑦ Dashboard 待办三卡（ui-04 §79 / 原型 todoCard / 设计 §4.3）----
+// 数量取真实 total、深链指向真实生效的筛选 —— 防止"点了跳过去但筛选没生效"。
+check('Dashboard 三卡数据源与深链契约（静态断言）', () => {
+  const dash = readFileSync(new URL('../src/views/DashboardView.vue', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(
+    dash.includes("runApi.listAll({ page: 1, pageSize: 1, phase: 'WaitingApproval', assignee: 'me' }"),
+    '待我审批卡未按 assignee=me 取真实 total',
+  )
+  assert.ok(
+    dash.includes("runApi.listAll({ page: 1, pageSize: 1, phase: 'Failed', createdAfter: dayAgo }"),
+    '失败运行卡未按近 24h 窗口取真实 total',
+  )
+  assert.ok(
+    dash.includes("releaseApi.listGlobal({ state: 'paused', page: 1, pageSize: 1 })"),
+    '暂停灰度卡未走 /releases?state=paused',
+  )
+  for (const link of ['/runs?view=runs&phase=WaitingApproval', '/runs?view=runs&phase=Failed&time=24h', '/runs?view=releases&phase=paused']) {
+    assert.ok(dash.includes(link), `三卡深链缺失: ${link}`)
+  }
+  assert.ok(!dash.includes("todoPending.value = 3"), '待办数字必须取真实 total，不得写死示意值')
 })
 
 console.log(cases.join('\n'))

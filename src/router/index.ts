@@ -119,8 +119,9 @@ const router = createRouter({
 })
 
 // 未认证访问受保护路由 → 重定向到自有登录页 /user/login（AUTH-ARCHITECTURE §9 /
-// ui-05 §7.15.1）。登录入口与 Keycloak 之间无中间说明页；目标路由经 query.redirect
-// 承载，登录成功后回跳。Flow B 的 SSO 入口由 LoginView 调 GET /api/auth/login-url。
+// ui-05 §7.15.1）。登录入口与 Keycloak 之间无中间说明页；守卫仍带 query.redirect
+// 以保留深链信息，但 LoginView 刻意忽略——登录后固定落地 /dashboard。
+// Flow B 的 SSO 入口由 LoginView 调 GET /api/auth/login-url。
 //
 // 角色守卫（ACCESS-CONTROL §6）：认证通过后再施加 L1/L2 双层角色校验，失败不回登录
 // （已认证只是无权），直接落到 /forbidden。认证旁路（dev server 限定，见 auth.ts）跳过守卫。
