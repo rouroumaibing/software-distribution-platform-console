@@ -33,6 +33,11 @@ resources:
 cert:
   secretName: console-tls
 
+# nginx 日志落盘目录（/var/log/sdp 下 console.log：error_log 直写文件，
+# access_log 文件+stdout 双写）；Pod 内 emptyDir 随容器生命周期，运维经
+# kubectl exec 取文件。空 = 纯 stdout（nginx 默认 symlink 行为）。
+logFileDir: "/var/log/sdp"
+
 # 对外路由（Envoy Gateway / Gateway API；外部入口不经 ingress-nginx）：
 # Gateway 网关级资源由 pytest 部署用例内嵌模板创建，本 chart 只带自己的
 # HTTPRoute + BackendTLSPolicy（templates/httproute.yaml）。gatewayName 必须与

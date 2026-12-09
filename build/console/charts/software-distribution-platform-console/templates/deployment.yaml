@@ -25,6 +25,14 @@ spec:
       imagePullSecrets:
         - name: {{ .Values.image.imagePullSecrets }}
       {{- end }}
+      # nginx 日志落盘目录授权（values logFileDir）：emptyDir 挂载点归 root，
+      # worker 以 nginx 用户写 access/error log——initContainer 先 chown。
+      {{- if .Values.logFileDir }}
+      initContainers:
+        - name: log-dir-init
+          image: {{ .Values.image.imageAddr }}
+          command: ["sh", "-c", "mkdir -p {{ .Values.logFileDir }} && chown nginx:nginx {{ .Values.logFileDir }}"]
+      {{- end }}
       containers:
         - name: console
           image: {{ .Values.image.imageAddr }}
@@ -79,7 +87,15 @@ spec:
             - name: cert
               mountPath: /etc/nginx/ssl
               readOnly: true
+            {{- if .Values.logFileDir }}
+            - name: sdp-logs
+              mountPath: {{ .Values.logFileDir }}
+            {{- end }}
       volumes:
+        {{- if .Values.logFileDir }}
+        - name: sdp-logs
+          emptyDir: {}
+        {{- end }}
         - name: nginx-config
           configMap:
             name: console-nginx-config

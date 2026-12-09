@@ -14,7 +14,14 @@ data:
   nginx.conf: |
     user  nginx;
     worker_processes  auto;
+    # 日志落盘（values logFileDir，默认 /var/log/sdp/console.log）：error_log
+    # 直写文件；access_log 文件+stdout 双写（kubectl logs 采集保留）。
+    # fileDir 为空时回退 nginx 默认（/var/log/nginx/* = stdout symlink）。
+    {{- if .Values.logFileDir }}
+    error_log  {{ .Values.logFileDir }}/console.log notice;
+    {{- else }}
     error_log  /var/log/nginx/error.log notice;
+    {{- end }}
     pid        /var/run/nginx.pid;
     events {
         worker_connections  1024;
@@ -30,7 +37,12 @@ data:
                           '$status $body_bytes_sent "$http_referer" '
                           '"$http_user_agent" "$http_x_forwarded_for"';
 
+        {{- if .Values.logFileDir }}
+        access_log  {{ .Values.logFileDir }}/console.log  main;
+        access_log  /dev/stdout  main;
+        {{- else }}
         access_log  /var/log/nginx/access.log  main;
+        {{- end }}
         sendfile        on;
         keepalive_timeout  65;
         gzip on;

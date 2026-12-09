@@ -43,7 +43,9 @@ function openEdit(c: ComponentConfig) {
   editing.value = c
   form.value = {
     key: c.key,
-    value: c.value ?? '',
+    // secret 行列表响应是掩码（<secret>，hub 哨兵语义）：回传掩码 = 保留原值，
+    // 输入新值即替换。
+    value: c.isSecret ? '<secret>' : (c.value ?? ''),
     isSecret: c.isSecret,
     secretRef: c.secretRef ?? '',
     description: c.description ?? '',
