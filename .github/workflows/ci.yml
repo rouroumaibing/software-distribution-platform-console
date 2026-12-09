@@ -22,16 +22,30 @@ jobs:
   verify:
     name: typecheck + build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: software-distribution-platform-console
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: software-distribution-platform-console
+
+      # prototype-contract smoke 读 docs 仓原型 / 设计文档；两仓必须同时检出。
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-docs
+          path: software-distribution-platform-docs
 
       # 读 package.json packageManager（pnpm@11.10.0）
       - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: software-distribution-platform-console/package.json
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: software-distribution-platform-console/pnpm-lock.yaml
 
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
@@ -41,6 +55,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Contract check (源码 → JSON → 原型 / 文档)
+        run: pnpm contract:check
 
       - name: Test (全量契约冒烟 12 套件 + 属性测试)
         run: pnpm test

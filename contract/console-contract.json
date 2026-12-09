@@ -1,0 +1,115 @@
+{
+  "runViews": [
+    {
+      "key": "runs",
+      "label": "运行"
+    },
+    {
+      "key": "releases",
+      "label": "发布"
+    },
+    {
+      "key": "approvals",
+      "label": "审批"
+    }
+  ],
+  "tabs": [
+    {
+      "path": "overview",
+      "label": "概览"
+    },
+    {
+      "path": "config",
+      "label": "配置"
+    },
+    {
+      "path": "pipelines",
+      "label": "流水线"
+    },
+    {
+      "path": "runs",
+      "label": "运行"
+    },
+    {
+      "path": "releases",
+      "label": "发布"
+    },
+    {
+      "path": "artifacts",
+      "label": "制品"
+    },
+    {
+      "path": "environments",
+      "label": "环境"
+    },
+    {
+      "path": "permissions",
+      "label": "权限",
+      "action": "component:manage"
+    },
+    {
+      "path": "audit",
+      "label": "审计"
+    },
+    {
+      "path": "logs",
+      "label": "日志"
+    },
+    {
+      "path": "vars",
+      "label": "变量与密钥"
+    }
+  ],
+  "navGroups": [
+    {
+      "label": "工作台",
+      "items": [
+        {
+          "route": "dashboard",
+          "label": "总览",
+          "icon": "grid"
+        },
+        {
+          "route": "service-tree",
+          "label": "服务树",
+          "icon": "layers"
+        },
+        {
+          "route": "runs",
+          "label": "运行中心",
+          "icon": "play"
+        }
+      ]
+    },
+    {
+      "label": "权限与审计",
+      "items": [
+        {
+          "route": "admin/permissions",
+          "label": "用户与权限",
+          "icon": "shield"
+        },
+        {
+          "route": "admin/permission-approvals",
+          "label": "权限审批",
+          "icon": "check"
+        },
+        {
+          "route": "admin/audit",
+          "label": "审计日志",
+          "icon": "list"
+        }
+      ]
+    },
+    {
+      "label": "接入与环境",
+      "items": [
+        {
+          "route": "admin/targets",
+          "label": "接入管理",
+          "icon": "cloud"
+        }
+      ]
+    }
+  ]
+}

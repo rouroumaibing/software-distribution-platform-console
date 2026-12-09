@@ -1,0 +1,5 @@
+#!/bin/sh
+# pre-commit：提交前核对源码 → JSON → 原型 / 文档生成链。
+# 由 `pnpm hooks:install` 启用；失败时中止提交，避免漂移进入历史。
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec node scripts/contract-sync.mjs --check

@@ -14,9 +14,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { checkContract } from './contract-lib.mjs'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DOCS = path.resolve(REPO, '../software-distribution-platform-docs/console')
+const DOCS = path.resolve(
+  process.env.SDP_DOCS_CONSOLE || path.join(REPO, '..', 'software-distribution-platform-docs', 'console'),
+)
 const read = (p) => readFileSync(p, 'utf8')
 
 const src = {
@@ -234,6 +237,13 @@ check('原型与文档同步升级入口契约', () => {
   assert.ok(proto.includes('function protoHasNewerVersion('), '原型缺比对函数')
   assert.ok(proto.includes('data-act="runner-upgrade"'), '原型缺升级动作')
   assert.ok(docIndex.includes('接入管理 Runner 升级按钮基线'), '设计文档缺升级入口基线')
+})
+
+// ---- 契约 8：生成链（源码 → JSON → 原型块 / 文档表格）全链一致 ----
+// 生成块由 contract:sync 写入；漂移即 FAIL，防止有人手改生成区绕过比对。
+const gen = checkContract()
+check('契约生成链全链一致（源码 → JSON → 原型块 / 文档表格）', () => {
+  assert.deepEqual(gen.problems, [], gen.problems.join('; '))
 })
 
 console.log('prototype contract smoke (事实源 = console 源码)')
