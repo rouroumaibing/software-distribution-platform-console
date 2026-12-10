@@ -230,7 +230,7 @@ check('升级按钮源码契约：消费版本矩阵 + 严格比对 + 在途锁'
   assert.ok(src.adminTargets.includes('hasNewerRunnerVersion'), '源码未使用版本比对纯函数')
   assert.ok(src.adminTargets.includes('agentOpApi.upgrade(c.id)'), '源码未接升级端点')
   assert.ok(src.adminTargets.includes(':disabled="!upgradeAvailable(c)'), '升级按钮没有可用性门禁')
-  assert.ok(src.adminTargets.includes("['pending_approval', 'queued', 'running']"), '源码缺在途升级锁')
+  assert.ok(src.adminTargets.includes("['pending_approval', 'queued', 'dispatched', 'running']"), '源码缺在途升级锁')
   assert.ok(src.versionUtil.includes('export function hasNewerRunnerVersion'), '缺版本比对纯函数定义')
 })
 check('原型与文档同步升级入口契约', () => {

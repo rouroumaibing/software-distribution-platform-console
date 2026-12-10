@@ -59,7 +59,7 @@ async function upgradeRunner(c: Target) {
   try {
     // 事务锁：已有在途升级（待审批 / 排队 / 执行中）时不重复申请。
     const p = await agentOpApi.listByTarget(c.id, { page: 1, pageSize: 50 })
-    if (p.items.some((op) => op.opType === 'upgrade' && ['pending_approval', 'queued', 'running'].includes(op.status))) {
+    if (p.items.some((op) => op.opType === 'upgrade' && ['pending_approval', 'queued', 'dispatched', 'running'].includes(op.status))) {
       showToast('该目标已有升级申请在途，请到操作记录查看', 'info')
       return
     }

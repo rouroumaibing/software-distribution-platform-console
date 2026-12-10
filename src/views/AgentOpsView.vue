@@ -31,7 +31,7 @@ const execScript = ref('')
 const acting = ref(false)
 
 const statusClass = (s: AgentOpStatus) => ({
-  'op-queued': s === 'queued',
+  'op-queued': s === 'queued' || s === 'dispatched',
   'op-running': s === 'running',
   'op-succeeded': s === 'succeeded',
   'op-failed': s === 'failed',
