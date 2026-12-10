@@ -64,8 +64,8 @@ console 的 HTTPS 由**两个集群内 Secret** 承载，**镜像与交付包不
   ```
 
   Secret 名可改：`console-tls` 改 console chart 的 `cert.secretName` 与 `gatewayRoute.caSecretName`（两者是 console chart 的引用入口）；`console-ingress-tls` 改 pytest 部署用例内嵌 Gateway 的 https listener `certificateRefs`（该引用不在 chart values 内）。
-   - **本地联调**：没有 PKI 时用统一证书生成器 `software-distribution-platform-env/cert-build/cert-create.sh` 自签兜底（临时测试用途；源在 env 仓 cert-build/，部署时由 pytest 部署用例直接运行源脚本，产物落 `env/cert-build/certs`，不进版本库；私钥 `chmod 600`）。脚本默认会：生成 CA + server 证书 → `kubectl apply` 覆写上面两个 Secret（幂等；CA 文件已存在则复用，保证证书链一致）；运行前需已 `export KUBECONFIG`。
-   - 只想拿到证书文件（集群没起 / 没有 kubectl 二进制）：直接运行 `bash software-distribution-platform-env/cert-build/cert-create.sh`（无 kubectl 时只由 `self-signed-ca-cert.sh` 产出 `certs/{ca.crt,console.crt,console.key,...}`，不碰集群）；集群可用后再跑一次（有 kubectl）即可写入 Secret，或用上面的 `kubectl create secret` 手工创建。
+   - **本地联调**：没有 PKI 时用统一证书生成器（脚本真源在 hub 仓 `scripts/cert-build/cert-create.sh`，随版本包发布）自签兜底（临时测试用途；部署时由 pytest 部署用例直接运行脚本，产物落脚本所在目录的 `certs/`，不进版本库；私钥 `chmod 600`）。脚本默认会：生成 CA + server 证书 → `kubectl apply` 覆写上面两个 Secret（幂等；CA 文件已存在则复用，保证证书链一致）；运行前需已 `export KUBECONFIG`。
+   - 只想拿到证书文件（集群没起 / 没有 kubectl 二进制）：直接运行 `bash <hub 仓>/scripts/cert-build/cert-create.sh`（无 kubectl 时只由 `self-signed-ca-cert.sh` 产出 `certs/{ca.crt,console.crt,console.key,...}`，不碰集群）；集群可用后再跑一次（有 kubectl）即可写入 Secret，或用上面的 `kubectl create secret` 手工创建。
   - 命名空间默认 `sdp-workflow`（可作首个位置参数覆盖）；产物目录可用 `CERTS_DIR` 覆盖。
   - ⚠️ 本脚本生成的 CA 是**本地自签的**：换机 / 重生成会让指纹变化，已经信任过旧 `ca.crt` 的浏览器需要重新信任。
 
