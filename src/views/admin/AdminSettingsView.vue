@@ -1,7 +1,14 @@
 <script setup lang="ts">
 // §5.1 变更窗口（平台级特性开关）：开启后仅窗口内可触发新运行。
+// §6.3 平台设置扩展：agent-op 升级审批超时窗口（下个 sweep tick 生效）。
 import { onMounted, reactive, ref } from 'vue'
-import { platformApi, type ChangeWindow } from '@/api/platform'
+import {
+  platformApi,
+  type ChangeWindow,
+  AGENT_OP_APPROVAL_TIMEOUT_MIN,
+  AGENT_OP_APPROVAL_TIMEOUT_MAX,
+  AGENT_OP_APPROVAL_TIMEOUT_DEFAULT,
+} from '@/api/platform'
 import { showToast } from '@/utils/toast'
 import AdminObjectStorageSettings from './AdminObjectStorageSettings.vue'
 
@@ -41,7 +48,39 @@ async function saveChangeWindow() {
   }
 }
 
-onMounted(loadChangeWindow)
+// ---- agent-op 升级审批超时 ----
+const approvalHours = ref(AGENT_OP_APPROVAL_TIMEOUT_DEFAULT / 3600)
+const approvalSaving = ref(false)
+
+async function loadApprovalTimeout() {
+  try {
+    const v = await platformApi.getAgentOpApprovalTimeout()
+    approvalHours.value = Math.round(v.timeoutSeconds / 360) / 10
+  } catch {
+    // 端点缺失/读取失败时保留默认 24h 档（hub sweep 侧同语义 fail-open）
+  }
+}
+
+async function saveApprovalTimeout() {
+  const secs = Math.round(approvalHours.value * 3600)
+  if (!Number.isFinite(secs) || secs < AGENT_OP_APPROVAL_TIMEOUT_MIN || secs > AGENT_OP_APPROVAL_TIMEOUT_MAX) {
+    showToast(`超时窗口须在 ${AGENT_OP_APPROVAL_TIMEOUT_MIN / 3600}h – ${AGENT_OP_APPROVAL_TIMEOUT_MAX / 86400}d 之间`, 'error')
+    return
+  }
+  approvalSaving.value = true
+  try {
+    const saved = await platformApi.updateAgentOpApprovalTimeout({ timeoutSeconds: secs })
+    approvalHours.value = Math.round(saved.timeoutSeconds / 360) / 10
+    showToast('审批超时已保存，下个扫描周期（≤1 分钟）生效', 'info')
+  } finally {
+    approvalSaving.value = false
+  }
+}
+
+onMounted(() => {
+  loadChangeWindow()
+  loadApprovalTimeout()
+})
 </script>
 
 <template>
@@ -79,6 +118,29 @@ onMounted(loadChangeWindow)
     </div>
     <button class="btn btn-primary" :disabled="cwSaving" @click="saveChangeWindow">
       {{ cwSaving ? '保存中…' : '保存变更窗口' }}
+    </button>
+  </div>
+
+  <div class="card" style="max-width: 640px; margin-top: 20px">
+    <h2 class="h2" style="margin: 0 0 10px">升级审批超时</h2>
+    <p class="muted" style="margin-top: 0">
+      Runner 升级申请停留在「待审批」超过该窗口后由平台自动拒绝（审批闸滞留兜底）。
+      保存后<strong>下个扫描周期（≤1 分钟）生效</strong>，无需重启；允许范围 1 小时 – 30 天。
+    </p>
+    <div class="field" style="margin-bottom: 14px">
+      <label>审批超时（小时）</label>
+      <input
+        v-model.number="approvalHours"
+        class="input"
+        type="number"
+        min="1"
+        max="720"
+        step="1"
+        style="max-width: 140px"
+      />
+    </div>
+    <button class="btn btn-primary" :disabled="approvalSaving" @click="saveApprovalTimeout">
+      {{ approvalSaving ? '保存中…' : '保存审批超时' }}
     </button>
   </div>
 

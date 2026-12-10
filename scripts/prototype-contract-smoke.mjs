@@ -8,8 +8,8 @@
 // 差异即 FAIL，不允许「人工核对」这种无强制力的关卡。
 //
 // 范围：页面集合 / 运行中心视图 key / 组件 Tab key / 左栏导航分组 / 权威声明存在性。
-// 菜单布局方案 A（3 组 7 项）已同步到源码；本契约以源码 visibleGroups 为事实源，
-// 原型 NAV_GROUPS 与文档声明均须逐字对齐。
+// 菜单布局（2026-12-10 显性化，4 组 13 项）已同步到源码；本契约以源码
+// visibleGroups 为事实源，原型 NAV_GROUPS 与文档声明均须逐字对齐。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -122,7 +122,7 @@ check('源码主路由在原型 PAGES 均有对应页', () => {
   }
 })
 
-// ---- 契约 4b：左栏导航分组（源码 visibleGroups = 事实源，方案 A 3 组 7 项）----
+// ---- 契约 4b：左栏导航分组（源码 visibleGroups = 事实源，4 组 13 项）----
 function navGroupsFromSrc(text) {
   const at = text.indexOf('const visibleGroups = computed')
   assert.ok(at >= 0, '源码找不到 visibleGroups')
@@ -167,10 +167,11 @@ const srcNav = navGroupsFromSrc(src.layout)
 const protoNav = navGroupsFromProto(proto)
 const NAV_CANON = [
   { label: '工作台', paths: ['dashboard', 'service-tree', 'runs'] },
-  { label: '权限与审计', paths: ['admin/permissions', 'admin/permission-approvals', 'admin/audit'] },
-  { label: '接入与环境', paths: ['admin/targets'] },
+  { label: '权限与审计', paths: ['admin/permissions', 'admin/permission-approvals', 'admin/upgrade-approvals', 'admin/auth', 'admin/audit'] },
+  { label: '接入与环境', paths: ['admin/targets', 'admin/cluster-permissions', 'admin/credentials'] },
+  { label: '平台运维', paths: ['admin/dashboard', 'admin/settings'] },
 ]
-check('源码左栏为方案 A 3 组 7 项', () => {
+check('源码左栏为 4 组 13 项（2026-12-10 显性化，取代方案 A 收拢）', () => {
   assert.deepEqual(srcNav, NAV_CANON, `源码分组=${JSON.stringify(srcNav)}`)
 })
 // 原型的 id 是 SPA 内部页面 key，与源码路由 path 分属两个命名空间；
@@ -179,6 +180,9 @@ const NAV_PROTO_TO_ROUTE = {
   dashboard: 'dashboard', catalog: 'service-tree', runs: 'runs',
   'admin-perm': 'admin/permissions', 'admin-approval': 'admin/permission-approvals',
   'admin-audit': 'admin/audit', 'admin-target': 'admin/targets',
+  'admin-upgrade': 'admin/upgrade-approvals', 'admin-auth': 'admin/auth',
+  'admin-clusterperm': 'admin/cluster-permissions', 'admin-credentials': 'admin/credentials',
+  'admin-dashboard': 'admin/dashboard', 'admin-settings': 'admin/settings',
 }
 check('原型 NAV_GROUPS 对齐源码（经页面 key→路由映射）', () => {
   const normalized = protoNav.map((g) => ({

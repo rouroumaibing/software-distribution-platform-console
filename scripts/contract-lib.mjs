@@ -24,8 +24,14 @@ export const NAV_ROUTE_TO_PROTO = {
   runs: 'runs',
   'admin/permissions': 'admin-perm',
   'admin/permission-approvals': 'admin-approval',
+  'admin/upgrade-approvals': 'admin-upgrade',
+  'admin/auth': 'admin-auth',
   'admin/audit': 'admin-audit',
   'admin/targets': 'admin-target',
+  'admin/cluster-permissions': 'admin-clusterperm',
+  'admin/credentials': 'admin-credentials',
+  'admin/dashboard': 'admin-dashboard',
+  'admin/settings': 'admin-settings',
 }
 export const NAV_PROTO_TO_ROUTE = Object.fromEntries(
   Object.entries(NAV_ROUTE_TO_PROTO).map(([route, key]) => [key, route]),

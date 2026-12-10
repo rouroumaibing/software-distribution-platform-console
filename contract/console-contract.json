@@ -100,6 +100,16 @@
           "icon": "check"
         },
         {
+          "route": "admin/upgrade-approvals",
+          "label": "升级审批",
+          "icon": "arrowup"
+        },
+        {
+          "route": "admin/auth",
+          "label": "认证设置",
+          "icon": "key"
+        },
+        {
           "route": "admin/audit",
           "label": "审计日志",
           "icon": "list"
@@ -113,6 +123,31 @@
           "route": "admin/targets",
           "label": "接入管理",
           "icon": "cloud"
+        },
+        {
+          "route": "admin/cluster-permissions",
+          "label": "集群权限",
+          "icon": "server"
+        },
+        {
+          "route": "admin/credentials",
+          "label": "凭据管理",
+          "icon": "lock"
+        }
+      ]
+    },
+    {
+      "label": "平台运维",
+      "items": [
+        {
+          "route": "admin/dashboard",
+          "label": "平台管理台",
+          "icon": "grid"
+        },
+        {
+          "route": "admin/settings",
+          "label": "平台设置",
+          "icon": "gear"
         }
       ]
     }

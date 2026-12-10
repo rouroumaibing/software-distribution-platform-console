@@ -197,11 +197,12 @@ interface MenuGroup {
 }
 
 // 菜单由 userinfo 驱动（ACCESS-CONTROL §6：L1 → 平台级菜单树；L2 → 组织作用域菜单）。
-// 左栏 3 组 7 项（方案 A）：工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/
-// 权限审批/审计日志) · 接入与环境(接入管理)。平台管理面按 platform-admin 条件渲染，
-// 组织工作台按 org_admin 条件渲染；资源树与"最近访问"不进左栏（§5.1 设计铁律 S5：
-// 条目数与资源规模解耦）。被收拢的管理域不删路由，深链 / ⌘K / 平台管理台入口页
-// 仍可达全部管理功能。
+// 左栏 4 组 13 项（2026-12-10 显性化裁定，取代方案 A 的 3 组 7 项收拢）：
+// 工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/权限审批/升级审批/
+// 认证设置/审计日志) · 接入与环境(接入管理/集群权限/凭据管理) · 平台运维
+// (平台管理台/平台设置)。平台管理面按 platform-admin 条件渲染，组织工作台按
+// org_admin 条件渲染；资源树与"最近访问"不进左栏（S5 不变量：条目数与资源
+// 规模解耦——13 是固定功能入口数，不是随资源增长的上限）。
 const visibleGroups = computed<MenuGroup[]>(() => {
   const g: MenuGroup[] = [
     {
@@ -214,13 +215,15 @@ const visibleGroups = computed<MenuGroup[]>(() => {
     },
   ]
   // L1：仅 platform-admin 见平台管理面（dev server 旁路下亦可见，见 auth.ts）。
-  // 两组均为固定入口，不随资源或用户行为增长（S5）。
+  // 各组均为固定入口，不随资源或用户行为增长（S5）。
   if (auth.authDisabled || auth.roles.includes('platform-admin')) {
     g.push({
       label: '权限与审计',
       items: [
         { path: '/admin/permissions', label: '用户与权限', icon: 'shield' },
         { path: '/admin/permission-approvals', label: '权限审批', icon: 'check', badge: permApprovalPending.value || undefined },
+        { path: '/admin/upgrade-approvals', label: '升级审批', icon: 'arrowup' },
+        { path: '/admin/auth', label: '认证设置', icon: 'key' },
         { path: '/admin/audit', label: '审计日志', icon: 'list' },
       ],
     })
@@ -228,6 +231,15 @@ const visibleGroups = computed<MenuGroup[]>(() => {
       label: '接入与环境',
       items: [
         { path: '/admin/targets', label: '接入管理', icon: 'cloud' },
+        { path: '/admin/cluster-permissions', label: '集群权限', icon: 'server' },
+        { path: '/admin/credentials', label: '凭据管理', icon: 'lock' },
+      ],
+    })
+    g.push({
+      label: '平台运维',
+      items: [
+        { path: '/admin/dashboard', label: '平台管理台', icon: 'grid' },
+        { path: '/admin/settings', label: '平台设置', icon: 'gear' },
       ],
     })
   }
@@ -251,11 +263,12 @@ const activePath = computed(() => {
   const p = route.path
   if (p.startsWith('/components/')) return '/service-tree'
   if (p.startsWith('/admin/')) {
-    if (p.startsWith('/admin/auth')) return '/admin/permissions'
-    if (p.startsWith('/admin/credentials') || p.startsWith('/admin/cluster-permissions')) return '/admin/targets'
-    if (p.startsWith('/admin/settings') || p.startsWith('/admin/upgrade-approvals')) return '/admin/dashboard'
+    // 2026-12-10 显性化后每个管理域都是左栏实项：前缀命中即自身，
+    // 不再需要方案 A 的收拢归宿映射（auth→permissions 等）。
     const adminPaths = [
-      '/admin/permission-approvals', '/admin/permissions', '/admin/audit', '/admin/targets',
+      '/admin/permission-approvals', '/admin/permissions', '/admin/upgrade-approvals',
+      '/admin/auth', '/admin/audit', '/admin/targets', '/admin/cluster-permissions',
+      '/admin/credentials', '/admin/dashboard', '/admin/settings',
     ]
     const hit = adminPaths.find((path) => p.startsWith(path))
     return hit ?? '/admin/dashboard'

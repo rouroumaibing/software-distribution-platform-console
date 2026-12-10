@@ -31,11 +31,27 @@ export interface ObjectStorageView extends ObjectStorageConfig {
   revision: string
 }
 
+/**
+ * Agent-op 升级审批超时窗口（B4 审批闸滞留兜底）：pending_approval 超窗自动
+ * reject。保存后下个 sweep tick（≤1min）生效，无需重启；界 [60s, 30d]。
+ */
+export interface AgentOpApprovalTimeout {
+  timeoutSeconds: number
+}
+
+export const AGENT_OP_APPROVAL_TIMEOUT_MIN = 60
+export const AGENT_OP_APPROVAL_TIMEOUT_MAX = 30 * 24 * 3600
+export const AGENT_OP_APPROVAL_TIMEOUT_DEFAULT = 24 * 3600
+
 export const platformApi = {
   getChangeWindow: () =>
     http.get<Envelope<ChangeWindow>>('/platform/settings/change-window').then(unwrapEnvelope),
   updateChangeWindow: (cw: ChangeWindow) =>
     http.put<Envelope<ChangeWindow>>('/platform/settings/change-window', cw).then(unwrapEnvelope),
+  getAgentOpApprovalTimeout: () =>
+    http.get<Envelope<AgentOpApprovalTimeout>>('/platform/settings/agent-op-approval-timeout').then(unwrapEnvelope),
+  updateAgentOpApprovalTimeout: (v: AgentOpApprovalTimeout) =>
+    http.put<Envelope<AgentOpApprovalTimeout>>('/platform/settings/agent-op-approval-timeout', v).then(unwrapEnvelope),
   getObjectStorage: () =>
     http.get<Envelope<ObjectStorageView | null>>('/platform/settings/object-storage').then(unwrapEnvelope),
   saveObjectStorage: (cfg: ObjectStorageConfig) =>
