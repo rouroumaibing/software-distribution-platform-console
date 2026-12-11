@@ -20,7 +20,8 @@ data:
     // 伪造登录态能力；纯 UI 开发旁路限定在 vite dev server（src/stores/auth.ts）。
     window.__APP_CONFIG__ = {
       VITE_API_BASE_URL: {{ .Values.api.baseUrl | default "" | quote }},
-      VITE_KEYCLOAK_ISSUER_URL: {{ .Values.auth.keycloakIssuerUrl | default "" | quote }},
-      VITE_KEYCLOAK_CLIENT_ID: {{ .Values.auth.keycloakClientId | default "" | quote }},
-      VITE_KEYCLOAK_REDIRECT_URI: {{ .Values.auth.keycloakRedirectUri | default "" | quote }},
+      // 认证三键必填（chart required，缺任一 helm install 即失败）：认证恒开。
+      VITE_KEYCLOAK_ISSUER_URL: {{ required "auth.keycloakIssuerUrl is required (auth is always on)" .Values.auth.keycloakIssuerUrl | quote }},
+      VITE_KEYCLOAK_CLIENT_ID: {{ required "auth.keycloakClientId is required (auth is always on)" .Values.auth.keycloakClientId | quote }},
+      VITE_KEYCLOAK_REDIRECT_URI: {{ required "auth.keycloakRedirectUri is required (auth is always on)" .Values.auth.keycloakRedirectUri | quote }},
     };

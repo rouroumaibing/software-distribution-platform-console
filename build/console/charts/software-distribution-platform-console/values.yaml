@@ -61,6 +61,7 @@ api:
 # 认证恒开启：产物不带任何运行时认证开关（2026-12-09 裁定：authDisabled 运行时旁路
 # 属安全隐患，已整体移除；纯 UI 开发走 vite dev server 的 dev-server 限定旁路，见
 # src/stores/auth.ts）。clientId 需与 hub 的 KEYCLOAK_CLIENT_ID 一致（hub 校验 token azp）。
+# 三键必填（chart required，缺任一 helm install 失败）；issuer 与 hub 侧一字不差。
 auth:
   keycloakIssuerUrl: ""
   keycloakClientId: ""
