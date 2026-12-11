@@ -2,4 +2,4 @@
 # docs 原型/设计文档生成块是本仓 src 的派生物；权威仓校验派生物必须钉住派生仓 SHA，
 # 不跟随 docs main（否则 CI 判定取决于推送时序）。governance 自检用另一个 live 检出（docs-live）。
 # 配套变更（改 src 枚举 + 重新生成 docs 块）须先推 docs，再在本仓同一 commit 内更新本文件。
-5de033d3ed85fd4817685c3f9b16c74b0ee138b9
+61c2ccc2f813ab35a38b28ba30e1b53f08b0ef59

@@ -136,18 +136,29 @@ function onDocKeydown(e: KeyboardEvent) {
     profileOpen.value = false
   }
 }
+// 表镜控件追光（§9.7）：只写 CSS 自定义属性，不改 DOM 结构、不触发重排。
+// --mx/--my 让玻璃只在指针实际停留处亮起，静止态保持近透明。
+function trackGlassPointer(e: PointerEvent) {
+  const el = (e.target as HTMLElement).closest?.('.lg-btn, .lg-rim') as HTMLElement | null
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  el.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`)
+  el.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`)
+}
 onMounted(() => {
   startNotifPolling()
   applyNarrowCollapse()
   narrowQuery.addEventListener('change', applyNarrowCollapse)
   document.addEventListener('pointerdown', onDocPointerDown)
   document.addEventListener('keydown', onDocKeydown)
+  document.addEventListener('pointermove', trackGlassPointer)
 })
 onBeforeUnmount(() => {
   stopNotifPolling()
   narrowQuery.removeEventListener('change', applyNarrowCollapse)
   document.removeEventListener('pointerdown', onDocPointerDown)
   document.removeEventListener('keydown', onDocKeydown)
+  document.removeEventListener('pointermove', trackGlassPointer)
 })
 
 // 权限审批待办角标（仅平台管理员可见/可查）；与通知铃铛的运行审批待办严格分区。
@@ -344,12 +355,12 @@ async function logout() {
     <div class="main">
       <header class="topbar">
         <div class="tb-right">
-          <button class="search" title="全局搜索（⌘K）" @click="openPalette()">
+          <button class="search lg-rim lg-btn" title="全局搜索（⌘K）" @click="openPalette()">
             <span class="si" v-html="`<svg viewBox='0 0 24 24'>${ICON.search}</svg>`"></span>
             <span class="stext">搜索组件 / 流水线…</span>
             <span class="kbd">⌘K</span>
           </button>
-          <button class="tbtn" :title="themeToggleTitle(theme.theme)" @click="toggleTheme()">
+          <button class="tbtn lg-rim lg-btn" :title="themeToggleTitle(theme.theme)" @click="toggleTheme()">
             <span
               class="si"
               v-html="`<svg viewBox='0 0 24 24'>${theme.theme === 'dark' ? ICON.sun : ICON.moon}</svg>`"
@@ -358,7 +369,7 @@ async function logout() {
           </button>
           <div class="notif" ref="notifRoot">
             <button
-              class="tbtn notif-btn"
+              class="tbtn notif-btn lg-rim lg-btn"
               title="通知中心"
               aria-haspopup="true"
               :aria-expanded="notifOpen"
@@ -399,7 +410,9 @@ async function logout() {
               <span class="avatar">{{ userName.slice(0, 2).toUpperCase() }}</span>
               <span class="uname">{{ userName }}</span>
             </button>
-            <button class="logout" title="退出登录" @click="logout">⏻</button>
+            <button class="logout" title="退出登录" @click="logout" aria-label="退出登录">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+            </button>
             <div v-if="profileOpen" class="profile-pop">
               <div class="pf-row"><span>姓名</span><b>{{ profile.name }}</b></div>
               <div class="pf-row"><span>用户名</span><span class="mono">{{ profile.username }}</span></div>
@@ -427,19 +440,27 @@ async function logout() {
 </template>
 
 <style scoped>
-.app { display: flex; height: 100vh; overflow: hidden; }
+.app { display: flex; height: 100dvh; overflow: hidden; }
 
-/* ---------- 左栏（§5.1 / §7.1 / §9.2） ---------- */
+/* ---------- 左栏（§5.1 / §7.1 / §9.2 / §9.7）----------
+   Z2 连续毛玻璃：从顶到底一整片，blur(36px) + 内联微噪点；
+   实底 var(--rail-bg) 写在前面，作 Reduce Transparency / 老浏览器回退。
+   图标锁死 20×20 槽，所有文字左缘钉在同一垂线（单轴左齐）。 */
 .rail {
-  width: 268px; flex: 0 0 268px; background: var(--rail-bg);
-  border-right: 1px solid var(--hairline);
+  width: 268px; flex: 0 0 268px;
+  background: var(--rail-bg);
+  background-color: var(--glass-rail-bg);
+  background-image: var(--glass-noise);
+  border-right: 1px solid var(--glass-card-border);
   display: flex; flex-direction: column; overflow: hidden;
+  backdrop-filter: blur(var(--glass-rail-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-rail-blur)) saturate(160%);
   transition: width 0.18s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 .rail.collapsed { width: 64px; flex-basis: 64px; }
 .rail-head {
   height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: 10px;
-  padding: 0 16px; border-bottom: 1px solid var(--hairline-2);
+  padding: 0 var(--sp-4); border-bottom: 1px solid var(--glass-card-border);
 }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--text); }
 .brand-dot { width: 20px; height: 20px; border-radius: 6px; background: var(--accent); flex: 0 0 20px; }
@@ -455,14 +476,15 @@ async function logout() {
 }
 .nav-item {
   position: relative;
-  display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 9px;
+  display: flex; align-items: center; gap: var(--sp-3); padding: 9px 11px;
+  border-radius: 999px;
   color: var(--rail-item); font-size: 14px; white-space: nowrap;
-  transition: background 0.13s, color 0.13s;
+  transition: background 0.15s, color 0.15s;
 }
 .nav-item:hover { background: var(--rail-hover); }
-/* 选中态 = 圆角块 + accent-soft 底 + accent 字；**不用 3px 竖条**（§7.1 / §9.5） */
+/* 选中态 = 胶囊高亮 + accent-soft 底 + accent 字；**不用 3px 竖条**（§7.1 / §9.5） */
 .nav-item.active { background: var(--rail-active-bg); color: var(--rail-active-fg); font-weight: 600; }
-.nav-item .ni { width: 19px; height: 19px; flex: 0 0 19px; display: grid; place-items: center; }
+.nav-item .ni { width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center; }
 .nav-item .nav-badge {
   margin-left: auto; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
   background: var(--todo-badge-bg); color: #fff; font-size: 10px; font-weight: 700;
@@ -476,35 +498,46 @@ async function logout() {
 .rail.collapsed .nlabel, .rail.collapsed .rgroup { display: none; }
 .rail.collapsed .nav-item { justify-content: center; padding: 9px 0; }
 
-/* ---------- 顶栏（§7.1：56px + 底部 hairline + 右侧控件组） ---------- */
+/* ---------- 顶栏（§7.1 + §9.7：56px 视觉收口，blur(64px)）---------- */
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .topbar {
-  height: 56px; flex: 0 0 56px; background: var(--surface);
-  border-bottom: 1px solid var(--hairline);
+  height: 56px; flex: 0 0 56px;
+  background: var(--surface);
+  background-color: var(--glass-topbar-bg);
+  border-bottom: 1px solid var(--glass-card-border);
+  backdrop-filter: blur(var(--glass-topbar-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-topbar-blur)) saturate(180%);
   display: flex; align-items: center; gap: 14px; padding: 0 22px;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .tb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* Z3 表镜控件：亮棱由 .lg-rim 切出、追光由 .lg-btn 提供；
+   顶栏本身已是 Z2 毛玻璃，控件内不再叠第二层 backdrop-filter（禁玻璃叠玻璃）。 */
+.topbar .lg-btn { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .search {
-  display: flex; align-items: center; gap: 7px; background: var(--surface-3);
-  border: 1px solid transparent; border-radius: 9px; padding: 7px 12px;
+  display: flex; align-items: center; gap: 7px;
+  background: var(--surface-3);
+  border: 1px solid var(--glass-card-border); border-radius: 999px;
+  padding: 7px 12px 8px;
   color: var(--text-sub); font-size: 13px; min-width: 210px; cursor: pointer;
   font-family: var(--font);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
-.search:hover { background: var(--surface-2); color: var(--text); }
+.search:hover { color: var(--text); }
 .search .kbd {
   margin-left: auto; font-family: var(--mono); font-size: 11px;
-  border: 1px solid var(--hairline); border-radius: 5px; padding: 1px 5px;
+  border: 1px solid var(--glass-card-border); border-radius: 5px; padding: 1px 5px;
   color: var(--text-sub);
 }
 .tbtn {
-  border: 1px solid var(--hairline); background: var(--surface); color: var(--text-sub);
-  border-radius: 9px; padding: 7px 10px; cursor: pointer; font-size: 12.5px;
+  border: 1px solid var(--glass-card-border);
+  border-radius: 999px; padding: 7px 12px 8px;
+  color: var(--text-sub);
+  cursor: pointer; font-size: 12.5px;
   display: inline-flex; align-items: center; gap: 6px; font-family: var(--font);
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
-.tbtn:hover { background: var(--surface-2); color: var(--text); }
+.tbtn:hover { color: var(--text); }
 .tbtn.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .si { display: inline-flex; }
 .si :deep(svg) { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
@@ -518,11 +551,15 @@ async function logout() {
 }
 .chip-btn:hover, .chip-btn.open { background: var(--surface-2); }
 
-/* 个人中心下拉（与通知面板同形态） */
+/* 个人中心下拉（与通知面板同形态，Z2 毛玻璃托底） */
 .profile-pop {
   position: absolute; top: calc(100% + 8px); right: 0; width: 300px; z-index: 50;
-  background: var(--surface); border: 1px solid var(--hairline); border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14); padding: 12px 14px;
+  background: var(--surface);
+  background-color: var(--glass-pop-bg);
+  border: 1px solid var(--glass-card-border); border-radius: 12px;
+  backdrop-filter: blur(var(--glass-pop-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-pop-blur)) saturate(160%);
+  box-shadow: var(--shadow-pop); padding: 12px 14px;
 }
 .pf-row {
   display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
@@ -548,16 +585,20 @@ async function logout() {
 }
 .notif-pop {
   position: absolute; top: calc(100% + 8px); right: 0; width: 320px; z-index: 50;
-  background: var(--surface); border: 1px solid var(--hairline); border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14); overflow: hidden;
+  background: var(--surface);
+  background-color: var(--glass-pop-bg);
+  border: 1px solid var(--glass-card-border); border-radius: 12px;
+  backdrop-filter: blur(var(--glass-pop-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-pop-blur)) saturate(160%);
+  box-shadow: var(--shadow-pop); overflow: hidden;
 }
 .np-head {
   display: flex; align-items: baseline; gap: 8px; padding: 12px 14px;
-  border-bottom: 1px solid var(--hairline); font-weight: 600; font-size: 14px;
+  border-bottom: 1px solid var(--glass-card-border); font-weight: 600; font-size: 14px;
 }
 .np-head .sub { font-size: 12px; color: var(--text-sub); font-weight: 400; }
 .np-empty { padding: 22px 14px; text-align: center; color: var(--text-sub); font-size: 13px; }
-.np-foot { border-top: 1px solid var(--hairline); padding: 8px 14px; }
+.np-foot { border-top: 1px solid var(--glass-card-border); padding: 8px 14px; }
 .np-settings { font-size: 12px; color: var(--accent); text-decoration: none; }
 .np-settings:hover { text-decoration: underline; }
 .np-list { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; }
@@ -571,11 +612,12 @@ async function logout() {
   color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700;
 }
 .uname { font-size: 13px; color: var(--text); }
-.logout { background: none; border: none; cursor: pointer; color: var(--text-sub); font-size: 14px; }
+.logout { background: none; border: none; cursor: pointer; color: var(--text-sub); padding: 4px; display: inline-flex; }
+.logout svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
 .logout:hover { color: var(--failed-fg); }
 
 /* ---------- 内容区（§7.1：padding 24 · max-width 1280） ---------- */
-.content { flex: 1; overflow-y: auto; padding: 24px 28px; }
+.content { flex: 1; overflow-y: auto; padding: var(--sp-6) 28px; }
 .content > * { max-width: 1280px; margin: 0 auto; }
 /* 满宽白名单：运行监控 / 编排画布等天然横向铺满的视图，
    给直接子元素加 .full-bleed 即可逃出 1280 限宽，其余页面不受影响。 */
@@ -586,8 +628,14 @@ async function logout() {
    收紧顶栏与内容区内边距；rail 的自动折叠由脚本侧 matchMedia(≤1024px) 驱动。 */
 @media (max-width: 768px) {
   .topbar { padding: 0 14px; gap: 8px; }
-  .search { min-width: 0; padding: 7px 9px; }
+  .search { min-width: 0; padding: 7px 9px 8px; }
   .search .stext, .search .kbd { display: none; }
-  .content { padding: 16px; }
+  .content { padding: var(--sp-4); }
+}
+/* Reduce Transparency：组件内玻璃层回退实底（语义令牌回退见 tokens.css） */
+@media (prefers-reduced-transparency: reduce) {
+  .rail, .topbar, .profile-pop, .notif-pop {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
 }
 </style>
