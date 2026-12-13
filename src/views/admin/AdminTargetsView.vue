@@ -179,7 +179,7 @@ async function openJoinBundle(c: Target) {
   } catch (e) {
     const st = (e as { response?: { status?: number } })?.response?.status
     joinErr.value = st === 501
-      ? 'hub 未配置对外地址（publicUrl）或 TLS CA，无法生成安装命令（ADR-0002）'
+      ? '平台未配置对外地址或 TLS 证书，无法生成安装命令，请联系管理员'
       : apiErrorMessage(e)
   } finally {
     joinLoading.value = false

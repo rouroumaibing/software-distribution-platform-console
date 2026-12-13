@@ -390,9 +390,11 @@ check('阶段头 executionMode 开关确实落库（不是装饰控件）', () =
   assert.ok(src.includes('updateStage'), '模式切换未落库 —— 会变成刷新即失效的装饰控件')
 })
 
-check('预览面板如实标注「hub 无整 DAG 端点」这一落差（附 D.4）', () => {
+check('预览面板如实告知用户编排会分步提交（非一次完成）', () => {
   const src = read('../src/views/PipelineEditorView.vue')
-  assert.ok(src.includes('整 DAG 一次提交'), '未如实标注 hub 无整 DAG 端点')
+  // 守护的是"如实告知分步执行"这一产品契约，不是内部术语字面量：
+  // 用户看到调用序列时必须知道它分步提交，否则会误以为是 bug。
+  assert.ok(/分步提交|并非一次完成/.test(src), '未如实告知用户编排会分步提交')
 })
 
 check('api/pipeline.ts：executionMode 已进类型，updateStage 已存在', () => {

@@ -191,7 +191,7 @@ function openCreateGroup() {
 function validateGroupName(name: string): string | null {
   if (!name.trim()) return '请填写组名'
   if (name.includes('/')) return '组名不能包含 /（不支持嵌套组）'
-  if (name === 'org' || name.startsWith('org:')) return 'org: 前缀是组织载体组保留名（§2.3）'
+  if (name === 'org' || name.startsWith('org:')) return 'org: 前缀是组织保留名，不可用于新建用户组'
   return null
 }
 async function saveGroup() {

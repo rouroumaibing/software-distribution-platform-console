@@ -43,7 +43,7 @@ function fmtTime(t: string) {
   <div>
     <div class="perm-note">
       这里展示<b>本组件</b>的变更审计（谁在何时对组件 / 流水线 / 运行做了什么）。
-      写操作由 hub 审计中间件统一落痕；平台级全量审计在 <b>平台管理 → 审计</b>。
+      平台级全量审计在 <b>平台管理 → 审计</b>。
     </div>
 
     <div class="card flush">

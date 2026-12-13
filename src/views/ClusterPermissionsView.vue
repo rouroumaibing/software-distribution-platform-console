@@ -182,8 +182,8 @@ function copyKubeconfig() {
           </select>
         </label>
         <label>
-          <span>主体 ID（hub sub / 组路径）</span>
-          <input v-model="form.subjectId" placeholder="user sub 或 group path" required />
+          <span>授权主体</span>
+          <input v-model="form.subjectId" placeholder="用户 ID 或用户组路径" required />
         </label>
         <label>
           <span>主体名称</span>

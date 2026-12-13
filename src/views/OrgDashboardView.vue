@@ -29,11 +29,11 @@ const isAdmin = computed(() => org.value !== '' && auth.orgAdmins.includes(org.v
       </div>
       <div class="card">
         <span class="ct">组织成员</span>
-        <span class="cd">用户组与成员管理（ACCESS-CONTROL §4 / §5）。</span>
+        <span class="cd">用户组与成员管理。</span>
       </div>
       <div class="card">
         <span class="ct">集群权限</span>
-        <span class="cd">为该组织签发 RoleBinding / kubeconfig（ACCESS-CONTROL §7）。</span>
+        <span class="cd">为该组织签发集群访问凭据。</span>
       </div>
     </div>
   </section>

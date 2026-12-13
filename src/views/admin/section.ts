@@ -23,14 +23,14 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     path: '/admin/permissions',
     label: '用户与平台权限',
     title: '用户与平台权限',
-    sub: '平台级管理 · 组件级授权在各组件详情的「权限」Tab · 主体按 Keycloak sub / 组路径标识',
+    sub: '平台级管理；组件级授权在各组件详情的「权限」Tab',
   },
   {
     key: 'permission-approvals',
     path: '/admin/permission-approvals',
     label: '权限审批',
     title: '权限审批',
-    sub: 'permission_requests 待审与历史；与运行审批（pipeline_approvals）严格分区',
+    sub: '权限申请待审与历史；与运行审批分开管理',
   },
   {
     key: 'targets',
@@ -44,14 +44,14 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     path: '/admin/credentials',
     label: '凭据管理',
     title: '凭据管理',
-    sub: '凭据注册与加密存储：hub 侧 AES-GCM 信封加密，明文不回流 console',
+    sub: '凭据注册与加密存储，明文不回显',
   },
   {
     key: 'audit',
     path: '/admin/audit',
     label: '审计日志',
     title: '平台审计日志',
-    sub: 'hub AuditMiddleware 逐条留痕的只读视图',
+    sub: '操作逐条留痕的只读视图',
   },
   {
     key: 'settings',
@@ -65,14 +65,14 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     path: '/admin/upgrade-approvals',
     label: '升级审批',
     title: '升级审批',
-    sub: 'B4 平台自升级审批流：Runner 升级需平台级 ops:manage 角色审批后才能派发',
+    sub: '平台自升级审批流：Runner 升级需平台管理员审批后才能派发',
   },
   {
     key: 'auth',
     path: '/admin/auth',
     label: '认证设置',
     title: '认证设置',
-    sub: '协议层登录模式与身份提供商目录（realmsettings）',
+    sub: '登录模式与身份提供商',
   },
 ]
 

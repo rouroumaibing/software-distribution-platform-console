@@ -162,13 +162,13 @@ async function removeBinding(id: string) {
         </div>
       </div>
       <div class="field" v-if="bindForm.subjectType === 'user'">
-        <label>用户 sub</label>
-        <input v-model="bindForm.subjectValue" class="input" type="text" list="platform-subject-options" placeholder="Keycloak 用户详情里的 sub（uuid），不是用户名" />
+        <label>用户 ID</label>
+        <input v-model="bindForm.subjectValue" class="input" type="text" list="platform-subject-options" placeholder="填用户 ID（不是用户名）" />
         <datalist id="platform-subject-options">
           <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
         </datalist>
         <p class="hint" v-if="subjectHint">{{ subjectHint }}</p>
-        <p class="hint" v-else>新主体可直接粘贴用户 sub。</p>
+        <p class="hint" v-else>新主体可直接粘贴用户 ID。</p>
       </div>
       <div class="field" v-else>
         <label>用户组路径</label>

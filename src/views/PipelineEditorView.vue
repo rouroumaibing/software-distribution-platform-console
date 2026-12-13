@@ -547,11 +547,7 @@ async function submitDelete() {
         <span class="chip mono">{{ preview.method }}</span>
         <b class="mono">{{ preview.url }}</b>
       </div>
-      <p class="req-note">
-        ⚠️ 下面是**产品视图**的编排体（附 D.4）。hub 的
-        <span class="mono">POST /pipelines</span> 是扁平创建、阶段 / 任务经级联端点落库，
-        <b>没有「整 DAG 一次提交」端点</b> —— 实际由 console 展开为多次调用：
-      </p>
+      <p class="req-note">保存时会按顺序执行下面这些步骤（分步提交，并非一次完成）：</p>
       <pre class="code-block mono">{{ previewCalls.join('\n') }}</pre>
       <div class="seg">
         <button class="seg-btn" :class="{ on: previewFmt === 'json' }" @click="previewFmt = 'json'">

@@ -24,7 +24,7 @@ async function approve(r: PermissionRequest) {
   if (!window.confirm(`批准 ${r.requester} 的 ${r.requestedRoleKind} 角色申请？`)) return
   try {
     await permissionApi.permissionRequests.approve(r.id)
-    showToast('已批准，hub 已写入绑定', 'info')
+    showToast('已批准，绑定已生效', 'info')
     await load()
   } catch (e) {
     showToast(`批准失败：${e instanceof Error ? e.message : String(e)}`, 'error')

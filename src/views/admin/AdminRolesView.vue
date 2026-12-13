@@ -210,7 +210,7 @@ async function deleteCompRole(r: ComponentRole) {
       <div class="field"><label>角色名</label><input v-model="compRoleForm.name" class="input" type="text" placeholder="如 team-deployer" /></div>
       <div class="field"><label>描述</label><input v-model="compRoleForm.description" class="input" type="text" placeholder="可选" /></div>
       <div class="field">
-        <label>权限点（勾选；与 hub 侧 vocabulary 逐字对齐，拼错即静默 403）</label>
+        <label>权限点（勾选）</label>
         <div class="action-groups">
           <div v-for="g in COMPONENT_ROLE_ACTION_GROUPS" :key="g.label" class="action-group">
             <div class="action-group-title">{{ g.label }}</div>

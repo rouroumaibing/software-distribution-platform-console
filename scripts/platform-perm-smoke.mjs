@@ -238,7 +238,8 @@ check('AdminRolesView 平台角色内置项编辑置灰且 openEditRole 守卫',
   assert.match(src, /function openEditRole\(r: PlatformRole\) \{\s*if \(isBuiltinRole\(r\)\) return/)
 })
 
-// 产品 UI 不承载设计文档引用：讲后端机制/规范编号的说明文案不得出现在页面模板。
+// 产品 UI 不承载设计文档引用：讲后端机制/规范编号/架构术语的文案不得出现在
+// 任何会渲染的位置——模板文本、label/placeholder、以及数据驱动的 desc/sub/toast。
 // 这些文字对使用者完成操作无价值，设计说明归原型 notebar（默认隐藏）。
 const uiFiles = [
   '../src/views/AdminDashboardView.vue',
@@ -246,35 +247,48 @@ const uiFiles = [
   '../src/views/ClusterPermissionsView.vue',
   '../src/views/CredentialsView.vue',
   '../src/views/OrgDashboardView.vue',
+  '../src/views/PipelineEditorView.vue',
   '../src/views/admin/AdminBindingsView.vue',
   '../src/views/admin/AdminRolesView.vue',
   '../src/views/admin/AdminAuthView.vue',
   '../src/views/admin/AdminTargetsView.vue',
+  '../src/views/admin/AdminDirectoryView.vue',
   '../src/views/admin/AdminObjectStorageSettings.vue',
   '../src/views/admin/AdminPermissionApprovalsView.vue',
   '../src/views/admin/AdminSettingsView.vue',
+  '../src/views/admin/section.ts',
   '../src/views/component/tabs/ApprovalPoliciesTab.vue',
+  '../src/views/component/tabs/AuditTab.vue',
   '../src/views/component/tabs/PermissionsTab.vue',
   '../src/views/component/tabs/VarsTab.vue',
 ]
 // 讲系统内部实现/规范编号/架构术语的文案碎片（对使用者无操作价值，归原型/设计文档）。
 const designRefMarks = [
   '规范 §2.2', 'ACCOUNT-PERMISSION-MODEL §5', 'hub 不重解释', 'hub 无 client-go',
-  'ADR-0002 §2', 'O-39 sweep',
+  'ADR-0002', 'O-39 sweep', 'ACCESS-CONTROL §', 'ui-12 §', '附 D.4',
   '平台级管理面', 'org_admin', 'hub 侧已落地', 'console 消费端', 'K8s RBAC 授权层',
   'hub 落库前 AES-GCM', '协议层登录入口', '身份存储层恒为', '用户目录不迁移',
   '用于登录回调与 KC', '候选来自用户目录', '候选来自组目录', 'realm groups mapper',
   'chart 引导配置', 'permission_requests', 'pipeline_approvals', '自动写绑定',
   '由 hub 判定', 'hub 侧同时强校验', '返回 409', '候选来自 Keycloak',
   '组值取自 token', 'full.path', 'AES-GCM 信封加密', 'hub 永不回明文',
+  'hub 已写入', 'hub 审计中间件', 'realmsettings', 'ClusterBinding）',
+  '平台级管理面（L1', '（L2：', 'hub sub / 组路径', '用户 sub', '用户详情里的 sub',
+  '与 hub 侧 vocabulary', 'hub 未提供删除端点', 'hub 未配置对外地址',
+  '整 DAG 一次提交', '阶段 / 任务经级联端点落库', 'ops:manage', 'B4 平台',
 ]
-check('页面模板无设计文档引用/后端机制说明', () => {
+check('页面渲染文案无设计引用/后端机制说明（含desc/sub/placeholder/toast）', () => {
   for (const rel of uiFiles) {
     const src = readFileSync(new URL(rel, import.meta.url), 'utf8')
-    // 只看模板区（<template> 之后），script 开发者注释不受此约束。
-    const tpl = src.slice(src.indexOf('<template>'))
+    // 剥离所有注释行（//、/*、*、<!--），只留可能渲染的源码文本。
+    const rendered = src.split('\n')
+      .filter((l) => {
+        const t = l.trim()
+        return !t.startsWith('//') && !t.startsWith('*') && !t.startsWith('/*') && !t.startsWith('<!--')
+      })
+      .join('\n')
     for (const mark of designRefMarks) {
-      assert.ok(!tpl.includes(mark), `${rel} 模板仍含设计引用: ${mark}`)
+      assert.ok(!rendered.includes(mark), `${rel} 仍含设计引用: ${mark}`)
     }
   }
 })

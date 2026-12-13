@@ -168,13 +168,13 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
       </div>
 
       <div class="field" v-if="form.subjectType === 'user'">
-        <label>用户 sub</label>
+        <label>用户 ID</label>
         <input
           v-model="form.subjectValue"
           class="input"
           type="text"
           list="component-subject-options"
-          placeholder="Keycloak 用户详情里的 sub（uuid），不是用户名"
+          placeholder="填用户 ID（不是用户名）"
         />
         <datalist id="component-subject-options">
           <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
@@ -183,7 +183,7 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
         <p class="hint" v-else-if="subjectOptions.length === 0">
           目录里没有可选用户，直接粘贴 `sub` 即可。
         </p>
-        <p class="hint" v-else>可从候选选择，也可直接粘贴用户 sub。</p>
+        <p class="hint" v-else>可从候选选择，也可直接粘贴用户 ID。</p>
       </div>
 
       <div class="field" v-else>
@@ -203,7 +203,7 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
       </div>
 
       <div class="field">
-        <label>组件角色（§7）</label>
+        <label>组件角色</label>
         <select v-model="form.componentRoleId" class="select">
           <option value="">选择组件角色</option>
           <option v-for="r in componentRoles" :key="r.id" :value="r.id">

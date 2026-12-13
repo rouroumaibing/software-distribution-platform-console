@@ -120,12 +120,11 @@ onMounted(async () => {
 <template>
   <div>
     <div class="policy-note">
-      审批策略决定运行进入 <b>Approval</b> 任务时谁来批、几人批：组件默认档兜底，
-      <b>环境覆盖档</b>在该环境的运行上优先生效（ui-12 §5.1）。任务级
-      <code>allowedApprovers</code> 仍是最直接的白名单，此处是组件/环境级的统一配置。
+      审批策略决定运行进入审批时谁来批、几人批：组件默认档兜底，
+      <b>环境覆盖档</b>在该环境的运行上优先生效。任务级审批人仍是最直接的白名单，此处是组件/环境级的统一配置。
     </div>
     <div class="policy-note">
-      保存即整条覆盖（upsert）；hub 未提供删除端点，不需要的策略用新值覆盖即可。
+      保存即整条覆盖；不再需要的策略用新值覆盖即可。
     </div>
 
     <div class="toolbar">
