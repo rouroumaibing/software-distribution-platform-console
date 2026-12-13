@@ -10,6 +10,7 @@ import {
 } from '@/utils/permission'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { isDefaultPlatformBinding } from '@/utils/permission'
 import { useAdminDirectory } from './useAdminDirectory'
 
 const { dirUsers, dirGroups } = useAdminDirectory()
@@ -88,6 +89,8 @@ async function saveBinding() {
   }
 }
 async function removeBinding(id: string) {
+  const target = bindings.value.find((b) => b.id === id)
+  if (target && isDefaultPlatformBinding(target)) return
   try {
     await permissionApi.platformBindings.remove(id)
     showToast('已解绑', 'info')
@@ -117,7 +120,18 @@ async function removeBinding(id: string) {
             <td><span class="chip">{{ roleById(b.platformRoleId)?.name ?? b.platformRoleId.slice(0, 8) }}</span></td>
             <td class="mono">{{ b.expiresAt ? new Date(b.expiresAt).toLocaleString('zh-CN', { hour12: false }) : '永久' }}</td>
             <td class="mono">{{ new Date(b.createdAt).toLocaleString('zh-CN', { hour12: false }) }}</td>
-            <td><a style="color: var(--failed-fg)" @click="removeBinding(b.id)">解绑</a></td>
+            <td>
+              <a
+                v-if="!isDefaultPlatformBinding(b)"
+                style="color: var(--failed-fg)"
+                @click="removeBinding(b.id)"
+              >解绑</a>
+              <a
+                v-else
+                class="link-disabled"
+                title="默认 admin 平台绑定由系统管理，不可解绑"
+              >解绑</a>
+            </td>
           </tr>
         </tbody>
       </table>

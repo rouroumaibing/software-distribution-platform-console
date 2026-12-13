@@ -8,6 +8,7 @@ import { isAxiosStatus } from '@/api/http'
 import { copyText } from '@/utils/runnerInstall'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { isDefaultAdminGroup } from '@/utils/permission'
 import { useAdminDirectory } from './useAdminDirectory'
 import { orgApi, type Org } from '@/api/org'
 
@@ -49,6 +50,7 @@ const deleteNameMatches = () => {
   return !!t && deleteConfirmInput.value.trim() === (t.kind === 'user' ? t.item.username : t.item.name)
 }
 function openDelete(t: DeleteTarget) {
+  if (t.kind === 'group' && isDefaultAdminGroup(t.item)) return
   deleteTarget.value = t
   deleteConfirmInput.value = ''
   deleteModal.value = true
@@ -258,7 +260,16 @@ onMounted(() => {
               <td class="mono">{{ g.path }}</td>
               <td class="row-actions">
                 <a @click="openMembers(g)">成员</a>
-                <a v-if="!isOrgCarrier(g)" style="color: var(--failed-fg)" @click="openDelete({ kind: 'group', item: g })">删除</a>
+                <a
+                  v-if="!isOrgCarrier(g) && !isDefaultAdminGroup(g)"
+                  style="color: var(--failed-fg)"
+                  @click="openDelete({ kind: 'group', item: g })"
+                >删除</a>
+                <a
+                  v-else-if="isDefaultAdminGroup(g)"
+                  class="link-disabled"
+                  title="默认 admin 组由系统管理，不可删除"
+                >删除</a>
                 <span v-if="isOrgCarrier(g)" class="muted" title="组织载体组由系统自动管理，请在「组织管理」页维护组织">系统管理</span>
               </td>
             </tr>

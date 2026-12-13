@@ -11,6 +11,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   formatExpiryISO,
+  isDefaultAdminGroup,
+  isDefaultOrg,
+  isDefaultPlatformBinding,
   normalizeSubjects,
   parseActions,
   subjectInputHint,
@@ -159,7 +162,39 @@ check('404 幂等：isAxiosStatus(e, 404) 视为已删除', () => {
 })
 check('组织载体组不渲染删除入口', () => {
   assert.match(dirSrc, /const isOrgCarrier = \(g: KCGroup\) =>[\s\S]*?g\.path\.startsWith\('\/org:'\)[\s\S]*?orgCarrierPaths\.value\.has\(g\.path\)/)
-  assert.match(dirSrc, /v-if="!isOrgCarrier\(g\)"[^>]*@click="openDelete/)
+  assert.match(dirSrc, /v-if="!isOrgCarrier\(g\) && !isDefaultAdminGroup\(g\)"[\s\S]*?@click="openDelete/)
+  assert.match(dirSrc, /v-else-if="isDefaultAdminGroup\(g\)"[\s\S]*?title="默认 admin 组由系统管理，不可删除"/)
+})
+
+// 三类系统默认实体不可删：判定函数（直测源码 .ts）+ 三处 view 的置灰落点。
+check('isDefaultOrg 只认 slug=default', () => {
+  assert.equal(isDefaultOrg({ slug: 'default' }), true)
+  assert.equal(isDefaultOrg({ slug: 'rnd-center' }), false)
+  assert.equal(isDefaultOrg({}), false)
+})
+check('isDefaultAdminGroup 只认 /admin', () => {
+  assert.equal(isDefaultAdminGroup({ path: '/admin' }), true)
+  assert.equal(isDefaultAdminGroup({ path: '/team-a' }), false)
+  assert.equal(isDefaultAdminGroup({ path: '/admins' }), false)
+  assert.equal(isDefaultAdminGroup({}), false)
+})
+check('isDefaultPlatformBinding 只认 group + /admin', () => {
+  assert.equal(isDefaultPlatformBinding({ subjectType: 'group', subjectId: '/admin' }), true)
+  assert.equal(isDefaultPlatformBinding({ subjectType: 'group', subjectId: '/team-a' }), false)
+  assert.equal(isDefaultPlatformBinding({ subjectType: 'user', subjectId: '/admin' }), false)
+  assert.equal(isDefaultPlatformBinding({}), false)
+})
+check('AdminOrgsView 默认组织删除置灰且 openDelete 守卫', () => {
+  const src = readFileSync(new URL('../src/views/admin/AdminOrgsView.vue', import.meta.url), 'utf8')
+  assert.match(src, /v-if="!isDefaultOrg\(o\)"[\s\S]*?@click="openDelete\(o\)"/)
+  assert.match(src, /v-else[\s\S]*?class="link-disabled"[\s\S]*?title="默认组织由系统管理，不可删除"/)
+  assert.match(src, /function openDelete\(o: Org\) \{\s*if \(isDefaultOrg\(o\)\) return/)
+})
+check('AdminBindingsView 默认绑定解绑置灰且 removeBinding 守卫', () => {
+  const src = readFileSync(new URL('../src/views/admin/AdminBindingsView.vue', import.meta.url), 'utf8')
+  assert.match(src, /v-if="!isDefaultPlatformBinding\(b\)"[\s\S]*?@click="removeBinding\(b\.id\)"/)
+  assert.match(src, /v-else[\s\S]*?class="link-disabled"[\s\S]*?title="默认 admin 平台绑定由系统管理，不可解绑"/)
+  assert.match(src, /if \(target && isDefaultPlatformBinding\(target\)\) return/)
 })
 
 // 审批策略编辑入口契约（N4）：PUT /components/:id/approval-policies 的 UI 落点 +

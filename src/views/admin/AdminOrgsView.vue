@@ -8,6 +8,7 @@ import Modal from '@/components/Modal.vue'
 import { orgApi, type Org } from '@/api/org'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { isDefaultOrg } from '@/utils/permission'
 
 const orgs = ref<Org[]>([])
 const loading = ref(true)
@@ -53,6 +54,7 @@ const deleteTarget = ref<Org | null>(null)
 const deleteConfirmInput = ref('')
 const deleting = ref(false)
 function openDelete(o: Org) {
+  if (isDefaultOrg(o)) return
   deleteTarget.value = o
   deleteConfirmInput.value = ''
 }
@@ -93,7 +95,18 @@ async function confirmDelete() {
             <td>{{ o.name }}</td>
             <td class="mono">{{ o.slug }}</td>
             <td class="mono">{{ new Date(o.createdAt).toLocaleString('zh-CN', { hour12: false }) }}</td>
-            <td><a style="color: var(--failed-fg)" @click="openDelete(o)">删除</a></td>
+            <td>
+              <a
+                v-if="!isDefaultOrg(o)"
+                style="color: var(--failed-fg)"
+                @click="openDelete(o)"
+              >删除</a>
+              <a
+                v-else
+                class="link-disabled"
+                title="默认组织由系统管理，不可删除"
+              >删除</a>
+            </td>
           </tr>
         </tbody>
       </table>

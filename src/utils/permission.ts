@@ -146,3 +146,25 @@ export function collectActions(groups: ActionGroup[]): string[] {
   for (const g of groups) for (const a of g.actions) out.push(a.value)
   return out
 }
+
+// 三类系统默认实体不可删的判定，与 hub 侧 service 层守卫一一对应：
+// hub 用 models.DefaultOrg().Slug / builtinAdminGroup / bootstrap 绑定主体判定，
+// 这里用同一组常量在列表数据上置灰删除按钮。hub 拦截是权威，此处只避免下发
+// 注定被 403 的请求，并给出可读原因。
+export const DEFAULT_ORG_SLUG = 'default'
+export const DEFAULT_ADMIN_GROUP_PATH = '/admin'
+
+export function isDefaultOrg(o: { slug?: string }): boolean {
+  return o.slug === DEFAULT_ORG_SLUG
+}
+
+export function isDefaultAdminGroup(g: { path?: string }): boolean {
+  return g.path === DEFAULT_ADMIN_GROUP_PATH
+}
+
+export function isDefaultPlatformBinding(b: {
+  subjectType?: string
+  subjectId?: string
+}): boolean {
+  return b.subjectType === 'group' && b.subjectId === DEFAULT_ADMIN_GROUP_PATH
+}
