@@ -183,7 +183,7 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
         <p class="hint" v-else-if="subjectOptions.length === 0">
           目录里没有可选用户，直接粘贴 `sub` 即可。
         </p>
-        <p class="hint" v-else>候选来自 Keycloak 用户目录与已绑定主体；也可直接粘贴 `sub`。</p>
+        <p class="hint" v-else>可从候选选择，也可直接粘贴用户 sub。</p>
       </div>
 
       <div class="field" v-else>
@@ -199,7 +199,7 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
           <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
         </datalist>
         <p class="hint" v-if="subjectHint">{{ subjectHint }}</p>
-        <p class="hint" v-else>组值取自 token 的 groups claim，本 realm 为 `full.path` ⇒ 必须带前导斜杠。</p>
+        <p class="hint" v-else>组路径必须带前导斜杠（如 /admin）。</p>
       </div>
 
       <div class="field">

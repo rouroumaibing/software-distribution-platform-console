@@ -154,9 +154,9 @@ const envName = (id?: string) => envs.value.find((e) => e.id === id)?.name ?? (i
       </div>
 
       <!-- ③ 密钥 -->
-      <h2 class="h2">密钥（AES-GCM 信封加密）</h2>
+      <h2 class="h2">密钥</h2>
       <div class="sub" style="margin-bottom: 8px">
-        组件各环境绑定的凭据汇总；hub 永不回明文，只显示「已设置」状态与引用名。密钥经
+        组件各环境绑定的凭据汇总；不回显明文，只显示「已设置」状态与引用名。密钥经
         <b>平台管理 → 凭据管理</b> 创建轮转。
       </div>
       <div class="card flush">

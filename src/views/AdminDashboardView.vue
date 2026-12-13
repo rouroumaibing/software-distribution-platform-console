@@ -26,8 +26,7 @@ const sections = [
     <header class="head">
       <h1>平台管理台</h1>
       <p class="muted">
-        平台级管理面（L1：<code>admin</code>）。当前平台角色：
-        <b>{{ auth.roles.join('、') || '—' }}</b>
+        当前平台角色：<b>{{ auth.roles.join('、') || '—' }}</b>
       </p>
     </header>
     <div class="cards">

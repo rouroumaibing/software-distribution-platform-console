@@ -199,8 +199,8 @@ onMounted(load)
       </div>
       <div class="field">
         <label>凭据值{{ rotateMode ? '（必填：轮转即换值）' : editId ? '（留空 = 保留现有值）' : '' }}</label>
-        <textarea v-model="form.value" class="input" rows="5" :placeholder="form.type === 'kubeconfig' ? '粘贴 kubeconfig 全文' : '凭据明文（仅内存/请求中存在，落库即加密）'"></textarea>
-        <p class="hint">明文只随本次请求上送，hub 落库前 AES-GCM 加密；列表与详情均不回显明文。</p>
+        <textarea v-model="form.value" class="input" rows="5" :placeholder="form.type === 'kubeconfig' ? '粘贴 kubeconfig 全文' : '粘贴凭据明文'"></textarea>
+        <p class="hint">凭据明文仅在本次请求中出现，保存后不再回显。</p>
         <button v-if="form.type === 'kubeconfig'" class="btn btn-pearl btn-sm" type="button" @click="previewKubeconfig">预览解析</button>
       </div>
       <div v-if="parseResult" class="parse-box">

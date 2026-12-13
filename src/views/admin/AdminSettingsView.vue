@@ -89,7 +89,7 @@ onMounted(() => {
     <h2 class="h2" style="margin: 0 0 10px">变更窗口</h2>
     <p class="muted" style="margin-top: 0">
       开启后，<strong>只有窗口内的时段允许触发新运行</strong>（所有来源：手动 / 定时 / Webhook / 事件）。
-      触发弹窗会即时预拦截；hub 侧同时强校验，窗口外触发返回 409。
+      窗口外的触发会被拒绝。
     </p>
     <div class="field" style="margin-bottom: 12px">
       <label class="chk">

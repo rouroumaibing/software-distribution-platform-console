@@ -241,13 +241,33 @@ check('AdminRolesView 平台角色内置项编辑置灰且 openEditRole 守卫',
 // 产品 UI 不承载设计文档引用：讲后端机制/规范编号的说明文案不得出现在页面模板。
 // 这些文字对使用者完成操作无价值，设计说明归原型 notebar（默认隐藏）。
 const uiFiles = [
+  '../src/views/AdminDashboardView.vue',
+  '../src/views/AgentOpsView.vue',
+  '../src/views/ClusterPermissionsView.vue',
+  '../src/views/CredentialsView.vue',
+  '../src/views/OrgDashboardView.vue',
   '../src/views/admin/AdminBindingsView.vue',
   '../src/views/admin/AdminRolesView.vue',
   '../src/views/admin/AdminAuthView.vue',
   '../src/views/admin/AdminTargetsView.vue',
+  '../src/views/admin/AdminObjectStorageSettings.vue',
+  '../src/views/admin/AdminPermissionApprovalsView.vue',
+  '../src/views/admin/AdminSettingsView.vue',
   '../src/views/component/tabs/ApprovalPoliciesTab.vue',
+  '../src/views/component/tabs/PermissionsTab.vue',
+  '../src/views/component/tabs/VarsTab.vue',
 ]
-const designRefMarks = ['规范 §2.2', 'ACCOUNT-PERMISSION-MODEL §5', 'hub 不重解释', 'hub 无 client-go', 'ADR-0002 §2', 'O-39 sweep']
+// 讲系统内部实现/规范编号/架构术语的文案碎片（对使用者无操作价值，归原型/设计文档）。
+const designRefMarks = [
+  '规范 §2.2', 'ACCOUNT-PERMISSION-MODEL §5', 'hub 不重解释', 'hub 无 client-go',
+  'ADR-0002 §2', 'O-39 sweep',
+  '平台级管理面', 'org_admin', 'hub 侧已落地', 'console 消费端', 'K8s RBAC 授权层',
+  'hub 落库前 AES-GCM', '协议层登录入口', '身份存储层恒为', '用户目录不迁移',
+  '用于登录回调与 KC', '候选来自用户目录', '候选来自组目录', 'realm groups mapper',
+  'chart 引导配置', 'permission_requests', 'pipeline_approvals', '自动写绑定',
+  '由 hub 判定', 'hub 侧同时强校验', '返回 409', '候选来自 Keycloak',
+  '组值取自 token', 'full.path', 'AES-GCM 信封加密', 'hub 永不回明文',
+]
 check('页面模板无设计文档引用/后端机制说明', () => {
   for (const rel of uiFiles) {
     const src = readFileSync(new URL(rel, import.meta.url), 'utf8')

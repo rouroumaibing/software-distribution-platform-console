@@ -122,7 +122,7 @@ function copyKubeconfig() {
   <div class="page">
     <header class="page-head">
       <h1>集群权限</h1>
-      <p class="muted">K8s RBAC 授权层：环境集群上的角色绑定 + User 主体 kubeconfig 签发/吊销。</p>
+      <p class="muted">环境集群上的角色绑定 + kubeconfig 签发/吊销。</p>
       <button class="btn primary" @click="showCreate = true">新建集群权限</button>
     </header>
 

@@ -180,7 +180,7 @@ onMounted(load)
 
     <p class="muted" style="margin: 0 0 14px">
       切换只影响之后产生的制品；已登记制品仍在原存储位置中，切换前请自行迁移历史对象。
-      {{ revision ? `当前配置版本：${revision}` : '当前使用文件系统后端（chart 引导配置）。' }}
+      {{ revision ? `当前配置版本：${revision}` : '当前使用文件系统后端。' }}
     </p>
 
     <div style="display: flex; gap: 10px">

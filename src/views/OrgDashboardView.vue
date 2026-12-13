@@ -18,7 +18,7 @@ const isAdmin = computed(() => org.value !== '' && auth.orgAdmins.includes(org.v
     <header class="head">
       <h1>组织工作台 · {{ org || '—' }}</h1>
       <p class="muted" v-if="isAdmin">
-        你是组织 <b>{{ org }}</b> 的管理员（L2：<code>org_admin</code>）。
+        你是组织 <b>{{ org }}</b> 的管理员。
       </p>
       <p class="muted" v-else>当前账号不是组织 {{ org }} 的管理员。</p>
     </header>

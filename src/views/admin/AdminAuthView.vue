@@ -125,9 +125,8 @@ onMounted(loadAuthSettings)
     <div class="card" style="max-width: 720px">
       <h2 class="h2" style="margin: 0 0 10px">登录模式</h2>
       <p class="muted" style="margin-top: 0">
-        协议层登录入口：<strong>自研账号登录</strong>（default）= 平台自持用户名/密码表单，无 SSO；
-        <strong>单点登录</strong>（keycloak）= 跳转 Keycloak 走 OIDC，带企业 SSO。两者互斥；
-        身份存储层恒为 Keycloak（用户目录不迁移）。
+        <strong>自研账号登录</strong>使用平台用户名/密码，无 SSO；
+        <strong>单点登录</strong>跳转企业身份提供商，支持 SSO。两者互斥。
       </p>
       <div class="field" style="margin-bottom: 12px">
         <div class="seg">
@@ -179,7 +178,7 @@ onMounted(loadAuthSettings)
       <div class="field">
         <label>别名（alias）</label>
         <input v-model="idpForm.alias" class="input" type="text" placeholder="如 oidc-corp / saml-adfs" :disabled="!!idpEditAlias" />
-        <p class="hint">创建后不可修改；用于登录回调与 KC realm 内唯一标识。</p>
+        <p class="hint">创建后不可修改。</p>
       </div>
       <div class="field">
         <label>显示名</label>

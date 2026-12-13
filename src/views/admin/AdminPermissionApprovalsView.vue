@@ -52,7 +52,7 @@ onMounted(load)
   <div>
     <div class="toolbar" style="margin-top: 0">
       <span class="h2" style="margin: 0">待审批</span>
-      <span class="muted">permission_requests · 批准后 hub 自动写绑定并带有效期</span>
+      <span class="muted">批准后自动写入带有效期的绑定</span>
       <div class="spacer"></div>
       <button class="btn btn-sm" @click="load">刷新</button>
     </div>
@@ -106,7 +106,7 @@ onMounted(load)
     </div>
     <div class="infobar" style="margin-top: 14px">
       <div class="infobar-h">审批是流程，决策是规则</div>
-      <div class="infobar-b">本页处理权限申请（<span class="mono">permission_requests</span>）；运行卡点审批（<span class="mono">pipeline_approvals</span>）在运行详情页处理，两者严格分区。批准 / 驳回写审计；申请人本人不可自审由 hub 判定。</div>
+      <div class="infobar-b">本页处理权限申请；运行卡点审批在运行详情页处理，两者分开管理。批准 / 驳回均写审计；申请人不可自审。</div>
     </div>
   </div>
 </template>

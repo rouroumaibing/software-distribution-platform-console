@@ -168,7 +168,7 @@ async function removeBinding(id: string) {
           <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
         </datalist>
         <p class="hint" v-if="subjectHint">{{ subjectHint }}</p>
-        <p class="hint" v-else>候选来自用户目录与已绑定主体；新主体直接粘贴 sub 即可。</p>
+        <p class="hint" v-else>新主体可直接粘贴用户 sub。</p>
       </div>
       <div class="field" v-else>
         <label>用户组路径</label>
@@ -177,7 +177,7 @@ async function removeBinding(id: string) {
           <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
         </datalist>
         <p class="hint" v-if="subjectHint">{{ subjectHint }}</p>
-        <p class="hint" v-else>组主体须带前导斜杠（realm groups mapper 为 full.path）；候选来自组目录与已绑定主体，/org:* 为平台托管只读组。</p>
+        <p class="hint" v-else>组路径须带前导斜杠（如 /admin）；/org:* 为平台托管只读组。</p>
       </div>
       <div class="field">
         <label>平台角色</label>

@@ -159,7 +159,7 @@ onBeforeUnmount(stopStream)
     <div class="page-head">
       <h1 class="title">接入目标操作台账</h1>
       <div class="sub">
-        <span class="mono">{{ targetId.slice(0, 8) }}</span> · 直连执行 / Runner 安装升级的历史与实时输出（hub 侧已落地，console 消费端）
+        <span class="mono">{{ targetId.slice(0, 8) }}</span> · 直连执行 / Runner 安装升级的历史与实时输出
         <span v-if="pkgVersions" class="mono"> · 版本矩阵：hub {{ pkgVersions.hub }} / runner {{ pkgVersions.runner }}</span>
       </div>
     </div>
