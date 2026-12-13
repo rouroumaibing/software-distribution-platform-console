@@ -312,6 +312,10 @@ const profile = computed(() => {
 
 async function logout() {
   await auth.logout()
+  // 路由守卫只在导航时校验认证（router/index.ts beforeEach），登出是纯状态
+  // 变化、不触发守卫——须显式跳自有登录页（AUTH-ARCHITECTURE §9）；会话已在
+  // 服务端清除，留在受保护页的后续请求只会拿到 401。
+  router.push({ name: 'user-login' })
 }
 </script>
 
