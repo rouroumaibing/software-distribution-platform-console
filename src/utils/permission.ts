@@ -169,19 +169,27 @@ export function isDefaultPlatformBinding(b: {
   return b.subjectType === 'group' && b.subjectId === DEFAULT_ADMIN_GROUP_PATH
 }
 
-// bootstrap 组织归属（group /admin → default org，role admin）不可解绑，与 hub
-// OrgMemberService.Unbind 的守卫同维度（主体/组织/角色三者全中才算锚点）。
-// 前端置灰避免下发注定 403 的请求；hub 拦截是权威。
+// all-org 作用域行（orgId 为空 = hub 侧 org_id NULL）：主体在「全部组织」持有
+// 该行角色，授权期由 hub 展开为每个现有组织（ORG-ALL-SCOPE §2）。前端用它把
+// 归属显示为 All（全部组织），并把 bootstrap all-org 锚点纳入不可解绑判定。
+export function isAllOrgMembership(m: { orgId?: string }): boolean {
+  return !m.orgId
+}
+
+// bootstrap 组织归属（group /admin → default org 或 all-org 作用域，role admin）
+// 不可解绑，与 hub OrgMemberService.Unbind 的守卫同维度（主体/角色/范围三者
+// 全中才算锚点）。前端置灰避免下发注定 403 的请求；hub 拦截是权威。
 export function isDefaultAdminMembership(m: {
   subjectType?: string
   subjectId?: string
+  orgId?: string
   orgSlug?: string
   role?: string
 }): boolean {
-  return m.subjectType === 'group'
-    && m.subjectId === DEFAULT_ADMIN_GROUP_PATH
-    && m.orgSlug === DEFAULT_ORG_SLUG
-    && m.role === 'admin'
+  if (m.subjectType !== 'group' || m.subjectId !== DEFAULT_ADMIN_GROUP_PATH || m.role !== 'admin') {
+    return false
+  }
+  return isAllOrgMembership(m) || m.orgSlug === DEFAULT_ORG_SLUG
 }
 
 // 内置（isSystem）平台角色不可编辑。hub 侧 Update 已按 cur.IsSystem 拦截

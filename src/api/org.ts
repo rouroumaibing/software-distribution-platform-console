@@ -31,7 +31,9 @@ export const orgApi = {
 // org_members 表是归属真源。
 export interface OrgMembership {
   id: string
-  orgId: string
+  // orgId 为空 = all-org 作用域行（hub org_id NULL）：主体在全部组织持有该
+  // 行角色（ORG-ALL-SCOPE §2），前端显示为 All（全部组织）。
+  orgId?: string
   orgSlug: string
   orgName: string
   subjectType: 'user' | 'group'

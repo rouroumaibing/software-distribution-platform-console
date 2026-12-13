@@ -8,7 +8,7 @@ import { isAxiosStatus } from '@/api/http'
 import { copyText } from '@/utils/runnerInstall'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
-import { isDefaultAdminGroup, isDefaultAdminMembership } from '@/utils/permission'
+import { isAllOrgMembership, isDefaultAdminGroup, isDefaultAdminMembership } from '@/utils/permission'
 import { useAdminDirectory } from './useAdminDirectory'
 import { orgApi, orgMembershipApi, type Org, type OrgMembership } from '@/api/org'
 
@@ -37,6 +37,10 @@ async function loadMemberships() {
   }
 }
 const isOrgCarrier = (g: KCGroup) => g.path.startsWith('/org:')
+
+// 创建弹窗的组织默认值：默认组织 default。列表未加载完时为空串，由下拉的
+// 「选择组织…」空选项兜底（提交时仍会校验非空）。
+const defaultOrgId = computed(() => orgs.value.find((o) => o.slug === 'default')?.id ?? '')
 
 // subjectOrgs 返回某主体的归属行（用户按 sub、组按路径匹配）。
 function subjectOrgs(kind: 'user' | 'group', id: string): OrgMembership[] {
@@ -132,13 +136,15 @@ async function confirmDelete() {
 
 const userModal = ref(false)
 const userSaving = ref(false)
-const userForm = reactive({ username: '', email: '' })
+// orgId：创建即落组织归属（默认 default），避免新用户停在「未绑定」状态。
+const userForm = reactive({ username: '', email: '', orgId: '' })
 // 一次性口令展示：关掉就再也看不到（与 enroll-token 同语义）。
 const pwShow = ref<{ title: string; username: string; password: string } | null>(null)
 
 function openCreateUser() {
   userForm.username = ''
   userForm.email = ''
+  userForm.orgId = defaultOrgId.value
   userModal.value = true
 }
 async function saveUser() {
@@ -148,6 +154,16 @@ async function saveUser() {
     const created = await directoryApi.users.create({
       username: userForm.username.trim(), email: userForm.email.trim() || undefined,
     })
+    if (userForm.orgId && created?.id) {
+      try {
+        await orgMembershipApi.bind({
+          orgId: userForm.orgId, subjectType: 'user', subjectId: created.id, role: 'member',
+        })
+      } catch (e) {
+        // 归属绑定失败不回滚创建（用户已存在）：提示后在「组织」弹窗补绑。
+        showToast('组织归属绑定失败，可在「组织」中补绑：' + apiErrorMessage(e), 'error')
+      }
+    }
     userModal.value = false
     pwShow.value = {
       title: '用户已创建', username: created?.username ?? userForm.username.trim(),
@@ -183,9 +199,10 @@ async function toggleUser(u: KCUser) {
 
 const groupModal = ref(false)
 const groupSaving = ref(false)
-const groupForm = reactive({ name: '' })
+const groupForm = reactive({ name: '', orgId: '' })
 function openCreateGroup() {
   groupForm.name = ''
+  groupForm.orgId = defaultOrgId.value
   groupModal.value = true
 }
 // 与 hub validateRBACGroupName 对齐：名非空、不含 `/`、不得撞组织载体前缀。
@@ -200,7 +217,16 @@ async function saveGroup() {
   if (invalid) { showToast(invalid, 'error'); return }
   groupSaving.value = true
   try {
-    await directoryApi.groups.create(groupForm.name.trim())
+    const created = await directoryApi.groups.create(groupForm.name.trim())
+    if (groupForm.orgId && created?.path) {
+      try {
+        await orgMembershipApi.bind({
+          orgId: groupForm.orgId, subjectType: 'group', subjectId: created.path, role: 'member',
+        })
+      } catch (e) {
+        showToast('组织归属绑定失败，可在「组织」中补绑：' + apiErrorMessage(e), 'error')
+      }
+    }
     showToast('已创建用户组', 'info')
     groupModal.value = false
     await loadDirectory()
@@ -283,7 +309,7 @@ onMounted(() => {
               <td>
                 <template v-if="subjectOrgs('user', u.id).length">
                   <span v-for="m in subjectOrgs('user', u.id)" :key="m.id" class="chip" style="margin-right: 4px">
-                    {{ m.orgName }}<template v-if="m.role === 'admin'"> · 管理员</template>
+                    {{ isAllOrgMembership(m) ? 'All（全部组织）' : m.orgName }}<template v-if="m.role === 'admin'"> · 管理员</template>
                   </span>
                 </template>
                 <span v-else class="muted">未绑定</span>
@@ -321,7 +347,7 @@ onMounted(() => {
               <td>
                 <template v-if="subjectOrgs('group', g.path).length">
                   <span v-for="m in subjectOrgs('group', g.path)" :key="m.id" class="chip" style="margin-right: 4px">
-                    {{ m.orgName }}<template v-if="m.role === 'admin'"> · 管理员</template>
+                    {{ isAllOrgMembership(m) ? 'All（全部组织）' : m.orgName }}<template v-if="m.role === 'admin'"> · 管理员</template>
                   </span>
                 </template>
                 <span v-else class="muted">未绑定</span>
@@ -351,6 +377,14 @@ onMounted(() => {
   <Modal :open="userModal" title="新建用户" @close="userModal = false">
     <div class="field"><label>用户名</label><input v-model="userForm.username" class="input" type="text" placeholder="如 zhang.san" /></div>
     <div class="field"><label>邮箱</label><input v-model="userForm.email" class="input" type="email" placeholder="可选" /></div>
+    <div class="field">
+      <label>所属组织</label>
+      <select v-model="userForm.orgId" class="input">
+        <option value="">选择组织…</option>
+        <option v-for="o in orgs" :key="o.id" :value="o.id">{{ o.name }}（{{ o.slug }}）</option>
+      </select>
+      <p class="hint">默认组织为 default；创建后自动建立组织归属，稍后可在「组织」中调整。</p>
+    </div>
     <p class="hint">创建成功后展示一次性临时口令，首登强制修改（UPDATE_PASSWORD）；口令只显示这一次。</p>
     <template #foot>
       <button class="btn btn-pearl" @click="userModal = false">取消</button>
@@ -372,6 +406,14 @@ onMounted(() => {
       <label>组名</label>
       <input v-model="groupForm.name" class="input" type="text" placeholder="如 admin / team-deployer" />
       <p class="hint">不能包含 /（不支持嵌套）；org: 前缀是组织载体组保留名。</p>
+    </div>
+    <div class="field">
+      <label>所属组织</label>
+      <select v-model="groupForm.orgId" class="input">
+        <option value="">选择组织…</option>
+        <option v-for="o in orgs" :key="o.id" :value="o.id">{{ o.name }}（{{ o.slug }}）</option>
+      </select>
+      <p class="hint">默认组织为 default；创建后自动建立组织归属，稍后可在「组织」中调整。</p>
     </div>
     <template #foot>
       <button class="btn btn-pearl" @click="groupModal = false">取消</button>
@@ -431,7 +473,7 @@ onMounted(() => {
         <thead><tr><th>组织</th><th>角色</th><th></th></tr></thead>
         <tbody>
           <tr v-for="m in targetMemberships" :key="m.id">
-            <td>{{ m.orgName }}（{{ m.orgSlug }}）</td>
+            <td>{{ isAllOrgMembership(m) ? 'All（全部组织）' : `${m.orgName}（${m.orgSlug}）` }}</td>
             <td>{{ m.role === 'admin' ? '管理员' : '成员' }}</td>
             <td>
               <a v-if="!isDefaultAdminMembership(m)" style="color: var(--failed-fg)" @click="removeOrgBinding(m)">移除</a>

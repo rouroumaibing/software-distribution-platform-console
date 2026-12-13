@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs'
 import {
   formatExpiryISO,
   isBuiltinRole,
+  isAllOrgMembership,
   isDefaultAdminGroup,
   isDefaultAdminMembership,
   isDefaultOrg,
@@ -212,14 +213,42 @@ check('AdminBindingsView 默认绑定解绑置灰且 removeBinding 守卫', () =
 
 // 默认实体的两类成员关系同样不可变：/admin 组成员不可移出，bootstrap 组织归属
 // 不可移除。hub 侧分别由 assertMutableGroup / OrgMemberService.Unbind 挡 403。
-check('isDefaultAdminMembership 只认 group + /admin + default + admin', () => {
-  const anchor = { subjectType: 'group', subjectId: '/admin', orgSlug: 'default', role: 'admin' }
+check('isDefaultAdminMembership 只认 group + /admin + default/all-org + admin', () => {
+  // orgId 存在 = 显式组织行；orgId 缺失 = all-org 作用域行（ORG-ALL-SCOPE §2）。
+  const anchor = { subjectType: 'group', subjectId: '/admin', orgId: '0f0e-uuid', orgSlug: 'default', role: 'admin' }
   assert.equal(isDefaultAdminMembership(anchor), true)
   assert.equal(isDefaultAdminMembership({ ...anchor, orgSlug: 'rnd-center' }), false)
   assert.equal(isDefaultAdminMembership({ ...anchor, role: 'member' }), false)
   assert.equal(isDefaultAdminMembership({ ...anchor, subjectType: 'user' }), false)
   assert.equal(isDefaultAdminMembership({ ...anchor, subjectId: '/team-a' }), false)
   assert.equal(isDefaultAdminMembership({}), false)
+  // all-org 锚点：group /admin + admin 角色 + orgId 缺失。
+  assert.equal(isDefaultAdminMembership({ subjectType: 'group', subjectId: '/admin', role: 'admin' }), true)
+  assert.equal(isDefaultAdminMembership({ subjectType: 'group', subjectId: '/team-a', role: 'admin' }), false)
+})
+check('isAllOrgMembership 只认 orgId 缺失的归属行', () => {
+  assert.equal(isAllOrgMembership({}), true)
+  assert.equal(isAllOrgMembership({ orgId: '' }), true)
+  assert.equal(isAllOrgMembership({ orgId: '0f0e-uuid' }), false)
+})
+check('AdminDirectoryView 归属显示 All（全部组织）且锚点复用同一守卫', () => {
+  const src = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
+  // 三处渲染入口：用户列表、用户组列表、组织归属弹窗。
+  assert.match(src, /isAllOrgMembership\(m\) \? 'All（全部组织）' : m\.orgName/)
+  assert.match(src, /isAllOrgMembership\(m\) \? 'All（全部组织）' : `\$\{m\.orgName\}（\$\{m\.orgSlug\}）`/)
+})
+check('AdminDirectoryView 创建用户/组弹窗选组织且默认 default', () => {
+  const src = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
+  // 默认值来源：slug === 'default' 的组织。
+  assert.match(src, /const defaultOrgId = computed\(\(\) => orgs\.value\.find\(\(o\) => o\.slug === 'default'\)\?\.id \?\? ''\)/)
+  // 两个弹窗都绑定组织下拉并在打开时预置默认组织。
+  assert.match(src, /<select v-model="userForm\.orgId" class="input">/)
+  assert.match(src, /<select v-model="groupForm\.orgId" class="input">/)
+  assert.match(src, /userForm\.orgId = defaultOrgId\.value/)
+  assert.match(src, /groupForm\.orgId = defaultOrgId\.value/)
+  // 创建成功即落组织归属（用户按 id、组按 path，与 Bind API 的主体口径一致）。
+  assert.match(src, /orgId: userForm\.orgId, subjectType: 'user', subjectId: created\.id, role: 'member',/)
+  assert.match(src, /orgId: groupForm\.orgId, subjectType: 'group', subjectId: created\.path, role: 'member',/)
 })
 check('AdminDirectoryView 默认 admin 组成员移出置灰且 removeMember 守卫', () => {
   const src = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
