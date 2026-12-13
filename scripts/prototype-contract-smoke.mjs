@@ -244,19 +244,19 @@ check('原型与文档同步升级入口契约', () => {
   assert.ok(docIndex.includes('接入管理 Runner 升级按钮基线'), '设计文档缺升级入口基线')
 })
 
-// ---- 契约 9：用户与权限页 3 Tab（源码 / 原型 / 设计文档三方一致）----
-check('用户与权限页 3 Tab 三方口径一致', () => {
+// ---- 契约 9：用户与权限页 5 Tab（源码 / 原型 / 设计文档三方一致）----
+check('用户与权限页 5 Tab 三方口径一致', () => {
   const s = src.adminPermissions
-  for (const label of ['用户', '用户组', '角色与绑定']) {
+  for (const label of ['用户', '用户组', '组织管理', '角色绑定', '角色管理']) {
     assert.ok(s.includes(`label: '${label}'`), `源码缺 Tab ${label}`)
   }
   assert.ok(!s.includes("'auth'"), '认证设置是左栏独立页，不应再作为权限页 Tab')
   assert.ok(
-    proto.includes("const tabs = [['users','用户',KC_USERS.length],['groups','用户组',KC_GROUPS.length],['roles','角色与绑定',PLATFORM_BINDINGS.length]]"),
+    proto.includes("const tabs = [['users','用户',KC_USERS.length],['groups','用户组',KC_GROUPS.length],['orgs','组织管理',ORGS.length],['bindings','角色绑定',PLATFORM_BINDINGS.length],['roles','角色管理',PLATFORM_ROLES.length]]"),
     '原型权限页 Tab 数/顺序与源码不一致',
   )
   const ui05 = read(path.join(DOCS, 'features/ui-05-page-layouts.md'))
-  assert.ok(ui05.includes('3 个 Tab：用户 / 用户组 / 角色与绑定'), '设计文档 §7.16 缺 3 Tab 契约')
+  assert.ok(ui05.includes('5 个 Tab：用户 / 用户组 / 组织管理 / 角色绑定 / 角色管理'), '设计文档 §7.16 缺 5 Tab 契约')
 })
 
 // ---- 契约 8：生成链（源码 → JSON → 原型块 / 文档表格）全链一致 ----

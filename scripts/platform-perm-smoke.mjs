@@ -157,8 +157,9 @@ check('删除确认门：输入名逐字匹配前禁用确认按钮', () => {
 check('404 幂等：isAxiosStatus(e, 404) 视为已删除', () => {
   assert.match(dirSrc, /isAxiosStatus\(e, 404\)/)
 })
-check('/org: 载体组不渲染删除入口', () => {
-  assert.match(dirSrc, /v-if="!g\.path\.startsWith\('\/org:'\)"[^>]*@click="openDelete/)
+check('组织载体组不渲染删除入口', () => {
+  assert.match(dirSrc, /const isOrgCarrier = \(g: KCGroup\) =>[\s\S]*?g\.path\.startsWith\('\/org:'\)[\s\S]*?orgCarrierPaths\.value\.has\(g\.path\)/)
+  assert.match(dirSrc, /v-if="!isOrgCarrier\(g\)"[^>]*@click="openDelete/)
 })
 
 // 审批策略编辑入口契约（N4）：PUT /components/:id/approval-policies 的 UI 落点 +

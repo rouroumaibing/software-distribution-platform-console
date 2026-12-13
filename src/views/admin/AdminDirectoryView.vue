@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // M1 用户与组管理（ui-05 §7.14）：经 hub 代理 Keycloak Admin REST 的账号生命周期。
 // 临时口令由 hub 生成、响应只返回一次；requiredActions=[UPDATE_PASSWORD] 首登强制改密。
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { directoryApi, type KCUser, type KCGroup } from '@/api/permission'
 import { isAxiosStatus } from '@/api/http'
@@ -9,10 +9,33 @@ import { copyText } from '@/utils/runnerInstall'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 import { useAdminDirectory } from './useAdminDirectory'
+import { orgApi, type Org } from '@/api/org'
 
 // 权限页 Tab 化：宿主指定只渲染用户或用户组一块；独立使用时（无 prop）两块都渲染。
 const props = defineProps<{ section?: 'users' | 'groups' }>()
 const { dirUsers, dirGroups, dirAvailable, loadDirectory } = useAdminDirectory()
+
+// 组织载体组（/{slug}、/{slug}/admins）由 hub 随组织自动维护，与用户组是不同维度：
+// 按组织 slug 精确判定，避免把 /admin 这类普通用户组误标为系统管理；旧 /org: 前缀一并纳入。
+const orgs = ref<Org[]>([])
+const orgCarrierPaths = computed(() => {
+  const paths = new Set<string>()
+  for (const o of orgs.value) {
+    paths.add(`/${o.slug}`)
+    paths.add(`/${o.slug}/admins`)
+  }
+  return paths
+})
+const isOrgCarrier = (g: KCGroup) =>
+  g.path.startsWith('/org:') || orgCarrierPaths.value.has(g.path)
+async function loadOrgs() {
+  try {
+    const p = await orgApi.list({ page: 1, pageSize: 200 })
+    orgs.value = p.items
+  } catch {
+    orgs.value = []
+  }
+}
 
 // 硬删确认门：输入主体名与显示名逐字一致才放行（不可逆，且会连带清权限绑定/会话）。
 // 用户与组共用一个弹窗，避免两份几乎相同的确认逻辑。
@@ -182,7 +205,10 @@ async function copyPw() {
   if (pwShow.value && (await copyText(pwShow.value.password))) showToast('已复制到剪贴板', 'info')
 }
 
-onMounted(loadDirectory)
+onMounted(() => {
+  void loadDirectory()
+  void loadOrgs()
+})
 </script>
 
 <template>
@@ -232,8 +258,8 @@ onMounted(loadDirectory)
               <td class="mono">{{ g.path }}</td>
               <td class="row-actions">
                 <a @click="openMembers(g)">成员</a>
-                <a v-if="!g.path.startsWith('/org:')" style="color: var(--failed-fg)" @click="openDelete({ kind: 'group', item: g })">删除</a>
-                <span v-if="g.path.startsWith('/org:')" class="muted" title="组织载体组由系统自动管理（§2.3），不可在此修改">系统管理</span>
+                <a v-if="!isOrgCarrier(g)" style="color: var(--failed-fg)" @click="openDelete({ kind: 'group', item: g })">删除</a>
+                <span v-if="isOrgCarrier(g)" class="muted" title="组织载体组由系统自动管理，请在「组织管理」页维护组织">系统管理</span>
               </td>
             </tr>
           </tbody>

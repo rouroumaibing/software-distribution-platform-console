@@ -124,23 +124,6 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
 
 <template>
   <div>
-    <div class="perm-note">
-      这里管理<b>对这个组件</b>的授权（role-bindings）；平台级权限在左侧
-      <b>平台管理 → 用户与平台权限</b>。
-    </div>
-    <div class="perm-note">
-      主体按 Keycloak 的 <b>`sub`</b> 标识（用户组按组路径）。下拉候选来自用户/组目录与
-      本组件<b>已绑定过</b>的主体；目录不可用或无权限时，请直接填 `sub` / 组路径
-      （在 Keycloak 用户详情里复制）。
-    </div>
-    <div class="perm-note warn">
-      <b>审批人配置：</b>组件审批人持有 <code>approval:approve</code>（内置
-      <code>component-approver</code> / <code>component-admin</code>）。合法审批人
-      <b>可以审批自己发起的运行</b>（自审放行，审计侧按
-      <code>requested_by_sub == approver</code> 留痕，plans/INITIATED-BY-ME §4.4 拍板）。
-      推荐用组绑定，避免单人阻塞。
-    </div>
-
     <div class="toolbar">
       <div class="spacer"></div>
       <button class="btn btn-pearl" @click="modal = true">＋ 添加绑定</button>
@@ -240,20 +223,6 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
 </template>
 
 <style scoped>
-/* 本块原先引用了三个**从未定义**的令牌（--border / --primary / --muted-fg）——
-   无效声明会被整条丢弃，等于边框/文字色静默失效。本轮统一到 §9.2 权威名。 */
-.perm-note {
-  background: var(--accent-soft);
-  border: 1px solid transparent;
-  border-radius: var(--radius-card);
-  padding: 10px 14px;
-  font-size: 13px;
-  margin-bottom: 4px;
-}
-.perm-note.warn {
-  background: var(--warning-bg);
-  border-color: transparent;
-}
 .field .hint {
   margin: 4px 0 0;
   font-size: 12px;
