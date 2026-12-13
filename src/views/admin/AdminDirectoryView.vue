@@ -8,7 +8,7 @@ import { isAxiosStatus } from '@/api/http'
 import { copyText } from '@/utils/runnerInstall'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
-import { isDefaultAdminGroup } from '@/utils/permission'
+import { isDefaultAdminGroup, isDefaultAdminMembership } from '@/utils/permission'
 import { useAdminDirectory } from './useAdminDirectory'
 import { orgApi, orgMembershipApi, type Org, type OrgMembership } from '@/api/org'
 
@@ -77,6 +77,7 @@ async function saveOrgBinding() {
   }
 }
 async function removeOrgBinding(m: OrgMembership) {
+  if (isDefaultAdminMembership(m)) return
   if (!window.confirm(`移除「${m.orgName}」的归属关系？`)) return
   try {
     await orgMembershipApi.unbind(m.id)
@@ -243,7 +244,7 @@ async function addMember() {
 }
 async function removeMember(u: KCUser) {
   const g = membersGroup.value
-  if (!g) return
+  if (!g || isDefaultAdminGroup(g)) return
   if (!window.confirm(`把「${u.username}」移出「${g.name}」？`)) return
   try {
     await directoryApi.groups.removeMember(g.id, u.id)
@@ -398,7 +399,10 @@ onMounted(() => {
           <tr v-for="u in members" :key="u.id">
             <td class="mono" :title="u.id">{{ u.username }}</td>
             <td>{{ u.email || '—' }}</td>
-            <td><a style="color: var(--failed-fg)" @click="removeMember(u)">移出</a></td>
+            <td>
+              <a v-if="!isDefaultAdminGroup(membersGroup!)" style="color: var(--failed-fg)" @click="removeMember(u)">移出</a>
+              <span v-else class="link-disabled" title="默认 admin 组成员由系统管理，不可移出">移出</span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -429,7 +433,10 @@ onMounted(() => {
           <tr v-for="m in targetMemberships" :key="m.id">
             <td>{{ m.orgName }}（{{ m.orgSlug }}）</td>
             <td>{{ m.role === 'admin' ? '管理员' : '成员' }}</td>
-            <td><a style="color: var(--failed-fg)" @click="removeOrgBinding(m)">移除</a></td>
+            <td>
+              <a v-if="!isDefaultAdminMembership(m)" style="color: var(--failed-fg)" @click="removeOrgBinding(m)">移除</a>
+              <span v-else class="link-disabled" title="默认管理员归属由系统管理，不可移除">移除</span>
+            </td>
           </tr>
         </tbody>
       </table>

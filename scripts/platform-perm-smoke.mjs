@@ -13,6 +13,7 @@ import {
   formatExpiryISO,
   isBuiltinRole,
   isDefaultAdminGroup,
+  isDefaultAdminMembership,
   isDefaultOrg,
   isDefaultPlatformBinding,
   normalizeSubjects,
@@ -207,6 +208,31 @@ check('AdminBindingsView 默认绑定解绑置灰且 removeBinding 守卫', () =
   assert.match(src, /v-if="!isDefaultPlatformBinding\(b\)"[\s\S]*?@click="removeBinding\(b\.id\)"/)
   assert.match(src, /v-else[\s\S]*?class="link-disabled"[\s\S]*?title="默认 admin 平台绑定由系统管理，不可解绑"/)
   assert.match(src, /if \(target && isDefaultPlatformBinding\(target\)\) return/)
+})
+
+// 默认实体的两类成员关系同样不可变：/admin 组成员不可移出，bootstrap 组织归属
+// 不可移除。hub 侧分别由 assertMutableGroup / OrgMemberService.Unbind 挡 403。
+check('isDefaultAdminMembership 只认 group + /admin + default + admin', () => {
+  const anchor = { subjectType: 'group', subjectId: '/admin', orgSlug: 'default', role: 'admin' }
+  assert.equal(isDefaultAdminMembership(anchor), true)
+  assert.equal(isDefaultAdminMembership({ ...anchor, orgSlug: 'rnd-center' }), false)
+  assert.equal(isDefaultAdminMembership({ ...anchor, role: 'member' }), false)
+  assert.equal(isDefaultAdminMembership({ ...anchor, subjectType: 'user' }), false)
+  assert.equal(isDefaultAdminMembership({ ...anchor, subjectId: '/team-a' }), false)
+  assert.equal(isDefaultAdminMembership({}), false)
+})
+check('AdminDirectoryView 默认 admin 组成员移出置灰且 removeMember 守卫', () => {
+  const src = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
+  assert.match(src, /isDefaultAdminGroup, isDefaultAdminMembership/)
+  assert.match(src, /if \(!g \|\| isDefaultAdminGroup\(g\)\) return/)
+  assert.match(src, /<a v-if="!isDefaultAdminGroup\(membersGroup!\)"[\s\S]*?@click="removeMember\(u\)">移出<\/a>/)
+  assert.match(src, /<span v-else class="link-disabled" title="默认 admin 组成员由系统管理，不可移出">移出<\/span>/)
+})
+check('AdminDirectoryView 默认管理员归属移除置灰且 removeOrgBinding 守卫', () => {
+  const src = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
+  assert.match(src, /if \(isDefaultAdminMembership\(m\)\) return/)
+  assert.match(src, /<a v-if="!isDefaultAdminMembership\(m\)"[\s\S]*?@click="removeOrgBinding\(m\)">移除<\/a>/)
+  assert.match(src, /<span v-else class="link-disabled" title="默认管理员归属由系统管理，不可移除">移除<\/span>/)
 })
 
 // 审批策略编辑入口契约（N4）：PUT /components/:id/approval-policies 的 UI 落点 +

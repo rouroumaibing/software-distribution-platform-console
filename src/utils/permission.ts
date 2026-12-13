@@ -169,6 +169,21 @@ export function isDefaultPlatformBinding(b: {
   return b.subjectType === 'group' && b.subjectId === DEFAULT_ADMIN_GROUP_PATH
 }
 
+// bootstrap 组织归属（group /admin → default org，role admin）不可解绑，与 hub
+// OrgMemberService.Unbind 的守卫同维度（主体/组织/角色三者全中才算锚点）。
+// 前端置灰避免下发注定 403 的请求；hub 拦截是权威。
+export function isDefaultAdminMembership(m: {
+  subjectType?: string
+  subjectId?: string
+  orgSlug?: string
+  role?: string
+}): boolean {
+  return m.subjectType === 'group'
+    && m.subjectId === DEFAULT_ADMIN_GROUP_PATH
+    && m.orgSlug === DEFAULT_ORG_SLUG
+    && m.role === 'admin'
+}
+
 // 内置（isSystem）平台角色不可编辑。hub 侧 Update 已按 cur.IsSystem 拦截
 // （internal/permission/service/platform_role.go），这里置灰编辑入口，避免下发
 // 注定被 403 的请求。组件角色编辑入口本来就有 v-if="!r.isSystem" 守卫，与之一致。
