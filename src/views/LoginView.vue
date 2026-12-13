@@ -124,19 +124,23 @@ async function onChangePassword() {
 </template>
 
 <style scoped>
+/* 主题适配：全部走 tokens.css 语义令牌（:root[data-theme='dark'] 自动切换），
+   禁止硬编码浅色值 —— 此前整页写死 #f5f5f5/#fff，暗色主题下登录页仍是纯白刺眼。 */
 .login-page {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--bg);
 }
 .login-card {
   width: 320px;
   padding: 24px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  background: #fff;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
+  background: var(--surface);
+  color: var(--text);
 }
 .login-card h2 {
   text-align: center;
@@ -149,29 +153,46 @@ input {
   margin-bottom: 12px;
   padding: 8px;
   box-sizing: border-box;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+input::placeholder {
+  color: var(--text-sub);
+  opacity: 1;
+}
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 button {
   width: 100%;
   padding: 8px;
   cursor: pointer;
   border: none;
-  border-radius: 4px;
-  background: #1976d2;
+  border-radius: 8px;
+  background: var(--accent);
   color: #fff;
+  transition: background 0.15s;
+}
+button:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 .hint {
-  color: #666;
+  color: var(--text-sub);
   margin-bottom: 12px;
   text-align: center;
 }
 .error {
-  color: #d32f2f;
+  color: var(--failed-fg);
   margin-top: 8px;
   font-size: 13px;
   text-align: center;
