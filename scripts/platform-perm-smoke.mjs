@@ -146,6 +146,7 @@ check('apiErrorMessage 退化到 error / message', () => {
 // 用户/组删除入口契约（ui-05 §7.14 M1 的生命周期收口）：API 路径 + 确认门 +
 // /org: 只读，靠源码文本钉死（这些是拼错即静默失效的字符串，编译不报错）。
 const apiSrc = readFileSync(new URL('../src/api/permission.ts', import.meta.url), 'utf8')
+const orgApiSrc = readFileSync(new URL('../src/api/org.ts', import.meta.url), 'utf8')
 const dirSrc = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
 check('directoryApi.users.remove 打 DELETE /keycloak/users/:id', () => {
   assert.match(apiSrc, /remove:\s*\(id:\s*string\)\s*=>\s*http\.delete\(`\/keycloak\/users\/\$\{id\}`\)/)
@@ -161,9 +162,19 @@ check('404 幂等：isAxiosStatus(e, 404) 视为已删除', () => {
   assert.match(dirSrc, /isAxiosStatus\(e, 404\)/)
 })
 check('组织载体组不渲染删除入口', () => {
-  assert.match(dirSrc, /const isOrgCarrier = \(g: KCGroup\) =>[\s\S]*?g\.path\.startsWith\('\/org:'\)[\s\S]*?orgCarrierPaths\.value\.has\(g\.path\)/)
+  // 组织载体组已不再由 hub 建 Keycloak 组；isOrgCarrier 只保护存量 legacy
+  // /org: 前缀组（ACCESS-CONTROL §3：归属关系在 hub org_members）。
+  assert.match(dirSrc, /const isOrgCarrier = \(g: KCGroup\) => g\.path\.startsWith\('\/org:'\)/)
   assert.match(dirSrc, /v-if="!isOrgCarrier\(g\) && !isDefaultAdminGroup\(g\)"[\s\S]*?@click="openDelete/)
   assert.match(dirSrc, /v-else-if="isDefaultAdminGroup\(g\)"[\s\S]*?title="默认 admin 组由系统管理，不可删除"/)
+})
+check('组织归属：列表展示 + 绑定弹窗走 org-memberships API', () => {
+  assert.match(dirSrc, /orgMembershipApi\.list\(\)/)
+  assert.match(dirSrc, /orgMembershipApi\.bind\(\{[\s\S]*?subjectType: t\.kind, subjectId: t\.id/)
+  assert.match(dirSrc, /orgMembershipApi\.unbind\(m\.id\)/)
+  assert.match(dirSrc, /subjectOrgs\('user', u\.id\)/)
+  assert.match(dirSrc, /subjectOrgs\('group', g\.path\)/)
+  assert.match(orgApiSrc, /list: \(\) => http\.get<Envelope<OrgMembership\[\]>>\('\/org-memberships'\)/)
 })
 
 // 三类系统默认实体不可删：判定函数（直测源码 .ts）+ 三处 view 的置灰落点。

@@ -10,31 +10,80 @@ import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 import { isDefaultAdminGroup } from '@/utils/permission'
 import { useAdminDirectory } from './useAdminDirectory'
-import { orgApi, type Org } from '@/api/org'
+import { orgApi, orgMembershipApi, type Org, type OrgMembership } from '@/api/org'
 
 // 权限页 Tab 化：宿主指定只渲染用户或用户组一块；独立使用时（无 prop）两块都渲染。
 const props = defineProps<{ section?: 'users' | 'groups' }>()
 const { dirUsers, dirGroups, dirAvailable, loadDirectory } = useAdminDirectory()
 
-// 组织载体组（/{slug}、/{slug}/admins）由 hub 随组织自动维护，与用户组是不同维度：
-// 按组织 slug 精确判定，避免把 /admin 这类普通用户组误标为系统管理；旧 /org: 前缀一并纳入。
+// 组织归属关系在 hub 侧（org_members，ACCESS-CONTROL §3）：创建用户/组时不
+// 携带组织，归属由下面弹窗显式落库。组织载体组已不再由 hub 建 Keycloak 组，
+// 仅存量 legacy /org: 前缀组保留只读保护。
 const orgs = ref<Org[]>([])
-const orgCarrierPaths = computed(() => {
-  const paths = new Set<string>()
-  for (const o of orgs.value) {
-    paths.add(`/${o.slug}`)
-    paths.add(`/${o.slug}/admins`)
-  }
-  return paths
-})
-const isOrgCarrier = (g: KCGroup) =>
-  g.path.startsWith('/org:') || orgCarrierPaths.value.has(g.path)
+const memberships = ref<OrgMembership[]>([])
 async function loadOrgs() {
   try {
     const p = await orgApi.list({ page: 1, pageSize: 200 })
     orgs.value = p.items
   } catch {
     orgs.value = []
+  }
+}
+async function loadMemberships() {
+  try {
+    memberships.value = await orgMembershipApi.list()
+  } catch {
+    memberships.value = []
+  }
+}
+const isOrgCarrier = (g: KCGroup) => g.path.startsWith('/org:')
+
+// subjectOrgs 返回某主体的归属行（用户按 sub、组按路径匹配）。
+function subjectOrgs(kind: 'user' | 'group', id: string): OrgMembership[] {
+  return memberships.value.filter((m) => m.subjectType === kind && m.subjectId === id)
+}
+
+// 组织归属弹窗：用户与组共用；绑定 = 选组织 + 角色，移除 = 删关系行。
+const memberModal = ref(false)
+const memberTarget = ref<{ kind: 'user' | 'group'; id: string; label: string } | null>(null)
+const memberOrgId = ref('')
+const memberRole = ref<'member' | 'admin'>('member')
+const memberSaving = ref(false)
+const targetMemberships = computed(() =>
+  memberTarget.value ? subjectOrgs(memberTarget.value.kind, memberTarget.value.id) : [],
+)
+function openOrgBinding(kind: 'user' | 'group', id: string, label: string) {
+  memberTarget.value = { kind, id, label }
+  memberOrgId.value = ''
+  memberRole.value = 'member'
+  memberModal.value = true
+}
+async function saveOrgBinding() {
+  const t = memberTarget.value
+  if (!t) return
+  if (!memberOrgId.value) { showToast('请选择组织', 'error'); return }
+  memberSaving.value = true
+  try {
+    await orgMembershipApi.bind({
+      orgId: memberOrgId.value, subjectType: t.kind, subjectId: t.id, role: memberRole.value,
+    })
+    showToast('已绑定组织', 'info')
+    memberModal.value = false
+    await loadMemberships()
+  } catch (e) {
+    showToast(apiErrorMessage(e), 'error')
+  } finally {
+    memberSaving.value = false
+  }
+}
+async function removeOrgBinding(m: OrgMembership) {
+  if (!window.confirm(`移除「${m.orgName}」的归属关系？`)) return
+  try {
+    await orgMembershipApi.unbind(m.id)
+    showToast('已移除归属', 'info')
+    await loadMemberships()
+  } catch (e) {
+    showToast(apiErrorMessage(e), 'error')
   }
 }
 
@@ -210,6 +259,7 @@ async function copyPw() {
 onMounted(() => {
   void loadDirectory()
   void loadOrgs()
+  void loadMemberships()
 })
 </script>
 
@@ -224,16 +274,25 @@ onMounted(() => {
       <div class="card flush">
         <div v-if="dirUsers.length === 0" class="empty">目录中没有用户</div>
         <table v-else class="table">
-          <thead><tr><th>用户名</th><th>邮箱</th><th>状态</th><th></th></tr></thead>
+          <thead><tr><th>用户名</th><th>邮箱</th><th>所属组织</th><th>状态</th><th></th></tr></thead>
           <tbody>
             <tr v-for="u in dirUsers" :key="u.id">
               <td class="mono" :title="u.id">{{ u.username }}</td>
               <td>{{ u.email || '—' }}</td>
               <td>
+                <template v-if="subjectOrgs('user', u.id).length">
+                  <span v-for="m in subjectOrgs('user', u.id)" :key="m.id" class="chip" style="margin-right: 4px">
+                    {{ m.orgName }}<template v-if="m.role === 'admin'"> · 管理员</template>
+                  </span>
+                </template>
+                <span v-else class="muted">未绑定</span>
+              </td>
+              <td>
                 <span class="badge" :style="u.enabled ? '' : 'background: var(--failed-fg)'">{{ u.enabled ? '启用' : '停用' }}</span>
                 <span v-if="(u.requiredActions ?? []).includes('UPDATE_PASSWORD')" class="chip" style="margin-left: 6px">待改密</span>
               </td>
               <td class="row-actions">
+                <a @click="openOrgBinding('user', u.id, u.username)">组织</a>
                 <a @click="resetPassword(u)">重置密码</a>
                 <a @click="toggleUser(u)">{{ u.enabled ? '停用' : '启用' }}</a>
                 <a style="color: var(--failed-fg)" @click="openDelete({ kind: 'user', item: u })">删除</a>
@@ -253,13 +312,22 @@ onMounted(() => {
       <div class="card flush">
         <div v-if="dirGroups.length === 0" class="empty">目录中没有用户组</div>
         <table v-else class="table">
-          <thead><tr><th>组名</th><th>路径</th><th></th></tr></thead>
+          <thead><tr><th>组名</th><th>路径</th><th>所属组织</th><th></th></tr></thead>
           <tbody>
             <tr v-for="g in dirGroups" :key="g.id">
               <td>{{ g.name }}</td>
               <td class="mono">{{ g.path }}</td>
+              <td>
+                <template v-if="subjectOrgs('group', g.path).length">
+                  <span v-for="m in subjectOrgs('group', g.path)" :key="m.id" class="chip" style="margin-right: 4px">
+                    {{ m.orgName }}<template v-if="m.role === 'admin'"> · 管理员</template>
+                  </span>
+                </template>
+                <span v-else class="muted">未绑定</span>
+              </td>
               <td class="row-actions">
                 <a @click="openMembers(g)">成员</a>
+                <a @click="openOrgBinding('group', g.path, g.name)">组织</a>
                 <a
                   v-if="!isOrgCarrier(g) && !isDefaultAdminGroup(g)"
                   style="color: var(--failed-fg)"
@@ -336,6 +404,38 @@ onMounted(() => {
       </table>
     </div>
     <template #foot><button class="btn btn-primary" @click="membersModal = false">完成</button></template>
+  </Modal>
+
+  <Modal :open="memberModal" :title="`组织归属 · ${memberTarget?.label ?? ''}`" @close="memberModal = false">
+    <div class="field">
+      <label>加入组织</label>
+      <div class="pw-row">
+        <select v-model="memberOrgId" class="input">
+          <option value="">选择组织…</option>
+          <option v-for="o in orgs" :key="o.id" :value="o.id">{{ o.name }}（{{ o.slug }}）</option>
+        </select>
+        <select v-model="memberRole" class="input" style="max-width: 120px">
+          <option value="member">成员</option>
+          <option value="admin">管理员</option>
+        </select>
+        <button class="btn btn-pearl" :disabled="memberSaving" @click="saveOrgBinding">绑定</button>
+      </div>
+    </div>
+    <div class="card flush">
+      <div v-if="targetMemberships.length === 0" class="empty">暂无组织归属</div>
+      <table v-else class="table">
+        <thead><tr><th>组织</th><th>角色</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="m in targetMemberships" :key="m.id">
+            <td>{{ m.orgName }}（{{ m.orgSlug }}）</td>
+            <td>{{ m.role === 'admin' ? '管理员' : '成员' }}</td>
+            <td><a style="color: var(--failed-fg)" @click="removeOrgBinding(m)">移除</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">归属关系保存在平台数据库；组织管理员决定组织工作台的可见性。</p>
+    <template #foot><button class="btn btn-primary" @click="memberModal = false">完成</button></template>
   </Modal>
 
   <Modal :open="deleteModal" :title="`删除${deleteTarget?.kind === 'user' ? '用户' : '用户组'}`" @close="deleteModal = false">
