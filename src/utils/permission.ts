@@ -107,35 +107,38 @@ export interface ActionGroup {
   label: string
   actions: ActionOption[]
 }
+// 权限点词表 = hub models.Action* 三段式（服务:资源:动作），唯一权威见
+// docs plans/PERMISSION-ACTION-VOCABULARY.md；这里只作渲染（value 必须与
+// hub 常量逐字一致，后端按字面量匹配）。
 export const COMPONENT_ROLE_ACTION_GROUPS: ActionGroup[] = [
   {
     label: '组件',
     actions: [
-      { value: 'component:read', label: '查看组件' },
-      { value: 'component:update', label: '编辑组件' },
-      { value: 'component:delete', label: '删除组件' },
-      { value: 'component:create', label: '创建组件' },
-      { value: 'component:manage', label: '管理组件（全权）' },
+      { value: 'component:component:read', label: '查看组件' },
+      { value: 'component:component:update', label: '编辑组件' },
+      { value: 'component:component:delete', label: '删除组件' },
+      { value: 'component:component:create', label: '创建组件' },
+      { value: 'component:component:manage', label: '管理组件（全权）' },
     ],
   },
   {
     label: '流水线',
     actions: [
-      { value: 'pipeline:read', label: '查看流水线' },
-      { value: 'pipeline:trigger', label: '触发流水线' },
-      { value: 'pipeline:create', label: '创建流水线' },
-      { value: 'pipeline:update', label: '编辑流水线' },
-      { value: 'pipeline:delete', label: '删除流水线' },
+      { value: 'pipeline:pipeline:read', label: '查看流水线' },
+      { value: 'pipeline:pipeline:trigger', label: '触发流水线' },
+      { value: 'pipeline:pipeline:create', label: '创建流水线' },
+      { value: 'pipeline:pipeline:update', label: '编辑流水线' },
+      { value: 'pipeline:pipeline:delete', label: '删除流水线' },
     ],
   },
   {
     label: '审批 / 配置 / 制品',
     actions: [
-      { value: 'approval:approve', label: '审批运行' },
-      { value: 'config:read', label: '查看配置' },
-      { value: 'config:update', label: '编辑配置' },
-      { value: 'artifact:read', label: '查看制品' },
-      { value: 'artifact:download', label: '下载制品' },
+      { value: 'pipeline:approval:approve', label: '审批运行' },
+      { value: 'config:config:read', label: '查看配置' },
+      { value: 'config:config:update', label: '编辑配置' },
+      { value: 'artifact:artifact:read', label: '查看制品' },
+      { value: 'artifact:artifact:download', label: '下载制品' },
     ],
   },
 ]

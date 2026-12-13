@@ -47,7 +47,7 @@ for (let i = 0; i < ROUNDS; i++) {
 const seps = ['\n', ',', '，', ' ', '\t', '  ']
 for (let i = 0; i < ROUNDS; i++) {
   const n = int(0, 12)
-  const tokens = Array.from({ length: n }, () => pick(['a', 'b', 'c', 'component:read', ' pipeline:trigger ', '']))
+  const tokens = Array.from({ length: n }, () => pick(['a', 'b', 'c', 'component:component:read', ' pipeline:pipeline:trigger ', '']))
   const raw = tokens.join(pick(seps))
   const once = parseActions(raw)
   const twice = parseActions(once.join('\n'))

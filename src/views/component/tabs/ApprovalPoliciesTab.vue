@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // 审批策略 Tab（N4）：组件默认档 + 环境覆盖档的可视化编辑。
 // hub 契约（internal/run/handler/approval_center.go）：
-//   GET  /components/:id/approval-policies  —— list，需 component:read
-//   PUT  /components/:id/approval-policies  —— upsert，需 component:manage（无独立 DELETE，
+//   GET  /components/:id/approval-policies  —— list，需 component:component:read
+//   PUT  /components/:id/approval-policies  —— upsert，需 component:component:manage（无独立 DELETE，
 //        改动一律整条覆盖；环境覆盖档删除语义 = hub 侧未提供，此处不提供删除入口）
 // 两档解析（ui-12 §5.1）：run 绑定环境且存在该环境覆盖档时用覆盖档，否则回退组件默认档。
 // mode 语义：any = 任一审批人通过；all = 全部通过；n = 指定最少通过人数（minApprovals ≥ 1）。

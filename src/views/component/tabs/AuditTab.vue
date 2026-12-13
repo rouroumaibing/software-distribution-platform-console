@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // 组件审计 Tab（ui-12 5.4 组件级审计下沉）：
-// 组件管理员（component:manage）查看**本组件**的变更留痕。hub 端把审计行
+// 组件管理员（component:component:manage）查看**本组件**的变更留痕。hub 端把审计行
 // 反规范化 component_id，查询被中间件+handler 双保险强制钳到所辖组件。
 // 403（非组件管理员）→ 内联锁态，不跳 Forbidden 页（FIVES-STATES 锁图标态：
-// 「无权限查看」+ 所需权限标识 component:manage）。
+// 「无权限查看」+ 所需权限标识 component:component:manage）。
 import { onMounted, ref } from 'vue'
 import { auditApi, type AuditLog } from '@/api/audit'
 import { isAxiosStatus } from '@/api/http'
@@ -49,7 +49,7 @@ function fmtTime(t: string) {
     <div class="card flush">
       <div v-if="loading" class="loading">加载中…</div>
       <div v-else-if="forbidden" class="empty">
-        🔒 无权限查看 —— 组件审计需 <span class="mono">component:manage</span>
+        🔒 无权限查看 —— 组件审计需 <span class="mono">component:component:manage</span>
         权限，请联系组件管理员
       </div>
       <div v-else-if="error" class="empty">{{ error }} <a @click="load">重试</a></div>

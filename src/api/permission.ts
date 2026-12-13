@@ -2,7 +2,7 @@ import { http, unwrapEnvelope, type Envelope } from './http'
 import { createCrud } from './crud'
 
 // 用户/组目录（N-34）：经 hub 代理 Keycloak Admin REST（/keycloak/users、
-// /keycloak/groups），挂平台级 user:manage。KC 未配置时这些端点不存在，
+// /keycloak/groups），挂平台级 iam:user:manage。KC 未配置时这些端点不存在，
 // 调用方须容错降级为「手输主体」（utils/permission.ts 的 validateSubjectInput）。
 
 // Keycloak 用户投影。id 即 JWT 的 `sub`（realm 内一致），可直接作绑定主体。
@@ -138,7 +138,7 @@ export const permissionApi = {
   },
 
   // §7 组件角色(component_roles):内置 viewer/editor/approver/admin + 组织自定义。
-  // 绑定选择器使用这一组；写端点（create/update/remove）需要平台级 user:manage，
+  // 绑定选择器使用这一组；写端点（create/update/remove）需要平台级 iam:user:manage，
   // 故挂在「平台管理 → 用户与平台权限」里管理（与平台角色同级）。
   componentRoles: {
     ...createCrud<ComponentRole>('/component-roles'),

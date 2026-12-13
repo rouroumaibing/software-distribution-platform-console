@@ -36,7 +36,7 @@ const form = reactive({
 
 // 下拉候选 = Keycloak 目录（用户 username / 组 path）∪ 本组件已绑定主体，按当前
 // 主体类型过滤。它只是省事的候选，不是白名单 —— 手输任何合法主体都允许。目录代理
-// 403/404（如组件管理员无平台 user:manage）时静默退化为「已绑定主体」。
+// 403/404（如组件管理员无平台 iam:user:manage）时静默退化为「已绑定主体」。
 const subjectOptions = computed(() => {
   const merged = new Map<string, { subjectType: SubjectType; subjectId: string; label: string }>()
   if (form.subjectType === 'user') {

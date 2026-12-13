@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 认证设置（AUTH-ARCHITECTURE §2 / §5）：协议层登录模式 + 身份提供商目录。
-// 两者都经 realmsettings 端点，需平台级 user:manage；KC 未配置时端点缺失，
+// 两者都经 realmsettings 端点，需平台级 iam:user:manage；KC 未配置时端点缺失，
 // loadAuthSettings 静默留空，不阻断页面。
 import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'

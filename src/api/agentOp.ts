@@ -42,7 +42,7 @@ export const agentOpApi = {
       .get<Envelope<PagedData<AgentOp>>>(`/agent-ops`, { params })
       .then(unwrapEnvelope)
   },
-  // 审批/拒绝（要求平台级 ops:manage；拒绝可带 reason）。
+  // 审批/拒绝（要求平台级 ops:ops:manage；拒绝可带 reason）。
   approve(id: string) {
     return http.post<Envelope<{ id: string; status: string }>>(`/agent-ops/${id}/approve`).then(unwrapEnvelope)
   },

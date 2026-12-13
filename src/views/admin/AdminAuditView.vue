@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 平台审计日志（STATUS #19 消费端）：hub GET /audit-logs 的只读视图。
-// hub 端点要求平台级 user:manage，403 由 http 拦截器统一跳 Forbidden。
+// hub 端点要求平台级 iam:user:manage，403 由 http 拦截器统一跳 Forbidden。
 import { onMounted, reactive, ref } from 'vue'
 import { auditApi, type AuditLog, type AuditLogFilter } from '@/api/audit'
 

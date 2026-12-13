@@ -24,7 +24,7 @@ async function main() {
 
   // ---- OP-22 组件权限绑定（造一个组件角色 → UI 在组件权限页绑定 admin） ----
   const crName = 'opextracr-' + slug()
-  await ui.api('POST', '/component-roles', { name: crName, description: '', actions: ['page:overview:view'] })
+  await ui.api('POST', '/component-roles', { name: crName, description: '', actions: ['component:component:read'] })
   const crId = ui.pg(`select id from component_roles where name='${crName}'`)[0]
   const bindBefore = ui.pg(`select count(*) from component_role_bindings where component_id='${CID}' and subject_id='${sub}'`)[0]
   if (crId) {
