@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
 // 权限审批待办角标（仅平台管理员可见/可查）；与通知铃铛的运行审批待办严格分区。
 const permApprovalPending = ref(0)
 async function loadPermApprovalCount() {
-  if (!(auth.authDisabled || auth.roles.includes('platform-admin'))) return
+  if (!(auth.authDisabled || auth.roles.includes('admin'))) return
   try {
     const rows = await permissionApi.permissionRequests.list('Pending')
     permApprovalPending.value = rows.length
@@ -211,7 +211,7 @@ interface MenuGroup {
 // 左栏 4 组 13 项（2026-12-10 显性化裁定，取代方案 A 的 3 组 7 项收拢）：
 // 工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/权限审批/升级审批/
 // 认证设置/审计日志) · 接入与环境(接入管理/集群权限/凭据管理) · 平台运维
-// (平台管理台/平台设置)。平台管理面按 platform-admin 条件渲染，组织工作台按
+// (平台管理台/平台设置)。平台管理面按 admin 条件渲染，组织工作台按
 // org_admin 条件渲染；资源树与"最近访问"不进左栏（S5 不变量：条目数与资源
 // 规模解耦——13 是固定功能入口数，不是随资源增长的上限）。
 const visibleGroups = computed<MenuGroup[]>(() => {
@@ -225,9 +225,9 @@ const visibleGroups = computed<MenuGroup[]>(() => {
       ],
     },
   ]
-  // L1：仅 platform-admin 见平台管理面（dev server 旁路下亦可见，见 auth.ts）。
+  // L1：仅 admin 见平台管理面（dev server 旁路下亦可见，见 auth.ts）。
   // 各组均为固定入口，不随资源或用户行为增长（S5）。
-  if (auth.authDisabled || auth.roles.includes('platform-admin')) {
+  if (auth.authDisabled || auth.roles.includes('admin')) {
     g.push({
       label: '权限与审计',
       items: [

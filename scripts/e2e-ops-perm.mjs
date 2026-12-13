@@ -33,16 +33,16 @@ async function main() {
     probe: { compRole, crFilled, checked, crReqBody: crReq?.body },
   }))
 
-  // ---- OP-21 平台权限绑定（主体=admin sub，角色=platform-admin） ----
-  const platRoleId = ui.pg(`select id from platform_roles where name='platform-admin'`)[0]
-  // 幂等：先清掉该主体已有的 platform-admin 绑定（多轮 E2E 累积会 409），造数用 API。
+  // ---- OP-21 平台权限绑定（主体=admin sub，角色=admin） ----
+  const platRoleId = ui.pg(`select id from platform_roles where name='admin'`)[0]
+  // 幂等：先清掉该主体已有的 admin 绑定（多轮 E2E 累积会 409），造数用 API。
   const stale = ui.pg(`select id from platform_role_bindings where subject_id='${sub}' and platform_role_id='${platRoleId}'`)
   for (const bid of stale) await ui.api('DELETE', `/platform-role-bindings/${bid.split('|')[0]}`)
   const bindBefore = ui.pg(`select count(*) from platform_role_bindings where subject_id='${sub}'`)[0]
   await ui.nav('/admin/permissions')
   await ui.clickText('＋ 添加绑定', 'button')
   await ui.sleep(300)
-  const bindFilled = (await fillInModal('Keycloak 用户详情里的 sub', sub)) && await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>[...x.options].some(o=>/platform-admin/i.test(o.textContent||'')));if(!s)return false;const o=[...s.options].find(x=>/platform-admin/i.test(x.textContent||''));s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
+  const bindFilled = (await fillInModal('Keycloak 用户详情里的 sub', sub)) && await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>[...x.options].some(o=>/admin/i.test(o.textContent||'')));if(!s)return false;const o=[...s.options].find(x=>/admin/i.test(x.textContent||''));s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
   await ui.clickText('保存', 'button')
   await ui.sleep(900)
   const bindAfter = ui.pg(`select id,subject_id,platform_role_id from platform_role_bindings where subject_id='${sub}'`)

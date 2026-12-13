@@ -2,7 +2,7 @@
 // 集群权限（ACCESS-CONTROL §7 / §8）：K8s RBAC 授权层管理页。
 // 列出环境上的集群角色绑定，支持创建（User 主体签发 kubeconfig）、
 // 吊销（换 subject = 轮换 kubeconfig）、删除（清 CRB/Role + 台账）。
-// 挂 /admin/cluster-permissions，L1 platform-admin 守卫。
+// 挂 /admin/cluster-permissions，L1 admin 守卫。
 import { computed, onMounted, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { type Environment } from '@/api/environment'

@@ -52,7 +52,7 @@ export const authApi = {
 
   logout: () => http.post('/auth/logout'),
 
-  // ---- 平台管理：认证设置（realmsettings，需 platform-admin / user:manage）----
+  // ---- 平台管理：认证设置（realmsettings，需 admin / user:manage）----
   // 切换协议层登录模式。切回 default 时若仍有 enabled 的 IDP → 409 拒绝。
   setLoginMode: (login: ProtocolLoginMode) =>
     http.put<Envelope<{ login: ProtocolLoginMode }>>('/login', { login }).then(unwrapEnvelope),

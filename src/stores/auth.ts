@@ -43,7 +43,7 @@ const devUser: SessionUser = {
   username: 'dev-user',
   groups: [],
   orgs: [],
-  roles: ['platform-admin'],
+  roles: ['admin'],
   orgAdmins: ['acme'],
   profile: { sub: 'dev-user', preferred_username: 'dev-user', name: 'dev-user' },
 }

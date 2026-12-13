@@ -264,7 +264,7 @@ onMounted(loadDirectory)
   <Modal :open="groupModal" title="新建用户组" @close="groupModal = false">
     <div class="field">
       <label>组名</label>
-      <input v-model="groupForm.name" class="input" type="text" placeholder="如 sdp-admin / team-deployer" />
+      <input v-model="groupForm.name" class="input" type="text" placeholder="如 admin / team-deployer" />
       <p class="hint">不能包含 /（不支持嵌套）；org: 前缀是组织载体组保留名。</p>
     </div>
     <template #foot>

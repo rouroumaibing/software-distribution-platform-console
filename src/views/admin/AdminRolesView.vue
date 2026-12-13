@@ -192,7 +192,7 @@ async function deleteCompRole(r: ComponentRole) {
     </div>
 
     <Modal :open="roleModal" :title="roleEditId ? '编辑平台角色' : '新建平台角色'" @close="roleModal = false">
-      <div class="field"><label>角色名</label><input v-model="roleForm.name" class="input" type="text" placeholder="如 sdp-admin" /></div>
+      <div class="field"><label>角色名</label><input v-model="roleForm.name" class="input" type="text" placeholder="如 admin" /></div>
       <div class="field"><label>描述</label><input v-model="roleForm.description" class="input" type="text" placeholder="可选" /></div>
       <div class="field">
         <label>权限点（每行 / 逗号分隔）</label>

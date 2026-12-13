@@ -3,8 +3,8 @@
 // 主体支持 user / group 两种 subject_type；角色选择器使用 §7 component_roles
 // （内置 viewer/editor/approver/admin + 组织自定义）。
 //
-// D3 之后 hub 不存用户表，控制台**没有用户目录**：主体从「已绑定主体」下拉候选里
-// 挑，或直接手输 `sub` / 组路径。平台级授权在「平台管理」。
+// 主体候选 = Keycloak 用户/组目录（经 hub 代理）∪ 本组件已绑定主体；目录代理
+// 不可用时退化为「已绑定主体 + 手输 sub」。平台级授权在「平台管理 → 用户与权限」。
 import { computed, onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { permissionApi, type ComponentRole, type ComponentRoleBinding } from '@/api/permission'
@@ -17,9 +17,11 @@ import {
 } from '@/utils/permission'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { useAdminDirectory } from '@/views/admin/useAdminDirectory'
 
 const props = defineProps<{ componentId: string }>()
 
+const { dirUsers, dirGroups, loadDirectory } = useAdminDirectory()
 const bindings = ref<ComponentRoleBinding[]>([])
 const componentRoles = ref<ComponentRole[]>([]) // §7 角色
 const loading = ref(true)
@@ -32,11 +34,26 @@ const form = reactive({
   componentRoleId: '',
 })
 
-// 下拉候选 = 本组件**已绑定过**的主体（去重、按当前类型过滤）。
-// 它只是省事的候选，不是白名单 —— 手输任何合法主体都允许。
-const subjectOptions = computed(() =>
-  normalizeSubjects(bindings.value).filter((s) => s.subjectType === form.subjectType),
-)
+// 下拉候选 = Keycloak 目录（用户 username / 组 path）∪ 本组件已绑定主体，按当前
+// 主体类型过滤。它只是省事的候选，不是白名单 —— 手输任何合法主体都允许。目录代理
+// 403/404（如组件管理员无平台 user:manage）时静默退化为「已绑定主体」。
+const subjectOptions = computed(() => {
+  const merged = new Map<string, { subjectType: SubjectType; subjectId: string; label: string }>()
+  if (form.subjectType === 'user') {
+    for (const u of dirUsers.value) {
+      merged.set(u.id, { subjectType: 'user', subjectId: u.id, label: u.username })
+    }
+  } else {
+    for (const g of dirGroups.value) {
+      merged.set(g.path, { subjectType: 'group', subjectId: g.path, label: g.path })
+    }
+  }
+  for (const s of normalizeSubjects(bindings.value)) {
+    if (s.subjectType !== form.subjectType) continue
+    if (!merged.has(s.subjectId)) merged.set(s.subjectId, { ...s, label: subjectLabel(s) })
+  }
+  return [...merged.values()]
+})
 const subjectHint = computed(() => subjectInputHint(form.subjectType, form.subjectValue))
 
 function resetForm() {
@@ -47,8 +64,11 @@ function resetForm() {
 
 onMounted(async () => {
   try {
-    componentRoles.value = await permissionApi.componentRoles.list()
-    await load()
+    await Promise.all([
+      permissionApi.componentRoles.list().then((r) => { componentRoles.value = r }),
+      loadDirectory(),
+      load(),
+    ])
   } finally {
     loading.value = false
   }
@@ -109,9 +129,9 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
       <b>平台管理 → 用户与平台权限</b>。
     </div>
     <div class="perm-note">
-      主体按 Keycloak 的 <b>`sub`</b> 标识（用户组按组路径）。hub <b>不存用户表</b>，
-      所以这里没有人员名单可拉 —— 下拉候选来自本组件<b>已绑定过</b>的主体，新主体请直接填入
-      `sub`（在 Keycloak 用户详情里复制）。
+      主体按 Keycloak 的 <b>`sub`</b> 标识（用户组按组路径）。下拉候选来自用户/组目录与
+      本组件<b>已绑定过</b>的主体；目录不可用或无权限时，请直接填 `sub` / 组路径
+      （在 Keycloak 用户详情里复制）。
     </div>
     <div class="perm-note warn">
       <b>审批人配置：</b>组件审批人持有 <code>approval:approve</code>（内置
@@ -174,12 +194,13 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
           placeholder="Keycloak 用户详情里的 sub（uuid），不是用户名"
         />
         <datalist id="component-subject-options">
-          <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId" />
+          <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
         </datalist>
         <p class="hint" v-if="subjectHint">{{ subjectHint }}</p>
         <p class="hint" v-else-if="subjectOptions.length === 0">
-          本组件还没有绑定过用户，直接粘贴 `sub` 即可。
+          目录里没有可选用户，直接粘贴 `sub` 即可。
         </p>
+        <p class="hint" v-else>候选来自 Keycloak 用户目录与已绑定主体；也可直接粘贴 `sub`。</p>
       </div>
 
       <div class="field" v-else>
@@ -189,10 +210,10 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
           class="input"
           type="text"
           list="component-subject-options"
-          placeholder="带前导斜杠，如 /sdp-admin"
+          placeholder="带前导斜杠，如 /admin"
         />
         <datalist id="component-subject-options">
-          <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId" />
+          <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
         </datalist>
         <p class="hint" v-if="subjectHint">{{ subjectHint }}</p>
         <p class="hint" v-else>组值取自 token 的 groups claim，本 realm 为 `full.path` ⇒ 必须带前导斜杠。</p>

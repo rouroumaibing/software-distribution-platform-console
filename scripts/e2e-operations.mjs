@@ -142,7 +142,7 @@ async function main() {
   await ui.nav('/admin/permissions')
   await ui.clickText('＋ 新建角色', 'button')
   await ui.sleep(300)
-  const roleFilled = await ui.fill('input.input[placeholder*="sdp-admin"]', roleName)
+  const roleFilled = await ui.fill('input.input[placeholder*="admin"]', roleName)
   // hub 契约 validActions：actions 必须是非空字符串数组，空数组返回 400。UI 表单可留空提交，用例须按契约填合法权限点。
   await ui.fill('textarea.input[placeholder*="platform:role"]', 'platform:role:create')
   await ui.sleep(300) // 等 Vue v-model 同步 roleForm.name，否则点击保存时仍是空值被校验拦下
@@ -156,7 +156,7 @@ async function main() {
   const roleReq = ui.apiLog.find((a) => a.method === 'POST' && /\/platform-roles/.test(a.path))
   const roleUrl = await ui.evalJs('location.href')
   // run() 判据求值前会清空 apiLog，诊断证据必须在 run 之前取，否则永远是空数组。
-  const roleInputVal = await ui.evalJs(`(()=>{const i=[...document.querySelectorAll('input.input')].find(x=>x.offsetParent!==null&&(x.placeholder||'').includes('sdp-admin'));return i?i.value:'<no-input>'})()`)
+  const roleInputVal = await ui.evalJs(`(()=>{const i=[...document.querySelectorAll('input.input')].find(x=>x.offsetParent!==null&&(x.placeholder||'').includes('admin'));return i?i.value:'<no-input>'})()`)
   const roleToast = roleProbeText.includes('请填写角色名') ? 'VALIDATION' : roleProbeText.includes('已创建角色') ? 'CREATED' : roleProbeText.includes('创建失败') ? 'ERR' : 'none'
   ui.say(`  DIAG OP-19 url=${roleUrl} filled=${roleFilled} saved=${roleSaved} inputVal=${roleInputVal} modalOpen=${roleModalStillOpen} toast=${roleToast} req=${JSON.stringify(roleReq)} apiCount=${ui.apiLog.length}`)
   await ui.run('OP-19', '建平台角色（platform_roles 落库）', () => ({

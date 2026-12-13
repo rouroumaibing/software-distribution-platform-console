@@ -191,7 +191,7 @@ export const CRITERIA = {
 
   // ---------- UI-P 认证与权限守卫（5）----------
   'UI-P01': {
-    suite: 'UI-P', spec: `${SPEC.plan} §七 UI-P01`, target: '非 platform-admin 打开 /admin/* 统一跳 forbidden 且不渲染管理内容',
+    suite: 'UI-P', spec: `${SPEC.plan} §七 UI-P01`, target: '非 admin 打开 /admin/* 统一跳 forbidden 且不渲染管理内容',
     positive: [{ kind: 'url', value: '/forbidden' }, { kind: 'flag', name: 'adminContentHidden' }],
   },
   'UI-P02': {

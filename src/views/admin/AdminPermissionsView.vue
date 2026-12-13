@@ -30,8 +30,33 @@ const TABS: { key: TabKey; label: string }[] = [
     <AdminDirectoryView v-if="tab === 'users'" section="users" />
     <AdminDirectoryView v-else-if="tab === 'groups'" section="groups" />
     <template v-else>
-      <AdminRolesView />
       <AdminBindingsView />
+      <!-- 角色定义是低频查看/维护内容：放页面最底部、默认折叠（原生 details 无 open）。 -->
+      <details class="roles-fold">
+        <summary>角色定义（平台角色 / 组件角色）</summary>
+        <AdminRolesView />
+      </details>
     </template>
   </div>
 </template>
+
+<style scoped>
+.roles-fold {
+  margin-top: 22px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 14px;
+}
+.roles-fold > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.roles-fold > summary::-webkit-details-marker { display: none; }
+.roles-fold > summary::before { content: '▸'; color: var(--sub); }
+.roles-fold[open] > summary::before { content: '▾'; }
+</style>

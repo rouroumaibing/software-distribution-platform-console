@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 平台管理面入口（ACCESS-CONTROL §6，L1：platform-admin）。
-// 守卫已在 router.beforeEach 施加（非 platform-admin → /forbidden）。本页只做平台级
+// 平台管理面入口（ACCESS-CONTROL §6，L1：admin）。
+// 守卫已在 router.beforeEach 施加（非 admin → /forbidden）。本页只做平台级
 // 入口聚合：展示当前平台角色并链接到既有管理子页（权限/接入/凭据/审计/设置/审批）。
 import { useAuthStore } from '@/stores/auth'
 
@@ -26,7 +26,7 @@ const sections = [
     <header class="head">
       <h1>平台管理台</h1>
       <p class="muted">
-        平台级管理面（L1：<code>platform-admin</code>）。当前平台角色：
+        平台级管理面（L1：<code>admin</code>）。当前平台角色：
         <b>{{ auth.roles.join('、') || '—' }}</b>
       </p>
     </header>

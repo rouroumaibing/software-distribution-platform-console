@@ -108,7 +108,7 @@ async function main() {
   await setCookie(viewer.value)
   const p01 = await nav('/admin/permissions')
   const s01 = await shot('P01-viewer-admin-forbidden')
-  await suite.run('UI-P01', '非 platform-admin 访问 /admin/* 跳 forbidden', () => ({
+  await suite.run('UI-P01', '非 admin 访问 /admin/* 跳 forbidden', () => ({
     url: p01.url, text: p01.text,
     flags: { adminContentHidden: !p01.text.includes('角色管理') && !p01.text.includes('平台权限配置') },
   }), { screenshot: s01, probe: { landedUrl: p01.url } })
@@ -184,7 +184,7 @@ async function main() {
   }), { probe: { harnessEvidence: bypassStamp, mode: 'local/bypass vs cluster/cookie' } })
 
   ws.close()
-  suite.finish({ roles: { admin: { roles: ['platform-admin'], orgAdmins: null }, viewer: { roles: null, orgAdmins: null } } })
+  suite.finish({ roles: { admin: { roles: ['admin'], orgAdmins: null }, viewer: { roles: null, orgAdmins: null } } })
 }
 
 main().catch((e) => { console.error('GUARD ERROR:', e.message); process.exitCode = 1 }).finally(() => cleanup())

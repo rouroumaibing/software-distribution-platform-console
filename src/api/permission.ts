@@ -105,7 +105,7 @@ export interface ComponentRoleBinding {
   grantedAt: string
 }
 
-// §7.2 平台级角色（C-10 `/platform-roles`）：内置 sdp-admin 等 + 组织自定义。
+// §7.2 平台级角色（C-10 `/platform-roles`）：内置 admin 等 + 组织自定义。
 // 这是平台级授权的权威角色表，取代了 V1 单一 `roles` 表。
 export interface PlatformRole {
   id: string

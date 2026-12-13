@@ -67,7 +67,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // 手输主体的**阻塞性**校验。只挡「一定填错」，不猜意图：
 //   - 空 / 含空白：`sub` 与组路径都不含空格，填进去必然绑定不上；
 //   - group 必须以 `/` 开头：本 realm 的 groups mapper 是 `full.path=true`，
-//     claim 里就是 `/sdp-admin` 这种带前导斜杠的值（§5.3）。少了斜杠，绑定会
+//     claim 里就是 `/admin` 这种带前导斜杠的值（§5.3）。少了斜杠，绑定会
 //     **静默**不生效 —— 表现为「开了鉴权但恒 403」，最值得在这一步挡住。
 // 返回 null = 通过；否则返回可直接展示的错误文案。
 export function validateSubjectInput(type: SubjectType, raw: string): string | null {
@@ -75,7 +75,7 @@ export function validateSubjectInput(type: SubjectType, raw: string): string | n
   if (!v) return type === 'group' ? '请填写用户组路径' : '请填写用户 sub'
   if (/\s/.test(v)) return '主体不能包含空白字符'
   if (type === 'group' && !v.startsWith('/')) {
-    return '用户组须带前导斜杠（如 /sdp-admin）—— 少了它绑定不会生效'
+    return '用户组须带前导斜杠（如 /admin）—— 少了它绑定不会生效'
   }
   return null
 }

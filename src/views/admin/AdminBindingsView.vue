@@ -162,7 +162,7 @@ async function removeBinding(id: string) {
       </div>
       <div class="field" v-else>
         <label>用户组路径</label>
-        <input v-model="bindForm.subjectValue" class="input" type="text" list="platform-subject-options" placeholder="带前导斜杠，如 /sdp-admin" />
+        <input v-model="bindForm.subjectValue" class="input" type="text" list="platform-subject-options" placeholder="带前导斜杠，如 /admin" />
         <datalist id="platform-subject-options">
           <option v-for="s in subjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
         </datalist>

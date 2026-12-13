@@ -68,7 +68,7 @@ check('formatExpiryISO 非法值 -> null', () => {
 // 空值给占位符。这里刻意断言「不补全」——D3 之前那种 `张三（z@sdp.io）`
 // 需要 users 表，表已经不存在了。
 check('subjectLabel 组带前缀', () => {
-  assert.equal(subjectLabel({ subjectType: 'group', subjectId: '/sdp-admin' }), '组：/sdp-admin')
+  assert.equal(subjectLabel({ subjectType: 'group', subjectId: '/admin' }), '组：/admin')
 })
 check('subjectLabel 用户原样显示 sub，不截断不补名', () => {
   const sub = '3f2a7c81-9d4e-4f0b-8a11-2c3d4e5f6a7b'
@@ -86,12 +86,12 @@ check('normalizeSubjects 去重并区分类型', () => {
     { subjectType: 'user', subjectId: 'sub-b' },
     { subjectType: 'user', subjectId: 'sub-a' },
     { subjectType: 'user', subjectId: 'sub-b' },
-    { subjectType: 'group', subjectId: '/sdp-admin' },
+    { subjectType: 'group', subjectId: '/admin' },
     { subjectType: 'user', subjectId: '  ' },
     {},
   ])
   assert.deepEqual(got, [
-    { subjectType: 'group', subjectId: '/sdp-admin' },
+    { subjectType: 'group', subjectId: '/admin' },
     { subjectType: 'user', subjectId: 'sub-a' },
     { subjectType: 'user', subjectId: 'sub-b' },
   ])
@@ -110,8 +110,8 @@ check('validateSubjectInput 含空白一律拒绝', () => {
   assert.ok(validateSubjectInput('group', '/sdp admin'))
 })
 check('validateSubjectInput 组必须带前导斜杠（§5.3 full.path）', () => {
-  assert.ok(validateSubjectInput('group', 'sdp-admin'))
-  assert.equal(validateSubjectInput('group', '/sdp-admin'), null)
+  assert.ok(validateSubjectInput('group', 'admin'))
+  assert.equal(validateSubjectInput('group', '/admin'), null)
 })
 check('validateSubjectInput 用户 sub 不强制 uuid（IdP 可变）', () => {
   assert.equal(validateSubjectInput('user', 'not-a-uuid-but-allowed'), null)
@@ -124,7 +124,7 @@ check('subjectInputHint 用户非 uuid 时提醒', () => {
 })
 check('subjectInputHint 组只有斜杠时提醒', () => {
   assert.ok(subjectInputHint('group', '/'))
-  assert.equal(subjectInputHint('group', '/sdp-admin'), null)
+  assert.equal(subjectInputHint('group', '/admin'), null)
 })
 check('subjectInputHint 空输入不提醒', () => {
   assert.equal(subjectInputHint('user', ''), null)

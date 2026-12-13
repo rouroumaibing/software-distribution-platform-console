@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 // 路由表（IA v4.4+，CONSOLE-UI-DESIGN.md §5.1.2）：左侧菜单按角色分层——
-// 主区恒 3 项（总览/服务树/运行中心）；platform-admin 另见平台治理 6 项 +
+// 主区恒 3 项（总览/服务树/运行中心）；admin 另见平台治理 6 项 +
 // 交付前置 3 项；组织管理员见其名下组织入口（菜单树真源 = MainLayout visibleGroups）。
 // 组件详情 = /components/:id 全屏子路由 Tab（概览/配置/流水线/运行/发布/制品/环境/权限/日志）；
 // 运行中心的 运行/发布 是同一页的两个视图，用 ?view= 承载而不是子路由（附 B N-13；
@@ -76,7 +76,7 @@ const router = createRouter({
 
         // ---- 平台管理 ----
         // /admin/dashboard：平台管理面入口（ACCESS-CONTROL §6），L1 守卫
-        // （roles 含 platform-admin）在 beforeEach 统一施加，失败 → /forbidden。
+        // （roles 含 admin）在 beforeEach 统一施加，失败 → /forbidden。
         { path: 'admin/dashboard', component: () => import('@/views/AdminDashboardView.vue'), meta: { title: '平台管理台' } },
         { path: 'admin/permissions', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'permissions' }, meta: { title: '用户与平台权限' } },
         { path: 'admin/permission-approvals', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'permission-approvals' }, meta: { title: '权限审批' } },
@@ -126,7 +126,7 @@ const router = createRouter({
 //
 // 角色守卫（ACCESS-CONTROL §6）：认证通过后再施加 L1/L2 双层角色校验，失败不回登录
 // （已认证只是无权），直接落到 /forbidden。认证旁路（dev server 限定，见 auth.ts）跳过守卫。
-//   - L1 平台管理面：/admin/* 要求 userinfo.roles 含 platform-admin
+//   - L1 平台管理面：/admin/* 要求 userinfo.roles 含 admin
 //   - L2 组织工作台：/org/dashboard 要求 userinfo.orgAdmins 含当前组织（?org=）；
 //     无 org 参数时要求至少是一个组织的管理员
 router.beforeEach(async (to) => {
@@ -135,7 +135,7 @@ router.beforeEach(async (to) => {
 
   if (to.meta.public || auth.isAuthenticated || auth.authDisabled) {
     if (!to.meta.public && !auth.authDisabled) {
-      if (to.path.startsWith('/admin/') && !auth.roles.includes('platform-admin')) {
+      if (to.path.startsWith('/admin/') && !auth.roles.includes('admin')) {
         return { path: '/forbidden' }
       }
       if (to.path.startsWith('/org/dashboard')) {
