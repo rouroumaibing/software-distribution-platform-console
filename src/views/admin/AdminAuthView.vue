@@ -199,7 +199,6 @@ onMounted(loadAuthSettings)
       <div class="field">
         <label>配置（每行 <code>key=value</code>）</label>
         <textarea v-model="idpForm.configText" class="input" rows="7" placeholder="clientId=xxx&#10;clientSecret=yyy&#10;baseUrl=https://idp.example.com"></textarea>
-        <p class="hint">透传 Keycloak 的 IdP config（oidc/saml/cas 各自的字段各异）；hub 不重解释，原样回写 KC。</p>
       </div>
       <template #foot>
         <button class="btn btn-pearl" @click="idpModal = false">取消</button>

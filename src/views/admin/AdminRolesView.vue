@@ -4,7 +4,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { permissionApi, type ComponentRole, type PlatformRole } from '@/api/permission'
-import { COMPONENT_ROLE_ACTION_GROUPS, parseActions } from '@/utils/permission'
+import { COMPONENT_ROLE_ACTION_GROUPS, isBuiltinRole, parseActions } from '@/utils/permission'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
@@ -35,6 +35,7 @@ function openCreateRole() {
   roleModal.value = true
 }
 function openEditRole(r: PlatformRole) {
+  if (isBuiltinRole(r)) return
   roleEditId.value = r.id
   roleForm.name = r.name
   roleForm.description = r.description ?? ''
@@ -154,7 +155,8 @@ async function deleteCompRole(r: ComponentRole) {
             </td>
             <td>{{ r.isSystem ? '系统内置' : '自定义' }}</td>
             <td class="row-actions">
-              <a @click="openEditRole(r)">编辑</a>
+              <a v-if="!isBuiltinRole(r)" @click="openEditRole(r)">编辑</a>
+              <span v-else class="link-disabled" title="内置角色由系统管理，不可编辑">编辑</span>
               <a v-if="!r.isSystem" style="color: var(--failed-fg)" @click="deleteRole(r)">删除</a>
               <span v-else class="muted">内置</span>
             </td>
@@ -197,7 +199,6 @@ async function deleteCompRole(r: ComponentRole) {
       <div class="field">
         <label>权限点（每行 / 逗号分隔）</label>
         <textarea v-model="roleForm.actionsText" class="input" rows="4" placeholder="platform:role:create&#10;platform:role:bind"></textarea>
-        <p class="hint">权限点由 hub 在路由注册时以字面量校验（见 ACCOUNT-PERMISSION-MODEL §5）。</p>
       </div>
       <template #foot>
         <button class="btn btn-pearl" @click="roleModal = false">取消</button>

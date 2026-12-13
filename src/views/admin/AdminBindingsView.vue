@@ -152,10 +152,6 @@ async function removeBinding(id: string) {
         </tbody>
       </table>
     </div>
-    <p class="muted" style="margin-top: 8px">
-      hub 不保存用户表（规范 §2.2）：用户与组来自 Keycloak 目录（经 hub 代理），
-      绑定主体 = 用户 sub / 组路径。目录不可用时在「添加绑定」里手输即可——不需要对方先登录一次。
-    </p>
 
     <Modal :open="bindModal" title="添加平台绑定" @close="bindModal = false">
       <div class="field">

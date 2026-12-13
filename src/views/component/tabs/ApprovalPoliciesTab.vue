@@ -194,7 +194,6 @@ onMounted(async () => {
       <div class="field">
         <label>审批超时（秒，0 = 不限）</label>
         <input v-model.number="form.timeoutSeconds" class="input" type="number" min="0" />
-        <p class="hint">超时语义以 hub 运行治理（O-39 sweep）实际行为为准。</p>
       </div>
       <template #foot>
         <button class="btn btn-pearl" @click="modal = false">取消</button>

@@ -168,3 +168,10 @@ export function isDefaultPlatformBinding(b: {
 }): boolean {
   return b.subjectType === 'group' && b.subjectId === DEFAULT_ADMIN_GROUP_PATH
 }
+
+// 内置（isSystem）平台角色不可编辑。hub 侧 Update 已按 cur.IsSystem 拦截
+// （internal/permission/service/platform_role.go），这里置灰编辑入口，避免下发
+// 注定被 403 的请求。组件角色编辑入口本来就有 v-if="!r.isSystem" 守卫，与之一致。
+export function isBuiltinRole(r: { isSystem?: boolean }): boolean {
+  return r.isSystem === true
+}

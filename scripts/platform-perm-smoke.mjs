@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   formatExpiryISO,
+  isBuiltinRole,
   isDefaultAdminGroup,
   isDefaultOrg,
   isDefaultPlatformBinding,
@@ -221,6 +222,41 @@ check('ApprovalPoliciesTab 走 approvalApi.upsertPolicy 且 mode=n 校验 minApp
 })
 check('ApprovalPoliciesTab 编辑已有档位禁改生效范围（upsert 按 scope 匹配）', () => {
   assert.match(policySrc, /:disabled="!!editing\?\.environmentId"/)
+})
+
+// 内置角色编辑入口契约：平台角色 isSystem 项编辑链接置灰 + openEditRole 守卫。
+// hub 侧 Update 已拦截 cur.IsSystem，前端再置灰避免下发注定 403 的请求。
+check('isBuiltinRole 只认 isSystem=true', () => {
+  assert.equal(isBuiltinRole({ isSystem: true }), true)
+  assert.equal(isBuiltinRole({ isSystem: false }), false)
+  assert.equal(isBuiltinRole({}), false)
+})
+check('AdminRolesView 平台角色内置项编辑置灰且 openEditRole 守卫', () => {
+  const src = readFileSync(new URL('../src/views/admin/AdminRolesView.vue', import.meta.url), 'utf8')
+  assert.match(src, /<a v-if="!isBuiltinRole\(r\)" @click="openEditRole\(r\)">编辑<\/a>/)
+  assert.match(src, /<span v-else class="link-disabled" title="内置角色由系统管理，不可编辑">编辑<\/span>/)
+  assert.match(src, /function openEditRole\(r: PlatformRole\) \{\s*if \(isBuiltinRole\(r\)\) return/)
+})
+
+// 产品 UI 不承载设计文档引用：讲后端机制/规范编号的说明文案不得出现在页面模板。
+// 这些文字对使用者完成操作无价值，设计说明归原型 notebar（默认隐藏）。
+const uiFiles = [
+  '../src/views/admin/AdminBindingsView.vue',
+  '../src/views/admin/AdminRolesView.vue',
+  '../src/views/admin/AdminAuthView.vue',
+  '../src/views/admin/AdminTargetsView.vue',
+  '../src/views/component/tabs/ApprovalPoliciesTab.vue',
+]
+const designRefMarks = ['规范 §2.2', 'ACCOUNT-PERMISSION-MODEL §5', 'hub 不重解释', 'hub 无 client-go', 'ADR-0002 §2', 'O-39 sweep']
+check('页面模板无设计文档引用/后端机制说明', () => {
+  for (const rel of uiFiles) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8')
+    // 只看模板区（<template> 之后），script 开发者注释不受此约束。
+    const tpl = src.slice(src.indexOf('<template>'))
+    for (const mark of designRefMarks) {
+      assert.ok(!tpl.includes(mark), `${rel} 模板仍含设计引用: ${mark}`)
+    }
+  }
 })
 
 // ===========================================================================

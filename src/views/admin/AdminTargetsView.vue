@@ -275,7 +275,7 @@ onMounted(() => { void loadTargets(); void loadOps(); void loadAvailableVersion(
           <label>kubeconfig（仅预检，不随目标保存）</label>
           <textarea v-model="targetForm.kubeconfig" class="input" rows="5" placeholder="粘贴 kubeconfig 全文，点击「预检解析」查看结构"></textarea>
           <button class="btn btn-pearl btn-sm" type="button" :disabled="!targetForm.kubeconfig.trim()" @click="previewKubeconfig">预检解析</button>
-          <p class="hint">预检只做结构解析（hub 无 client-go，权威校验在连接时进行）。kubeconfig 本体不存进目标 —— 请在「凭据管理」创建 kubeconfig 类型凭据并按作用域关联。</p>
+          <p class="hint">预检只做结构解析。kubeconfig 本体不存进目标 —— 请在「凭据管理」创建 kubeconfig 类型凭据并按作用域关联。</p>
           <div v-if="kubeParse" class="kube-parse">
             <div><span>Server</span><code>{{ kubeParse.server || '—' }}</code></div>
             <div><span>认证方式</span><code>{{ kubeParse.authMethod }}</code></div>
@@ -319,7 +319,7 @@ onMounted(() => { void loadTargets(); void loadOps(); void loadAvailableVersion(
           </label>
           <pre class="enroll-token mono">{{ joinCmd.envFile }}</pre>
         </div>
-        <p class="hint">{{ joinCmd.verifyCommand }}；unattended 场景把本弹窗脚本内嵌进 cloud-init userdata（ADR-0002 §2）。</p>
+        <p class="hint">{{ joinCmd.verifyCommand }}；unattended 场景可把本弹窗脚本内嵌进 cloud-init userdata。</p>
       </template>
       <template #foot><button class="btn btn-primary" @click="joinModal = false">关闭</button></template>
     </Modal>
