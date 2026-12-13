@@ -72,7 +72,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // 返回 null = 通过；否则返回可直接展示的错误文案。
 export function validateSubjectInput(type: SubjectType, raw: string): string | null {
   const v = (raw ?? '').trim()
-  if (!v) return type === 'group' ? '请填写用户组路径' : '请填写用户 sub'
+  if (!v) return type === 'group' ? '请填写用户组路径' : '请填写用户 ID'
   if (/\s/.test(v)) return '主体不能包含空白字符'
   if (type === 'group' && !v.startsWith('/')) {
     return '用户组须带前导斜杠（如 /admin）—— 少了它绑定不会生效'
@@ -87,7 +87,7 @@ export function subjectInputHint(type: SubjectType, raw: string): string | null 
   const v = (raw ?? '').trim()
   if (!v) return null
   if (type === 'user' && !UUID_RE.test(v)) {
-    return '这不像 Keycloak 的 `sub`（通常是 uuid）。若这里填的是用户名或邮箱，绑定不会命中 —— 请到 Keycloak 用户详情里复制 `sub`。'
+    return '这不像用户 ID（通常是一串 uuid）。若填的是用户名或邮箱，绑定不会命中 —— 请从用户详情里复制用户 ID。'
   }
   if (type === 'group' && v === '/') return '只有一个斜杠，不是有效的组路径。'
   return null

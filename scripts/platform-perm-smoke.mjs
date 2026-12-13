@@ -261,6 +261,7 @@ const uiFiles = [
   '../src/views/component/tabs/AuditTab.vue',
   '../src/views/component/tabs/PermissionsTab.vue',
   '../src/views/component/tabs/VarsTab.vue',
+  '../src/utils/permission.ts',
 ]
 // 讲系统内部实现/规范编号/架构术语的文案碎片（对使用者无操作价值，归原型/设计文档）。
 const designRefMarks = [
@@ -276,6 +277,7 @@ const designRefMarks = [
   '平台级管理面（L1', '（L2：', 'hub sub / 组路径', '用户 sub', '用户详情里的 sub',
   '与 hub 侧 vocabulary', 'hub 未提供删除端点', 'hub 未配置对外地址',
   '整 DAG 一次提交', '阶段 / 任务经级联端点落库', 'ops:manage', 'B4 平台',
+  '请填写用户 sub', "Keycloak 的 `sub`", 'Keycloak 用户详情',
 ]
 check('页面渲染文案无设计引用/后端机制说明（含desc/sub/placeholder/toast）', () => {
   for (const rel of uiFiles) {
