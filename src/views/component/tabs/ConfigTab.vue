@@ -23,6 +23,8 @@ onMounted(async () => {
   try {
     await load()
     envs.value = (await environmentApi.list({ componentId: props.componentId, page: 1, pageSize: 100 }).catch(() => ({ items: [] }))).items
+  } catch (e: any) {
+    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     loading.value = false
   }

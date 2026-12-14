@@ -20,7 +20,8 @@ const loading = ref(true)
 
 // 日志面板(G2 后端端点):按选中任务拉取流式子日志,运行活跃时随轮询刷新。
 const logs = ref<TaskRunLog[]>([])
-const logKey = ref('') // 当前已加载日志的 (run, task) 标识,避免重复拉取
+// 已落地日志块的 id 集合：SSE 回放与 REST 初载重叠时按 id 去重（loadLogs 重置时重建）。
+const logIds = new Set<string>()
 const logLoading = ref(false)
 // 折叠态（console P2）：长日志默认只显示尾部，避免一次渲染数万行卡 DOM。
 const logExpanded = ref(false)
@@ -35,8 +36,13 @@ const approving = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 
 onMounted(async () => {
-  await refresh()
-  loading.value = false
+  try {
+    await refresh()
+  } catch (e: any) {
+    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+  } finally {
+    loading.value = false
+  }
   timer = setInterval(async () => {
     if (run.value && ['Running', 'Pending', 'WaitingApproval'].includes(run.value.phase)) {
       await pollProgress()
@@ -64,7 +70,11 @@ function startLogStream() {
       // run 级流是全任务混流：只保留当前视图桶（__run__ = 无任务名块；选中任务 = 同名块）。
       const bucket = selected.value?.taskName ?? '__run__'
       const matches = bucket === '__run__' ? !chunk.taskName : chunk.taskName === bucket
-      if (matches) logs.value.push(chunk)
+      if (!matches) return
+      // SSE 回放历史会与 REST 初载重叠：按日志块 id 去重，同一块只落地一次。
+      if (chunk.id && logIds.has(chunk.id)) return
+      if (chunk.id) logIds.add(chunk.id)
+      logs.value.push(chunk)
     },
     onError: () => {
       /* SSE 失败静默：3s 轮询兜底仍在 */
@@ -91,12 +101,11 @@ async function refresh() {
 }
 
 // 拉取当前运行/选中任务的日志。run 级用 __run__ 桶,选中具体任务用其 taskName。
+// 只在明确意图时调用（初载 / 切桶 / 手动刷新 / 运行转终态），活跃期增量交给 SSE，
+// 不再随进度轮询整体重置 —— 避免滚动跳变与 SSE 增量重复落地。
 async function loadLogs() {
   if (!run.value) return
   const taskName = selected.value?.taskName ?? '__run__'
-  const key = `${runId}::${taskName}`
-  // 运行已结束且日志已加载过的 (run, task) 跳过重复拉取。
-  if (key === logKey.value && !isActive.value) return
   logLoading.value = true
   try {
     const data = await runApi.logs(runId, taskName === '__run__' ? undefined : taskName, {
@@ -104,7 +113,8 @@ async function loadLogs() {
       pageSize: 500,
     })
     logs.value = data.items
-    logKey.value = key
+    logIds.clear()
+    for (const l of data.items) if (l.id) logIds.add(l.id)
   } catch {
     // 端点未就绪或运行无日志时静默,页面显示占位
   } finally {
@@ -114,13 +124,15 @@ async function loadLogs() {
 
 // 应用一份进度快照（SSE 推送与轮询共用同一条落地路径）。
 function applyProgress(p: { phase: PipelineRunPhase; tasks: TaskRun[] }) {
+  const prevPhase = run.value?.phase
   if (run.value) run.value.phase = p.phase
   tasks.value = p.tasks
   if (selected.value) {
     selected.value = p.tasks.find((t) => t.taskName === selected.value?.taskName) ?? selected.value
   }
-  // 运行活跃时同步刷新日志流。
-  if (isActive.value) void loadLogs()
+  // 运行由活跃转终态时做一次全量拉取，收尾兜底（活跃期增量由 SSE 负责）。
+  const wasActive = prevPhase === 'Running' || prevPhase === 'Pending'
+  if (wasActive && !isActive.value) void loadLogs()
 }
 
 async function pollProgress() {
@@ -195,9 +207,13 @@ const stageGroups = computed(() => {
 })
 
 async function redispatch() {
-  await runApi.redispatch(runId)
-  showToast('已重新投递', 'info')
-  await refresh()
+  try {
+    await runApi.redispatch(runId)
+    showToast('已重新投递', 'info')
+    await refresh()
+  } catch (e: any) {
+    showToast('重新投递失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+  }
 }
 
 // 可取消的运行：仍在推进（Pending/Running/WaitingApproval）才允许取消；

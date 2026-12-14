@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
 import { runApi, type PipelineRun } from '@/api/run'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
 const router = useRouter()
@@ -22,6 +23,8 @@ onMounted(async () => {
     }
     all.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
     runs.value = all.slice(0, 50)
+  } catch (e: any) {
+    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     loading.value = false
   }

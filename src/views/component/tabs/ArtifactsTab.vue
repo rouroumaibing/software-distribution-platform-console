@@ -13,6 +13,8 @@ onMounted(async () => {
   try {
     const p = await artifactApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
     artifacts.value = p.items
+  } catch (e: any) {
+    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     loading.value = false
   }
@@ -27,9 +29,14 @@ async function download(a: Artifact) {
 }
 
 async function remove(a: Artifact) {
-  await artifactApi.remove(a.id)
-  showToast('制品已删除', 'info')
-  artifacts.value = artifacts.value.filter((x) => x.id !== a.id)
+  if (!confirm(`确认删除制品 ${a.version}？此操作不可恢复。`)) return
+  try {
+    await artifactApi.remove(a.id)
+    showToast('制品已删除', 'info')
+    artifacts.value = artifacts.value.filter((x) => x.id !== a.id)
+  } catch (e: any) {
+    showToast('删除失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+  }
 }
 
 function fmtSize(bytes?: number) {

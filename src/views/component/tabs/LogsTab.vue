@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { runApi, type PipelineRun, type TaskRunLog, type TaskRun } from '@/api/run'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
+import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -26,6 +27,8 @@ onMounted(async () => {
     all.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
     runs.value = all.slice(0, 20)
     if (runs.value.length > 0) await selectRun(runs.value[0].id)
+  } catch (e: any) {
+    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     loading.value = false
   }
@@ -46,16 +49,22 @@ async function selectTask(t: string) {
   await loadLogs()
 }
 
+// 请求序号守卫（与 RunCenterShell 同型）：慢响应后到不覆盖新选择的桶。
+let logsSeq = 0
+
 async function loadLogs() {
   if (!selectedRunId.value) return
+  const seq = ++logsSeq
   logsLoading.value = true
   try {
     const data = await runApi.logs(selectedRunId.value, selectedTask.value || undefined, { page: 1, pageSize: 500 })
+    if (seq !== logsSeq) return
     logs.value = data.items
   } catch {
+    if (seq !== logsSeq) return
     logs.value = []
   } finally {
-    logsLoading.value = false
+    if (seq === logsSeq) logsLoading.value = false
   }
 }
 </script>

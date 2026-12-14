@@ -47,6 +47,7 @@ const pasteRaw = ref('')
 const parseResult = ref<KubeParseResult | null>(null)
 const parsing = ref(false)
 const savedCredId = ref('')
+const savedCredName = ref('')
 
 // SSH 主机清单（向导最小：首台主机）
 const sshTargets = reactive<{ host: string; port: number; user: string; authType: 'password' | 'key'; secretRef: string; bastion: string }[]>([])
@@ -78,6 +79,7 @@ watch(
     pasteRaw.value = ''
     parseResult.value = null
     savedCredId.value = ''
+    savedCredName.value = ''
     sshTargets.splice(0)
     sshSecretRef.value = ''
     try {
@@ -131,14 +133,16 @@ async function savePastedAsCredential() {
     return
   }
   try {
+    const credName = `${base.name || 'kubeconfig'}-${Date.now()}`
     const c = await credentialApi.create({
-      name: `${base.name || 'kubeconfig'}-${Date.now()}`,
+      name: credName,
       type: 'kubeconfig',
       scope: 'environment',
-      scopeId: '', // 创建环境后再回填
+      scopeId: '', // 环境尚未创建，创建成功后由 create() 回填
       value: pasteRaw.value,
     })
     savedCredId.value = c.id
+    savedCredName.value = credName
     kubeCredRef.value = c.id
     kubeSource.value = 'ref'
     showToast('凭据已保存（明文不再留存，仅记引用）', 'info')
@@ -224,6 +228,20 @@ async function create() {
   creating.value = true
   try {
     const env = await environmentApi.create(buildPayload())
+    // 粘贴凭据在环境创建前先落库（scopeId 空占位），环境创建成功后回填归属，
+    // 凭据才能在环境详情 / 凭据列表里按 scopeId 查到。
+    if (savedCredId.value) {
+      try {
+        await credentialApi.update(savedCredId.value, {
+          name: savedCredName.value,
+          type: 'kubeconfig',
+          scope: 'environment',
+          scopeId: env.id,
+        })
+      } catch {
+        showToast('凭据归属回填失败，请到凭据管理中调整其作用域', 'error')
+      }
+    }
     showToast(`环境「${env.name}」已创建，可继续完善对接配置`, 'info')
     emit('created', env)
     emit('close')

@@ -96,6 +96,8 @@ export function streamAgentOp(id: string, handlers: StreamHandlers): AbortContro
           const parsed = parseSSERawEvent(block)
           if (!parsed) continue
           if (parsed.event === 'end') {
+            // 显式释放流锁：服务端发 end 后不再读，避免连接悬挂。
+            void reader.cancel().catch(() => {})
             handlers.onEnd?.()
             return
           }
@@ -105,6 +107,7 @@ export function streamAgentOp(id: string, handlers: StreamHandlers): AbortContro
           else if (ev.kind === 'log') handlers.onLog?.(ev.log!)
         }
       }
+      decoder.decode() // 末次 flush：清出 decoder 内残存字节后流自然结束
       handlers.onEnd?.()
     } catch (err) {
       if ((err as Error).name === 'AbortError') return

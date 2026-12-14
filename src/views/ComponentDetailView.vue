@@ -7,11 +7,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { componentApi, type Component } from '@/api/component'
 import { capabilitiesApi } from '@/api/capabilities'
 import { useAuthStore } from '@/stores/auth'
+import { showToast } from '@/utils/toast'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const componentId = route.params.id as string
+// 路由复用实例时（组件 A → B 不换组件实例），id 随路由变化，须重新加载。
+const componentId = ref(route.params.id as string)
 
 const component = ref<Component>()
 const loading = ref(true)
@@ -21,20 +23,36 @@ const loading = ref(true)
 const caps = ref<string[] | null>(null)
 const can = (action: string) => caps.value === null || caps.value.includes(action)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
   try {
-    component.value = await componentApi.get(componentId)
+    component.value = await componentApi.get(componentId.value)
     if (!auth.authDisabled) {
       try {
-        caps.value = (await capabilitiesApi.get(componentId)).actions
+        caps.value = (await capabilitiesApi.get(componentId.value)).actions
       } catch {
         caps.value = null // UX 降级失败 ≠ 拒绝访问：回退全量展示
       }
     }
+  } catch (e: any) {
+    component.value = undefined
+    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(load)
+
+// 组件 A → B 直跳时路由复用本实例，按新 id 重置加载。
+watch(
+  () => route.params.id,
+  (id) => {
+    if (!id || id === componentId.value) return
+    componentId.value = id as string
+    void load()
+  },
+)
 
 // 服务树上溯链（面包屑用）：component → service → tree 由后端 M1 暂不回传，
 // 先展示 repoUrl；树链后续由 ServiceTreeView 跳转时经 query 传入。
@@ -66,7 +84,7 @@ const activeTab = computed(() => (route.name as string)?.replace('component-', '
 // 这里只是不让用户停在一个必然失败的页面上）。
 watch(activeTab, (tab) => {
   const hit = allTabs.find((t) => t.path === tab)
-  if (hit?.action && !can(hit.action)) router.replace(`/components/${componentId}/overview`)
+  if (hit?.action && !can(hit.action)) router.replace(`/components/${componentId.value}/overview`)
 })
 </script>
 

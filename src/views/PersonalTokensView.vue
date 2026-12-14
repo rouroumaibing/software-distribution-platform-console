@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { http } from '@/api/http'
 import { showToast } from '@/utils/toast'
+import { formatExpiryISO } from '@/utils/permission'
 
 /**
  * §6.4 访问令牌（PAT，S-1 裁定）：明文仅创建时展示一次；列表掩码；
@@ -32,6 +33,8 @@ async function load() {
   loading.value = true
   try {
     rows.value = await http.get<{ data: PAT[] }>('/me/tokens').then((r) => r.data.data)
+  } catch (e: any) {
+    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     loading.value = false
   }
@@ -45,7 +48,8 @@ async function create() {
       .post<{ data: { token: PAT; plaintext: string } }>('/me/tokens', {
         name: cName.value.trim(),
         scopes: cScopes.value,
-        expiresAt: cExpires.value || undefined,
+        // datetime-local 原始值无秒/时区，hub 端 time.Time 只认 RFC3339；统一转 ISO。
+        expiresAt: formatExpiryISO(cExpires.value) ?? undefined,
       })
       .then((r) => r.data.data)
     plaintext.value = resp.plaintext
@@ -53,6 +57,8 @@ async function create() {
     cName.value = ''
     cExpires.value = ''
     await load()
+  } catch (e: any) {
+    showToast('创建失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   } finally {
     creating.value = false
   }
@@ -60,10 +66,14 @@ async function create() {
 
 async function doRevoke() {
   if (!revokeTarget.value) return
-  await http.delete(`/me/tokens/${revokeTarget.value.id}`)
-  showToast(`令牌「${revokeTarget.value.name}」已吊销`, 'info')
-  revokeTarget.value = null
-  await load()
+  try {
+    await http.delete(`/me/tokens/${revokeTarget.value.id}`)
+    showToast(`令牌「${revokeTarget.value.name}」已吊销`, 'info')
+    revokeTarget.value = null
+    await load()
+  } catch (e: any) {
+    showToast('吊销失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+  }
 }
 
 const fmtDate = (s?: string) => (s ? new Date(s).toLocaleString('zh-CN', { hour12: false }) : '—')
