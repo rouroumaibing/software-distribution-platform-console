@@ -50,6 +50,23 @@ export interface TaskRun {
 }
 
 // 单条流式子日志块(后端 task_run_logs 表,G2 端点落地)。
+// 任务执行历史（hub GET /runs/:id/tasks/:name/attempts）：每次重跑前被归档的
+// 终态代际；uid 是 TaskRun CR 的 Kubernetes UID，作为代际身份。当前代仍在
+// TaskRun 行里，不在本列表（当前态 / 历史分离）。
+export interface TaskRunAttempt {
+  id: string
+  taskRunId: string
+  uid: string
+  phase: TaskRunPhase
+  exitCode?: number
+  retryCount: number
+  startTime?: string
+  completionTime?: string
+  message?: string
+  operator?: string
+  createdAt: string
+}
+
 export interface TaskRunLog {
   id: string
   pipelineRunId: string
@@ -162,12 +179,23 @@ export const runApi = {
 
   // 单任务重跑(POST /runs/:id/tasks/:name/rerun)：只重跑该任务及其下游，
   // 不重投整个 run —— 对应 Hub 侧 C-07（Runner 的 rerun handler 早已就绪）。
+  // 与 redispatch(整 run 重投) 是两个不同颗粒度：前者换发新 per-run token 并
+  // 产生新 TaskRun 代际，后者复用同名 CR 幂等、只刷新 token。
   rerunTask: (runId: string, taskName: string) =>
     http
       .post<Envelope<unknown>>(
         `/runs/${encodeURIComponent(runId)}/tasks/${encodeURIComponent(taskName)}/rerun`,
       )
       .then(unwrapEnvelope),
+
+  // 任务历史代际(GET /runs/:id/tasks/:name/attempts)：按首次上报顺序返回
+  // 被归档的旧代；当前代从 listTasks 取。纯读端点，失败时视图降级为空列表。
+  taskAttempts: (runId: string, taskName: string) =>
+    http
+      .get<Envelope<{ attempts: TaskRunAttempt[] }>>(
+        `/runs/${encodeURIComponent(runId)}/tasks/${encodeURIComponent(taskName)}/attempts`,
+      )
+      .then((r) => unwrapEnvelope(r).attempts),
 }
 
 // ---- 运行级日志 SSE（ui-12 §5.5 / N-27）-------------------------------------

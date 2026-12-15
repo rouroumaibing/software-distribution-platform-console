@@ -5,7 +5,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Modal from '@/components/Modal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { runApi, streamRunLogs, streamRunProgress, type PipelineRun, type PipelineRunPhase, type TaskRun, type TaskRunLog } from '@/api/run'
+import { runApi, streamRunLogs, streamRunProgress, type PipelineRun, type PipelineRunPhase, type TaskRun, type TaskRunAttempt, type TaskRunLog } from '@/api/run'
 import { isRunCancellable, isTaskRerunnable } from '@/utils/run'
 import { showToast } from '@/utils/toast'
 
@@ -17,6 +17,10 @@ const run = ref<PipelineRun>()
 const tasks = ref<TaskRun[]>([])
 const selected = ref<TaskRun>()
 const loading = ref(true)
+
+// 选中任务的历史代际（rerun 前的归档快照）；当前代仍在 selected 里。
+const attempts = ref<TaskRunAttempt[]>([])
+const attemptsLoading = ref(false)
 
 // 日志面板(G2 后端端点):按选中任务拉取流式子日志,运行活跃时随轮询刷新。
 const logs = ref<TaskRunLog[]>([])
@@ -145,8 +149,27 @@ async function pollProgress() {
 
 // 切换选中任务时重新加载对应日志。
 watch(selected, () => {
-  if (selected.value) loadLogs()
+  if (selected.value) {
+    loadLogs()
+    loadAttempts()
+  } else {
+    attempts.value = []
+  }
 })
+
+// 历史代际按需加载：纯读端点，老 hub 无此路由时静默降级为空（不阻断主视图）。
+async function loadAttempts() {
+  if (!selected.value) return
+  const taskName = selected.value.taskName
+  attemptsLoading.value = true
+  try {
+    attempts.value = await runApi.taskAttempts(runId, taskName)
+  } catch {
+    attempts.value = []
+  } finally {
+    attemptsLoading.value = false
+  }
+}
 
 const isActive = computed(() => run.value && ['Running', 'Pending'].includes(run.value.phase))
 const waitingApproval = computed(() => run.value?.phase === 'WaitingApproval')
@@ -247,8 +270,10 @@ async function cancelRun() {
 async function rerunTask(t: TaskRun) {
   try {
     await runApi.rerunTask(runId, t.taskName)
-    showToast(`已请求重跑 ${t.taskName}`, 'info')
+    showToast(`已请求重跑 ${t.taskName}（含下游，新代际将换发运行令牌）`, 'info')
     await refresh()
+    // rerun 端点已把旧代归档到历史表，立即刷新，不等下一次选中变化。
+    await loadAttempts()
   } catch (e: any) {
     showToast('重跑失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
   }
@@ -302,7 +327,12 @@ function duration(t: TaskRun) {
           <span class="sub">触发人 {{ run.triggeredBy || '—' }} · 开始 {{ fmtTime(run.startTime) }}</span>
           <span v-if="isActive" class="sub">● 每 3s 自动刷新</span>
           <div class="spacer" style="flex: 1"></div>
-          <button v-if="run.phase === 'Failed' || run.message" class="btn btn-pearl btn-sm" @click="redispatch">↻ 重新投递</button>
+          <button
+            v-if="run.phase === 'Failed' || run.message"
+            class="btn btn-pearl btn-sm"
+            title="运行级：整条流水线重新投递（复用同名 PipelineRun CR，换发新的运行令牌）。只需重跑单个任务时请在 DAG 中选中该任务，用「重跑任务（含下游）」。"
+            @click="redispatch"
+          >↻ 重新投递</button>
           <template v-if="canCancel">
             <button
               v-if="!confirmingCancel"
@@ -382,7 +412,25 @@ function duration(t: TaskRun) {
               <button class="btn btn-primary btn-sm" @click="openApproval(selected)">审批决策</button>
             </div>
             <div v-if="isTaskRerunnable(selected.phase)" class="toolbar">
-              <button class="btn btn-pearl btn-sm" @click="rerunTask(selected)">↻ 重跑任务（含下游）</button>
+              <button
+                class="btn btn-pearl btn-sm"
+                title="任务级：只重跑该任务及其下游任务，重建 TaskRun 产生新代际并换发新的运行令牌；其他并行任务不受影响。"
+                @click="rerunTask(selected)"
+              >↻ 重跑任务（含下游）</button>
+            </div>
+            <!-- 执行历史：每次 rerun 前的终态代际归档；当前代在上面 TaskRun 详情里。 -->
+            <div class="attempts-head">
+              <b>执行历史</b>
+              <span class="sub mono">{{ attempts.length ? `当前第 ${attempts.length + 1} 代 · 历史 ${attempts.length} 代` : '暂无重跑记录' }}</span>
+            </div>
+            <div v-if="attemptsLoading" class="empty">加载中…</div>
+            <div v-else-if="attempts.length" class="attempts">
+              <div v-for="(a, i) in attempts" :key="a.uid || a.id" class="attempt-row">
+                <span class="mono">第 {{ i + 1 }} 次</span>
+                <StatusBadge :phase="a.phase" />
+                <span class="sub mono">{{ fmtTime(a.startTime) }}</span>
+                <span v-if="a.message" class="attempt-msg" :title="a.message">{{ a.message }}</span>
+              </div>
             </div>
           </template>
           <div v-else class="empty">点击 DAG 节点查看详情</div>
@@ -457,6 +505,19 @@ function duration(t: TaskRun) {
   padding: 8px 0; border-bottom: 1px solid var(--sub-hairline); font-size: 13px;
 }
 .kv-list .row span:first-child { color: var(--sub); }
+.attempts-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--sub-hairline);
+}
+.attempts { margin-top: 6px; }
+.attempt-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 0; border-bottom: 1px solid var(--sub-hairline); font-size: 12px;
+}
+.attempt-msg {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--failed-fg);
+}
 .log-panel { min-height: 220px; }
 .log-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .live-dot { color: var(--running-fg, #1673ff); font-size: 12px; animation: log-pulse 1.6s ease-in-out infinite; }
