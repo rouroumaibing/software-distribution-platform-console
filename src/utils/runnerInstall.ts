@@ -14,8 +14,9 @@ export interface JoinCommand {
 }
 
 // join-bundle → 目标机自举物料。CA 与 URL 逐字内嵌（装机管线消费 userdata 的
-// 同款形态），enrollToken 进 env 供 per-target 鉴权链消费（当前 runner 侧仍以
-// GATEWAY_TOKEN 走 ADR-0001 自注册，token 字段为演进预留）。
+// 同款形态），enrollToken 进 env：runner 首拨消费一次性 token 换发 per-target
+// 凭据落盘，此后由 hub 的 WS 凭据轮换帧自动续期（RUNNER-ENROLL-ONLY-2026-12-16）。
+// 本物料是唯一注册入口。
 export function buildJoinCommand(b: JoinBundle): JoinCommand {
   const envFile = [
     '# /etc/sdp-runner/sdp-runner.env（由 console join-bundle 生成，勿手改）',
