@@ -100,22 +100,22 @@ async function loadOps() {
 // ---- 注册目标 ----
 const targetModal = ref(false)
 const targetSaving = ref(false)
-const targetForm = reactive<{ name: string; vendor: string; region: string; targetKind: 'k8s' | 'host'; kubeconfig: string }>({
-  name: '', vendor: '', region: '', targetKind: 'k8s', kubeconfig: '',
+const targetForm = reactive<{ name: string; vendor: string; region: string; envType: 'kubernetes' | 'vm'; kubeconfig: string }>({
+  name: '', vendor: '', region: '', envType: 'kubernetes', kubeconfig: '',
 })
 const kubeParse = ref<KubeParseResult | null>(null)
 const kubeParseErr = ref('')
 const enrollInfo = ref<{ token: string; expiresIn: string } | null>(null)
 
 function openRegisterTarget() {
-  Object.assign(targetForm, { name: '', vendor: '', region: '', targetKind: 'k8s', kubeconfig: '' })
+  Object.assign(targetForm, { name: '', vendor: '', region: '', envType: 'kubernetes', kubeconfig: '' })
   kubeParse.value = null
   kubeParseErr.value = ''
   enrollInfo.value = null
   targetModal.value = true
 }
 async function previewKubeconfig() {
-  if (targetForm.targetKind !== 'k8s' || !targetForm.kubeconfig.trim()) return
+  if (targetForm.envType !== 'kubernetes' || !targetForm.kubeconfig.trim()) return
   kubeParseErr.value = ''
   try {
     kubeParse.value = await credentialApi.parseKubeconfig(targetForm.kubeconfig)
@@ -133,7 +133,7 @@ async function saveTarget() {
   try {
     const t = await targetApi.create({
       name: targetForm.name.trim(), vendor: targetForm.vendor.trim(),
-      region: targetForm.region.trim(), targetKind: targetForm.targetKind,
+      region: targetForm.region.trim(), envType: targetForm.envType,
     })
     try {
       const et = await targetApi.enrollToken(t.id)
@@ -210,7 +210,7 @@ onMounted(() => { void loadTargets(); void loadOps(); void loadAvailableVersion(
         <tbody>
           <tr v-for="c in targets" :key="c.id">
             <td><b>{{ c.name }}</b></td>
-            <td><span class="chip">{{ c.targetKind === 'host' ? '主机' : 'K8s' }}</span></td>
+            <td><span class="chip">{{ c.envType === 'vm' ? '主机' : 'K8s' }}</span></td>
             <td>{{ c.vendor || '—' }}</td>
             <td>{{ c.region || '—' }}</td>
             <td><span class="badge" :class="c.status === 'online' ? 'b-succ' : 'b-pend'"><span class="pt"></span>{{ c.status === 'online' ? '在线' : '离线' }}</span></td>
@@ -262,8 +262,8 @@ onMounted(() => { void loadTargets(); void loadOps(); void loadAvailableVersion(
         <div class="field">
           <label>目标类型</label>
           <div class="seg">
-            <label :class="{ active: targetForm.targetKind === 'k8s' }"><input type="radio" value="k8s" v-model="targetForm.targetKind" /> Kubernetes 集群</label>
-            <label :class="{ active: targetForm.targetKind === 'host' }"><input type="radio" value="host" v-model="targetForm.targetKind" /> 主机</label>
+            <label :class="{ active: targetForm.envType === 'kubernetes' }"><input type="radio" value="kubernetes" v-model="targetForm.envType" /> Kubernetes 集群</label>
+            <label :class="{ active: targetForm.envType === 'vm' }"><input type="radio" value="vm" v-model="targetForm.envType" /> 主机</label>
           </div>
         </div>
         <div class="field"><label>名称</label><input v-model="targetForm.name" class="input" type="text" placeholder="如 tx-staging-bj（唯一）" /></div>
@@ -271,7 +271,7 @@ onMounted(() => { void loadTargets(); void loadOps(); void loadAvailableVersion(
           <div class="field" style="flex: 1"><label>厂商</label><input v-model="targetForm.vendor" class="input" type="text" placeholder="如 tencent" /></div>
           <div class="field" style="flex: 1"><label>区域</label><input v-model="targetForm.region" class="input" type="text" placeholder="如 ap-beijing" /></div>
         </div>
-        <div class="field" v-if="targetForm.targetKind === 'k8s'">
+        <div class="field" v-if="targetForm.envType === 'kubernetes'">
           <label>kubeconfig（仅预检，不随目标保存）</label>
           <textarea v-model="targetForm.kubeconfig" class="input" rows="5" placeholder="粘贴 kubeconfig 全文，点击「预检解析」查看结构"></textarea>
           <button class="btn btn-pearl btn-sm" type="button" :disabled="!targetForm.kubeconfig.trim()" @click="previewKubeconfig">预检解析</button>

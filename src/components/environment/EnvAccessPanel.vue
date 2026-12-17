@@ -104,7 +104,7 @@ async function save() {
   try {
     const updated = await environmentApi.update(draft.id, {
       name: draft.name,
-      envType: draft.envType,
+      type: draft.type,
       groupId: draft.groupId || undefined,
       targetId: draft.targetId,
       namespace: draft.namespace,
@@ -143,7 +143,7 @@ async function doDelete() {
         <span class="badge" :style="{ background: statusMeta.dot + '22', color: statusMeta.dot }">
           <span class="pt" :style="{ background: statusMeta.dot }"></span>{{ statusMeta.label }}
         </span>
-        <span class="badge" :class="draft.envType === 'production' ? 'b-fail' : 'b-pend'">{{ draft.envType }}</span>
+        <span class="badge" :class="draft.type === 'production' ? 'b-fail' : 'b-pend'">{{ draft.type }}</span>
       </div>
       <div class="pactions">
         <button class="link-btn" @click="emit('close')">← 返回</button>
@@ -167,7 +167,7 @@ async function doDelete() {
       <div class="two">
         <div class="field">
           <label>环境类型</label>
-          <select v-model="draft.envType" class="select">
+          <select v-model="draft.type" class="select">
             <option value="test">test（测试）</option>
             <option value="production">production（生产）</option>
           </select>

@@ -6,8 +6,8 @@ export interface Target {
   name: string
   vendor: string
   region: string
-  /** 目标类型（hub TargetKindK8s/TargetKindHost，默认 k8s）。 */
-  targetKind: 'k8s' | 'host'
+  /** 目标类型（kubernetes | vm，默认 kubernetes）。 */
+  envType: 'kubernetes' | 'vm'
   status: 'online' | 'offline'
   agentVersion?: string
   /** runner 身份帧上报的运行事实（只读，不可配置）；空 = runner 从未上线。 */

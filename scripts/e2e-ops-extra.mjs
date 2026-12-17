@@ -72,7 +72,7 @@ async function main() {
   const envKey = 'opcb-' + slug()
   const credResp = await ui.api('POST', '/credentials', { name: 'opcb-kc-' + slug(), type: 'kubeconfig', value: kindKubeconfig() })
   const credId = credResp?.data?.data?.id || ui.pg(`select id from credentials where name like 'opcb-kc-%' order by created_at desc limit 1`)[0]
-  await ui.api('POST', '/environments', { componentId: CID, key: envKey, name: 'OP集群' + now, envType: 'test', targetId: ui.pg(`select id from targets limit 1`)[0], namespace: 'op-cb-' + slug(), access: 'kubeconfig', accessConfig: { kubeCredRef: credId } })
+  await ui.api('POST', '/environments', { componentId: CID, key: envKey, name: 'OP集群' + now, type: 'test', targetId: ui.pg(`select id from targets limit 1`)[0], namespace: 'op-cb-' + slug(), access: 'kubeconfig', accessConfig: { kubeCredRef: credId } })
   const envId = ui.pg(`select id from environments where key='${envKey}'`)[0]
   const cbBefore = ui.pg(`select count(*) from cluster_bindings where subject_id='${sub}' and environment_id='${envId}'`)[0]
   if (envId) {

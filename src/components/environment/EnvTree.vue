@@ -69,7 +69,7 @@ function toggle(groupId: string) {
         >
           <span class="dot" :style="{ background: ENV_STATUS_META[e.status].dot }"></span>
           <span class="ename">{{ e.name }}</span>
-          <span class="etype" :class="e.envType === 'production' ? 'b-fail' : 'b-pend'">{{ e.envType }}</span>
+          <span class="etype" :class="e.type === 'production' ? 'b-fail' : 'b-pend'">{{ e.type }}</span>
           <span class="eaccess">{{ ENV_ACCESS_LABEL[e.access] }}</span>
         </div>
         <div v-if="g.items.length === 0" class="gempty">空分组</div>
@@ -95,7 +95,7 @@ function toggle(groupId: string) {
         >
           <span class="dot" :style="{ background: ENV_STATUS_META[e.status].dot }"></span>
           <span class="ename">{{ e.name }}</span>
-          <span class="etype" :class="e.envType === 'production' ? 'b-fail' : 'b-pend'">{{ e.envType }}</span>
+          <span class="etype" :class="e.type === 'production' ? 'b-fail' : 'b-pend'">{{ e.type }}</span>
           <span class="eaccess">{{ ENV_ACCESS_LABEL[e.access] }}</span>
         </div>
         <div v-if="ungrouped.length === 0" class="gempty">暂无环境</div>

@@ -2,7 +2,7 @@ import { http, unwrapEnvelope, type Envelope } from './http'
 import { createCrud, type CrudListOptions } from './crud'
 
 // §7.12 环境对接配置：环境数据与 hub 侧环境模型对齐（access / accessConfig /
-// status / groupId 均为后端新增字段，旧前端只有 targetId/namespace/envType）。
+// status / groupId 均为后端新增字段，旧前端只有 targetId/namespace/type）。
 export type EnvAccess = 'agent' | 'kubeconfig' | 'ssh'
 export type EnvType = 'test' | 'production'
 export type EnvStatus =
@@ -39,7 +39,7 @@ export interface Environment {
   key: string
   name: string
   targetId: string
-  envType: EnvType
+  type: EnvType
   namespace: string
   // —— §7.12 新增 ——
   access: EnvAccess

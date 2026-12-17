@@ -32,7 +32,7 @@ const creating = ref(false)
 const base = reactive({
   key: '',
   name: '',
-  envType: 'test' as EnvType,
+  type: 'test' as EnvType,
   groupId: '' as string,
 })
 
@@ -67,7 +67,7 @@ watch(
     step.value = 1
     base.key = ''
     base.name = ''
-    base.envType = 'test'
+    base.type = 'test'
     base.groupId = props.defaultGroupId ?? ''
     access.value = 'agent'
     namespace.value = ''
@@ -170,7 +170,7 @@ function buildPayload(): Record<string, unknown> {
     componentId: props.componentId,
     key: base.key.trim(),
     name: base.name.trim(),
-    envType: base.envType,
+    type: base.type,
     groupId: base.groupId || undefined,
     targetId: access.value === 'agent' ? targetId.value : undefined,
     namespace: namespace.value.trim(),
@@ -273,7 +273,7 @@ async function create() {
       </div>
       <div class="field">
         <label>环境类型</label>
-        <select v-model="base.envType" class="select">
+        <select v-model="base.type" class="select">
           <option value="test">test（测试）</option>
           <option value="production">production（生产）</option>
         </select>
