@@ -1,5 +1,5 @@
 import { http, unwrapEnvelope, type Envelope } from './http'
-import { parseSSERawEvent } from '@/utils/agentOp'
+import { parseSSERawEvent } from '@/utils/sse'
 
 export interface Notification {
   id: string

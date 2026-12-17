@@ -208,12 +208,11 @@ interface MenuGroup {
 }
 
 // 菜单由 userinfo 驱动（ACCESS-CONTROL §6：L1 → 平台级菜单树；L2 → 组织作用域菜单）。
-// 左栏 4 组 13 项（2026-12-10 显性化裁定，取代方案 A 的 3 组 7 项收拢）：
-// 工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/权限审批/升级审批/
-// 认证设置/审计日志) · 接入与环境(接入管理/集群权限/凭据管理) · 平台运维
-// (平台管理台/平台设置)。平台管理面按 admin 条件渲染，组织工作台按
-// org_admin 条件渲染；资源树与"最近访问"不进左栏（S5 不变量：条目数与资源
-// 规模解耦——13 是固定功能入口数，不是随资源增长的上限）。
+// 左栏 4 组 12 项（2026-12-17 摘除 runner 升级审批后，由 13 项降为 12 项）：
+// 工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/权限审批/认证设置/审计日志) ·
+// 接入与环境(接入管理/集群权限/凭据管理) · 平台运维(平台管理台/平台设置)。
+// 平台管理面按 admin 条件渲染，组织工作台按 org_admin 条件渲染；资源树与"最近访问"
+// 不进左栏（S5 不变量：条目数与资源规模解耦——12 是固定功能入口数，不是随资源增长的上限）。
 const visibleGroups = computed<MenuGroup[]>(() => {
   const g: MenuGroup[] = [
     {
@@ -233,7 +232,6 @@ const visibleGroups = computed<MenuGroup[]>(() => {
       items: [
         { path: '/admin/permissions', label: '用户与权限', icon: 'shield' },
         { path: '/admin/permission-approvals', label: '权限审批', icon: 'check', badge: permApprovalPending.value || undefined },
-        { path: '/admin/upgrade-approvals', label: '升级审批', icon: 'arrowup' },
         { path: '/admin/auth', label: '认证设置', icon: 'key' },
         { path: '/admin/audit', label: '审计日志', icon: 'list' },
       ],
@@ -277,7 +275,7 @@ const activePath = computed(() => {
     // 2026-12-10 显性化后每个管理域都是左栏实项：前缀命中即自身，
     // 不再需要方案 A 的收拢归宿映射（auth→permissions 等）。
     const adminPaths = [
-      '/admin/permission-approvals', '/admin/permissions', '/admin/upgrade-approvals',
+      '/admin/permission-approvals', '/admin/permissions',
       '/admin/auth', '/admin/audit', '/admin/targets', '/admin/cluster-permissions',
       '/admin/credentials', '/admin/dashboard', '/admin/settings',
     ]

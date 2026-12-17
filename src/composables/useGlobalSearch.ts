@@ -73,7 +73,6 @@ const NAV_HITS: SearchHit[] = [
   { kind: 'nav', id: '/admin/auth', name: '认证设置', path: '页面 · 平台管理' },
   { kind: 'nav', id: '/admin/audit', name: '审计日志', path: '页面 · 平台管理' },
   { kind: 'nav', id: '/admin/settings', name: '平台设置', path: '页面 · 平台管理' },
-  { kind: 'nav', id: '/admin/upgrade-approvals', name: '升级审批', path: '页面 · 平台管理' },
 ]
 
 /** 结果只取前 SEARCH_LIMIT 条（§5.3）；空查询给一份可浏览的尾部视图。

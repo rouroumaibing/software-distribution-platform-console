@@ -100,11 +100,6 @@
           "icon": "check"
         },
         {
-          "route": "admin/upgrade-approvals",
-          "label": "升级审批",
-          "icon": "arrowup"
-        },
-        {
           "route": "admin/auth",
           "label": "认证设置",
           "icon": "key"

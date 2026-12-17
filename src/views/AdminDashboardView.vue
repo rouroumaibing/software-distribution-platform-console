@@ -12,12 +12,11 @@ const sections = [
   { path: '/admin/permissions', label: '用户与平台权限', desc: '用户 / 用户组 / 组织与平台角色绑定' },
   { path: '/admin/auth', label: '认证设置', desc: '登录模式与身份提供商' },
   { path: '/admin/permission-approvals', label: '权限审批', desc: '权限申请待审与历史' },
-  { path: '/admin/targets', label: '接入管理', desc: '目标集群 / 主机 / Runner / 凭据 / 集群权限' },
+  { path: '/admin/targets', label: '接入管理', desc: '目标集群 / 主机 / 凭据 / 集群权限' },
   { path: '/admin/credentials', label: '凭据管理', desc: '平台级凭据存储' },
   { path: '/admin/cluster-permissions', label: '集群权限', desc: '集群角色绑定与 kubeconfig 管理' },
   { path: '/admin/audit', label: '平台审计日志', desc: '平台操作审计' },
   { path: '/admin/settings', label: '平台设置', desc: '平台全局配置' },
-  { path: '/admin/upgrade-approvals', label: '升级审批', desc: '组件升级审批流' },
 ]
 </script>
 

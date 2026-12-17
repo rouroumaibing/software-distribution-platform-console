@@ -52,7 +52,7 @@ const ROUTES = [
   '/org/dashboard?org=default', `/pipelines/${FIX.pipeline.id}`, `/pipelines/${FIX.pipeline.id}/runs`,
   `/pipelines/${FIX.pipeline.id}/runs/${FIX.run.id}`, '/admin/dashboard', '/admin/permissions',
   '/admin/targets', '/admin/credentials', '/admin/audit', '/admin/settings',
-  '/admin/upgrade-approvals', '/admin/auth', '/admin/cluster-permissions', '/forbidden',
+  '/admin/auth', '/admin/cluster-permissions', '/forbidden',
   ...['overview', 'config', 'pipelines', 'runs', 'releases', 'artifacts', 'environments', 'permissions', 'audit', 'logs', 'vars']
     .map((t) => `/components/${FIX.component.id}/${t}`),
 ]

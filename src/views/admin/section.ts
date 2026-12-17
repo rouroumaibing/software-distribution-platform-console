@@ -6,7 +6,6 @@ export type AdminSection =
   | 'credentials'
   | 'audit'
   | 'settings'
-  | 'upgrade-approvals'
   | 'auth'
 
 export interface AdminSectionDef {
@@ -37,7 +36,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     path: '/admin/targets',
     label: '接入管理',
     title: '接入管理',
-    sub: '接入目标注册、Runner 安装引导与平台运维只读聚合',
+    sub: '接入目标注册、连接测试与平台运维只读聚合',
   },
   {
     key: 'credentials',
@@ -59,13 +58,6 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     label: '平台设置',
     title: '平台设置',
     sub: '平台级特性开关与触发窗口',
-  },
-  {
-    key: 'upgrade-approvals',
-    path: '/admin/upgrade-approvals',
-    label: '升级审批',
-    title: '升级审批',
-    sub: '平台自升级审批流：Runner 升级需平台管理员审批后才能派发',
   },
   {
     key: 'auth',

@@ -84,7 +84,6 @@ const router = createRouter({
         { path: 'admin/credentials', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'credentials' }, meta: { title: '凭据管理' } },
         { path: 'admin/audit', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'audit' }, meta: { title: '平台审计日志' } },
         { path: 'admin/settings', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'settings' }, meta: { title: '平台设置' } },
-        { path: 'admin/upgrade-approvals', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'upgrade-approvals' }, meta: { title: '升级审批' } },
         // AUTH-ARCHITECTURE §5 — 认证设置（登录模式 + 身份提供商），L1 守卫。
         { path: 'admin/auth', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'auth' }, meta: { title: '认证设置' } },
         // ACCESS-CONTROL §7 — K8s RBAC 授权层管理页（集群权限），L1 守卫。
@@ -95,7 +94,6 @@ const router = createRouter({
         { path: 'forbidden', component: () => import('@/views/ErrorView.vue'), props: { kind: 'forbidden' }, meta: { title: '没有访问权限' } },
         // 下钻路由排在 catch-all 之前（Vue Router 4 虽按路径特异性打分、顺序不影
         // 响命中，但具体路由置于 catch-all 之后是脆弱写法，调整时易踩坑）。
-        { path: 'admin/targets/:targetId/agent-ops', component: () => import('@/views/AgentOpsView.vue'), props: true, meta: { title: '操作台账' } },
         { path: 'admin/clusters', redirect: '/admin/targets' },
         // 404：catch-all 放 children 最后；/forbidden 自身不进 catch-all。
         { path: ':pathMatch(.*)*', component: () => import('@/views/ErrorView.vue'), props: { kind: 'not-found' }, meta: { title: '页面不存在' } },

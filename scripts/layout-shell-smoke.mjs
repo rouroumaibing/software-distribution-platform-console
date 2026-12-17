@@ -79,9 +79,9 @@ check('待办角标走独立令牌 --todo-badge-bg', () => {
 // ---- 轴 5：路由表秩序（具体路由在 catch-all 之前）----
 check('catch-all 是 children 最后一条具体路由', () => {
   const catchAllIdx = router.indexOf("path: ':pathMatch(.*)*'")
-  const agentOpsIdx = router.indexOf("path: 'admin/targets/:targetId/agent-ops'")
-  assert.ok(catchAllIdx > -1 && agentOpsIdx > -1, '两条路由都必须存在')
-  assert.ok(agentOpsIdx < catchAllIdx, '具体路由必须排在 catch-all 之前（防脆弱顺序）')
+  const specificIdx = router.indexOf("path: 'admin/clusters'")
+  assert.ok(catchAllIdx > -1 && specificIdx > -1, '两条路由都必须存在')
+  assert.ok(specificIdx < catchAllIdx, '具体路由必须排在 catch-all 之前（防脆弱顺序）')
 })
 
 console.log('layout-shell smoke（布局壳状态轴）:')

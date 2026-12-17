@@ -9,7 +9,6 @@ import AdminTargetsView from './admin/AdminTargetsView.vue'
 import AdminCredentialsView from './admin/AdminCredentialsView.vue'
 import AdminAuditView from './admin/AdminAuditView.vue'
 import AdminSettingsView from './admin/AdminSettingsView.vue'
-import AdminUpgradeApprovalsView from './admin/AdminUpgradeApprovalsView.vue'
 import AdminAuthView from './admin/AdminAuthView.vue'
 
 const props = defineProps<{ section: AdminSection }>()
@@ -24,7 +23,6 @@ const props = defineProps<{ section: AdminSection }>()
     <AdminCredentialsView v-else-if="section === 'credentials'" />
     <AdminAuditView v-else-if="section === 'audit'" />
     <AdminSettingsView v-else-if="section === 'settings'" />
-    <AdminUpgradeApprovalsView v-else-if="section === 'upgrade-approvals'" />
     <AdminAuthView v-else-if="section === 'auth'" />
   </div>
 </template>

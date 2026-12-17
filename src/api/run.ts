@@ -2,7 +2,7 @@ import { http, unwrapEnvelope, type Envelope } from './http'
 import { listPaged } from './crud'
 import type { Pagination } from './http'
 import type { PipelineTaskType } from './pipeline'
-import { parseSSERawEvent } from '@/utils/agentOp'
+import { parseSSERawEvent } from '@/utils/sse'
 
 // 运行级六相位：发布视图复用它，没有独立的 release phase；
 // Rollout 的 Paused 属于任务级 Rollout 状态，不在本枚举内，运行列表不提供 Paused 筛选。
@@ -202,7 +202,7 @@ export const runApi = {
 // GET /runs/:id/log/stream：回放历史 + 增量轮询，run 终态后端发 end 关闭。
 // BFF cookie session 模式：fetch 带 credentials:'include' 让 httpOnly cookie
 // 自动随请求；EventSource 无法控制 credentials 故用 fetch 流式读取 +
-// 手动解析（parseSSERawEvent 纯函数复用自 utils/agentOp.ts）。
+// 手动解析（parseSSERawEvent 纯函数在 utils/sse.ts）。
 
 export interface RunLogStreamHandlers {
   onLog?: (chunk: TaskRunLog) => void

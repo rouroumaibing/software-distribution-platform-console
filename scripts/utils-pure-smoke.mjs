@@ -28,10 +28,8 @@ import {
   themeToggleLabel,
 } from '../src/utils/theme.ts'
 import {
-  isTerminalStatus,
   parseSSERawEvent,
-  decodeOpEvent,
-} from '../src/utils/agentOp.ts'
+} from '../src/utils/sse.ts'
 
 let checks = 0
 const check = (name, fn) => {
@@ -151,13 +149,7 @@ check('灰阶功能已移除（无彩色可辨由 E2E 注入滤镜验证）', ()
   // 源码不再导出灰阶开关；此处仅占位说明验证策略迁移，断言强度由 UI-B12 承担。
 })
 
-// ---- agentOp：SSE 解析 / 事件解码 / 终态 ----
-check('终态判定', () => {
-  eq(isTerminalStatus('succeeded'), true)
-  eq(isTerminalStatus('failed'), true)
-  eq(isTerminalStatus('running'), false)
-  eq(isTerminalStatus('queued'), false)
-})
+// ---- 通用 SSE 帧解析（运行日志流 / 通知流共用）----
 check('parseSSERawEvent：字段解析 / 注释忽略 / 多行 data / 空块', () => {
   eq(parseSSERawEvent(''), null)
   eq(parseSSERawEvent(': ping\n\n'), null, '纯注释块返回 null')
@@ -169,16 +161,6 @@ check('parseSSERawEvent：字段解析 / 注释忽略 / 多行 data / 空块', (
   eq(multi.data, 'line1\nline2', '多行 data 用换行拼接')
   eq(multi.event, 'status')
   eq(parseSSERawEvent('garbage-no-colon'), null, '无字段行返回 null')
-})
-check('decodeOpEvent：合法 JSON 解码，非法/未知返回 null', () => {
-  const status = decodeOpEvent('status', JSON.stringify({ id: 'op1', status: 'running' }))
-  eq(status.kind, 'status')
-  eq(status.status.id, 'op1')
-  const log = decodeOpEvent('log', JSON.stringify({ message: 'hi', ts: 't' }))
-  eq(log.kind, 'log')
-  eq(decodeOpEvent('status', '{bad json'), null, '非法 JSON 降级 null')
-  eq(decodeOpEvent('end', ''), null, 'end 是终态信号，不进事件流')
-  eq(decodeOpEvent('unknown', '{}'), null)
 })
 
 console.log(`utils-pure-smoke: ${checks} checks passed`)

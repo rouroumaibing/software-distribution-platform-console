@@ -298,7 +298,6 @@ check('AdminRolesView 平台角色内置项编辑置灰且 openEditRole 守卫',
 // 这些文字对使用者完成操作无价值，设计说明归原型 notebar（默认隐藏）。
 const uiFiles = [
   '../src/views/AdminDashboardView.vue',
-  '../src/views/AgentOpsView.vue',
   '../src/views/ClusterPermissionsView.vue',
   '../src/views/CredentialsView.vue',
   '../src/views/OrgDashboardView.vue',

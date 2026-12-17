@@ -31,7 +31,6 @@ const src = {
   search: read(path.join(REPO, 'src/composables/useGlobalSearch.ts')),
   adminTargets: read(path.join(REPO, 'src/views/admin/AdminTargetsView.vue')),
   adminPermissions: read(path.join(REPO, 'src/views/admin/AdminPermissionsView.vue')),
-  versionUtil: read(path.join(REPO, 'src/utils/runnerVersion.ts')),
 }
 const proto = read(path.join(DOCS, 'CONSOLE-UI-prototype.html'))
 const docIndex = read(path.join(DOCS, 'CONSOLE-UI-DESIGN.md'))
@@ -104,7 +103,7 @@ check('组件详情 Tab key 逐字对齐源码', () => {
 const MAIN_ROUTES = [
   'dashboard', 'service-tree', 'runs', 'org/dashboard', 'admin/dashboard',
   'admin/permissions', 'admin/permission-approvals', 'admin/targets',
-  'admin/credentials', 'admin/audit', 'admin/settings', 'admin/upgrade-approvals',
+  'admin/credentials', 'admin/audit', 'admin/settings',
   'admin/auth', 'admin/cluster-permissions',
 ]
 check('源码主路由在原型 PAGES 均有对应页', () => {
@@ -114,15 +113,15 @@ check('源码主路由在原型 PAGES 均有对应页', () => {
   }
   const pageBlock = proto.slice(proto.indexOf('const PAGES ='), proto.indexOf('const PAGES =') + 900)
   const protoPageKeys = ['dashboard', 'catalog', 'runs', 'admin-perm', 'admin-approval',
-    'admin-audit', 'admin-auth', 'admin-settings', 'admin-upgrade', 'admin-credentials',
-    'admin-clusterperm', 'admin-dashboard', 'org-dashboard', 'agent-ops']
+    'admin-audit', 'admin-auth', 'admin-settings', 'admin-credentials',
+    'admin-clusterperm', 'admin-dashboard', 'org-dashboard']
   for (const k of protoPageKeys) {
     assert.ok(pageBlock.includes(`'${k}'`) || pageBlock.includes(`${k}:`),
       `原型 PAGES 缺 ${k}`)
   }
 })
 
-// ---- 契约 4b：左栏导航分组（源码 visibleGroups = 事实源，4 组 13 项）----
+// ---- 契约 4b：左栏导航分组（源码 visibleGroups = 事实源，4 组 12 项）----
 function navGroupsFromSrc(text) {
   const at = text.indexOf('const visibleGroups = computed')
   assert.ok(at >= 0, '源码找不到 visibleGroups')
@@ -167,11 +166,11 @@ const srcNav = navGroupsFromSrc(src.layout)
 const protoNav = navGroupsFromProto(proto)
 const NAV_CANON = [
   { label: '工作台', paths: ['dashboard', 'service-tree', 'runs'] },
-  { label: '权限与审计', paths: ['admin/permissions', 'admin/permission-approvals', 'admin/upgrade-approvals', 'admin/auth', 'admin/audit'] },
+  { label: '权限与审计', paths: ['admin/permissions', 'admin/permission-approvals', 'admin/auth', 'admin/audit'] },
   { label: '接入与环境', paths: ['admin/targets', 'admin/cluster-permissions', 'admin/credentials'] },
   { label: '平台运维', paths: ['admin/dashboard', 'admin/settings'] },
 ]
-check('源码左栏为 4 组 13 项（2026-12-10 显性化，取代方案 A 收拢）', () => {
+check('源码左栏为 4 组 12 项（2026-12-17 摘除 runner 升级审批）', () => {
   assert.deepEqual(srcNav, NAV_CANON, `源码分组=${JSON.stringify(srcNav)}`)
 })
 // 原型的 id 是 SPA 内部页面 key，与源码路由 path 分属两个命名空间；
@@ -180,7 +179,7 @@ const NAV_PROTO_TO_ROUTE = {
   dashboard: 'dashboard', catalog: 'service-tree', runs: 'runs',
   'admin-perm': 'admin/permissions', 'admin-approval': 'admin/permission-approvals',
   'admin-audit': 'admin/audit', 'admin-target': 'admin/targets',
-  'admin-upgrade': 'admin/upgrade-approvals', 'admin-auth': 'admin/auth',
+  'admin-auth': 'admin/auth',
   'admin-clusterperm': 'admin/cluster-permissions', 'admin-credentials': 'admin/credentials',
   'admin-dashboard': 'admin/dashboard', 'admin-settings': 'admin/settings',
 }
@@ -195,9 +194,9 @@ check('原型 NAV_GROUPS 对齐源码（经页面 key→路由映射）', () => 
   assert.deepEqual(normalized, srcNav,
     `源码=${JSON.stringify(srcNav)} 原型归一化=${JSON.stringify(normalized)}`)
 })
-check('被收拢的 6 个管理域在平台管理台入口页仍可达', () => {
+check('被收拢的管理域在平台管理台入口页仍可达', () => {
   for (const p of ['admin/auth', 'admin/credentials', 'admin/cluster-permissions',
-    'admin/settings', 'admin/upgrade-approvals', 'admin/permission-approvals']) {
+    'admin/settings', 'admin/permission-approvals']) {
     assert.ok(src.dashboard.includes(`path: '/${p}'`), `入口页缺 ${p}`)
     assert.ok(src.search.includes(`id: '/${p}'`), `全局搜索缺 ${p}`)
   }
@@ -228,20 +227,13 @@ check('ui-12 记录审批视图已落地', () => {
   assert.ok(ui12.includes('第三视图「审批」'), 'ui-12 缺审批视图记录')
 })
 
-// ---- 契约 7：接入管理 Runner 升级入口（源码 = 事实源）----
-check('升级按钮源码契约：消费版本矩阵 + 严格比对 + 在途锁', () => {
-  assert.ok(src.adminTargets.includes('packageVersionApi.get()'), '源码未加载版本矩阵')
-  assert.ok(src.adminTargets.includes('hasNewerRunnerVersion'), '源码未使用版本比对纯函数')
-  assert.ok(src.adminTargets.includes('agentOpApi.upgrade(c.id)'), '源码未接升级端点')
-  assert.ok(src.adminTargets.includes(':disabled="!upgradeAvailable(c)'), '升级按钮没有可用性门禁')
-  assert.ok(src.adminTargets.includes("['pending_approval', 'queued', 'dispatched', 'running']"), '源码缺在途升级锁')
-  assert.ok(src.versionUtil.includes('export function hasNewerRunnerVersion'), '缺版本比对纯函数定义')
-})
-check('原型与文档同步升级入口契约', () => {
-  assert.ok(proto.includes("const PLATFORM_RUNNER_VERSION = '"), '原型缺期望版本 mock')
-  assert.ok(proto.includes('function protoHasNewerVersion('), '原型缺比对函数')
-  assert.ok(proto.includes('data-act="runner-upgrade"'), '原型缺升级动作')
-  assert.ok(docIndex.includes('接入管理 Runner 升级按钮基线'), '设计文档缺升级入口基线')
+// ---- 契约 7（2026-12-17 重写）：接入管理已摘除 agent 通道动作 ----
+check('接入管理源码不再含 runner 安装/升级/操作记录/心跳聚合', () => {
+  for (const dead of ['enrollToken', 'joinBundle', 'agentOpApi', 'upgradeRunner',
+    'agent-ops', 'fmtHeartbeat', 'opsRunners', 'hasNewerRunnerVersion']) {
+    assert.ok(!src.adminTargets.includes(dead), `接入管理源码仍残留 agent 符号 ${dead}`)
+  }
+  assert.ok(src.adminTargets.includes('targetApi.create'), '接入管理应保留目标登记能力')
 })
 
 // ---- 契约 9：用户与权限页 5 Tab（源码 / 原型 / 设计文档三方一致）----

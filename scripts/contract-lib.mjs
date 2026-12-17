@@ -24,7 +24,6 @@ export const NAV_ROUTE_TO_PROTO = {
   runs: 'runs',
   'admin/permissions': 'admin-perm',
   'admin/permission-approvals': 'admin-approval',
-  'admin/upgrade-approvals': 'admin-upgrade',
   'admin/auth': 'admin-auth',
   'admin/audit': 'admin-audit',
   'admin/targets': 'admin-target',
