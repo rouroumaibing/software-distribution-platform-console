@@ -7,8 +7,11 @@
 // 先拿 pinia 实例，得不偿失。
 import { reactive } from 'vue'
 import {
+  GLASS_ATTR,
+  GLASS_STORAGE_KEY,
   THEME_ATTR,
   THEME_STORAGE_KEY,
+  isGlassOff,
   nextTheme,
   resolveInitialTheme,
   type ThemeMode,
@@ -16,6 +19,7 @@ import {
 
 const state = reactive({
   theme: 'light' as ThemeMode,
+  glassOff: false,
 })
 
 /** 系统是否偏好暗色。matchMedia 缺失（老浏览器 / SSR 兜底）时按明色处理。 */
@@ -59,6 +63,8 @@ function writeStorage(key: string, value: string) {
 export function initTheme() {
   state.theme = resolveInitialTheme(readStorage(THEME_STORAGE_KEY), prefersDark())
   apply()
+  // index.html 已抢先落过 data-glass（防一帧毛玻璃闪现），这里把同一取值同步进 JS 状态。
+  state.glassOff = isGlassOff(readStorage(GLASS_STORAGE_KEY))
 }
 
 export function toggleTheme() {
@@ -67,7 +73,27 @@ export function toggleTheme() {
   apply()
 }
 
-/** 组件侧只读状态 + 两个动作；状态本身是响应式的，模板直接用即可。 */
+/**
+ * 切换玻璃层（§9.7 降低透明度）。关闭时写 data-glass="off" 并持久化；
+ * 重新开启时移除属性并清掉存储——回到「默认开启」，而非留下一个值为 on 的记录。
+ */
+export function toggleGlass() {
+  state.glassOff = !state.glassOff
+  const el = document.documentElement
+  if (state.glassOff) {
+    writeStorage(GLASS_STORAGE_KEY, 'off')
+    el.setAttribute(GLASS_ATTR, 'off')
+  } else {
+    try {
+      localStorage.removeItem(GLASS_STORAGE_KEY)
+    } catch {
+      // 隐私模式下 removeItem 可能抛错；残留的旧值只影响下次启动，本次会话已是开启态
+    }
+    el.removeAttribute(GLASS_ATTR)
+  }
+}
+
+/** 组件侧只读状态 + 主题动作 + 玻璃层动作；状态本身是响应式的，模板直接用即可。 */
 export function useTheme() {
-  return { theme: state, toggleTheme }
+  return { theme: state, toggleTheme, toggleGlass }
 }

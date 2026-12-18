@@ -195,5 +195,10 @@ function duration(r: PipelineRun) {
 .todo .num { font-size: 28px; font-weight: 700; margin-top: 6px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 18px; }
 .kpi .label { font-size: 13px; color: var(--sub); }
-.kpi .num { font-size: 32px; font-weight: 700; margin-top: 6px; }
+/* 主角数字：32px 落在 §9.3 字号阶的 display 档；字重 400 而非 700——
+   玻璃质感靠字号与留白建立层级，粗字重会把 KPI 卡压成一块黑块。 */
+.kpi .num {
+  font-size: 32px; font-weight: 400; line-height: 1.02; margin-top: 6px;
+  margin-left: -2px; letter-spacing: -0.03em;
+}
 </style>

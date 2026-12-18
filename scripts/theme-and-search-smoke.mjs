@@ -7,8 +7,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
+  GLASS_ATTR,
+  GLASS_STORAGE_KEY,
   THEME_ATTR,
   THEME_STORAGE_KEY,
+  isGlassOff,
   isThemeMode,
   nextTheme,
   normalizeTheme,
@@ -90,6 +93,38 @@ check('index.html 内联脚本与 utils/theme.ts 的键名/属性/取值同步�
   assert.ok(
     html.indexOf(THEME_STORAGE_KEY) < html.indexOf('</head>'),
     '主题引导脚本没有出现在 </head> 之前，防白闪失效',
+  )
+})
+
+check('玻璃层开关：存储键与属性名固定，只认 off、默认开启', () => {
+  assert.equal(GLASS_STORAGE_KEY, 'sdp.console.glass')
+  assert.equal(GLASS_ATTR, 'data-glass')
+  assert.equal(isGlassOff('off'), true)
+  assert.equal(isGlassOff('on'), false, '只存「关闭」意图；on 等同未设置')
+  assert.equal(isGlassOff(''), false)
+  assert.equal(isGlassOff(null), false)
+  assert.equal(isGlassOff(undefined), false)
+})
+
+check('index.html 内联脚本同步落 data-glass（防一帧毛玻璃闪现）', () => {
+  const html = read('../index.html')
+  assert.ok(html.includes(`localStorage.getItem('${GLASS_STORAGE_KEY}')`), 'index.html 未读玻璃层存储键')
+  assert.ok(html.includes(`'${GLASS_ATTR}'`), 'index.html 未设置 data-glass')
+  assert.ok(
+    html.indexOf(GLASS_STORAGE_KEY) < html.indexOf('</head>'),
+    '玻璃层引导脚本没有出现在 </head> 之前，防闪失效',
+  )
+  // 壳层入口：个人中心下拉里必须有可点的开关，且与 useTheme 的动作绑定
+  const layout = read('../src/layout/MainLayout.vue')
+  assert.ok(layout.includes('@click="toggleGlass()"'), '个人中心缺少降低透明度开关')
+  assert.ok(layout.includes(':aria-checked="!theme.glassOff"'), '开关未暴露 aria-checked 状态')
+  // 系统偏好与用户开关共用同一组回退：两条路径都必须令玻璃层回退实底
+  const css = read('../src/styles/tokens.css')
+  assert.ok(css.includes('@media (prefers-reduced-transparency: reduce)'), '缺少系统级降透回退')
+  assert.ok(css.includes(':root[data-glass="off"]'), '缺少用户级降透回退')
+  assert.ok(
+    css.indexOf(':root[data-glass="off"]') > css.indexOf(':root[data-theme="dark"]'),
+    '用户级回退须排在暗色块之后，否则会被暗色玻璃令牌覆盖',
   )
 })
 

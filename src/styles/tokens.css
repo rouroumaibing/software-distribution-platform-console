@@ -87,6 +87,10 @@
   --glass-pop-blur: 32px;
   --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(15, 24, 36, 0.14) 44%, rgba(15, 24, 36, 0.11) 60%, rgba(255, 255, 255, 0.94) 100%);
   --glass-trace: rgba(120, 192, 255, 0.36);
+  /* Z3 表镜控件：前景静止用次级色、悬停升到一级色（亮棱已足够标识可点）；
+     底色是半透明而非实色——实色会把亮棱衬成一圈描边，失去「切割玻璃」的通透感 */
+  --glass-ctl-fg: var(--text-sub);
+  --glass-ctl-bg: rgba(255, 255, 255, 0.28);
 
   /* ---- 4/8px 间距令牌（§9.7）---- */
   --sp-1: 4px;
@@ -96,6 +100,12 @@
   --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
+  /* 壳层组合值：行高 / 内边距 / 图标槽按「4 的倍数」或「半格 2px」取值 */
+  --shell-row: 36px;
+  --shell-pad-x: 12px;
+  --shell-pad-y: 8px;
+  --shell-gutter: 16px;
+  --shell-icon: 20px;
 
   /* ---- 终端 / 日志面板 ----
      双主题都保持深底：它是嵌在页面里的"贴片"，跟着页面底色走反而会失去面板边界
@@ -181,6 +191,8 @@
   --glass-pop-bg: rgba(29, 33, 41, 0.92);
   --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(0, 0, 0, 0.3) 44%, rgba(0, 0, 0, 0.28) 60%, rgba(255, 255, 255, 0.8) 100%);
   --glass-trace: rgba(77, 163, 255, 0.28);
+  --glass-ctl-fg: var(--text);
+  --glass-ctl-bg: rgba(255, 255, 255, 0.06);
 
   color-scheme: dark;
 }
@@ -375,7 +387,12 @@ textarea.input { font-family: var(--mono); font-size: 13px; min-height: 84px; re
   .title { font-size: 22px; }
   .toolbar { flex-wrap: wrap; }
   .two, .three { grid-template-columns: 1fr; }
-  /* 触摸设备聚焦不放大整页：输入框字号不低于 16px（§9.7 安全底座） */
+}
+
+/* 触摸设备聚焦不放大整页：输入框字号不低于 16px（§9.7 安全底座）。
+   判据是**主输入方式**而非视口宽度——放大行为由触摸聚焦触发，窄桌面窗口不应被放大输入框，
+   宽屏平板也不应被漏掉。精确指针设备（鼠标 / 触控板）维持与正文一致的 14px。 */
+@media (pointer: coarse) {
   .input, .select, textarea.input { font-size: 16px; }
 }
 
@@ -389,7 +406,14 @@ textarea.input { font-family: var(--mono); font-size: 13px; min-height: 84px; re
     scroll-behavior: auto !important;
   }
 }
-/* Reduce Transparency：关掉所有 backdrop-filter 与天光底，玻璃令牌回退实底 */
+/* Reduce Transparency：关掉所有 backdrop-filter 与天光底，玻璃令牌回退实底。
+   两条触发路径共用同一组回退值，系统在前、用户在后（同优先级下后者覆盖前者，
+   两者取值一致故结果与先后无关；排序只为阅读一致）：
+     ① 系统：prefers-reduced-transparency
+     ② 用户：顶栏菜单的「玻璃透明效果」开关，落在 <html data-glass="off">。
+   两条路径取并集——任一成立即完整降级。
+   壳层组件（左栏 / 顶栏 / 通知与个人中心浮层）的类名定义在各组件的 scoped 样式里，
+   其回退规则须落在全局层才能命中 <html> 上的 data-glass，故写在此处。 */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass-card-bg: var(--surface);
@@ -399,5 +423,27 @@ textarea.input { font-family: var(--mono); font-size: 13px; min-height: 84px; re
     --glass-pop-bg: var(--surface);
   }
   body { background-image: none; }
-  .lg-btn, .btn-pearl { backdrop-filter: none; }
+  .lg-btn, .btn-pearl,
+  .rail, .topbar, .profile-pop, .notif-pop {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  .rail { background-image: none; }
 }
+:root[data-glass="off"] {
+  --glass-card-bg: var(--surface);
+  --glass-card-border: var(--hairline);
+  --glass-rail-bg: var(--rail-bg);
+  --glass-topbar-bg: var(--surface);
+  --glass-pop-bg: var(--surface);
+  --glass-ctl-bg: var(--surface-3);
+}
+:root[data-glass="off"] body { background-image: none; }
+:root[data-glass="off"] .lg-btn,
+:root[data-glass="off"] .btn-pearl,
+:root[data-glass="off"] .rail,
+:root[data-glass="off"] .topbar,
+:root[data-glass="off"] .profile-pop,
+:root[data-glass="off"] .notif-pop {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+:root[data-glass="off"] .rail { background-image: none; }

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Software Distribution Platform</title>
     <!-- 运行时配置：容器启动时 envsubst 生成（见 build/console/images/config.js.template）；
          dev 模式下 404 不影响，auth.ts 会回退到 import.meta.env -->
@@ -10,9 +10,10 @@
     <!--
       首屏防白闪（CONSOLE-UI-DESIGN.md §9.6）：在样式生效前先把 data-theme 落到
       <html> 上，否则暗色用户会先看到一帧白底再跳到暗底。
+      data-glass 同理先落：关闭玻璃的用户不该先看到一帧毛玻璃再跳到实底。
       本段逻辑是 src/utils/theme.ts 的**内联镜像**（内联脚本无法 import 模块）：
-      键名 sdp.console.theme、取值 light|dark、属性 data-theme —— 改任何一处
-      都必须同步改另一边，两个文件都有交叉注释。
+      键名 sdp.console.theme / sdp.console.glass、取值 light|dark / on|off、
+      属性 data-theme / data-glass —— 改任何一处都必须同步改另一边，两个文件都有交叉注释。
     -->
     <script>
       (function () {
@@ -23,6 +24,7 @@
             ? stored
             : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
           el.setAttribute('data-theme', theme)
+          if (localStorage.getItem('sdp.console.glass') === 'off') el.setAttribute('data-glass', 'off')
         } catch (e) {
           // 隐私模式 / localStorage 被禁：给明色即可，不阻断启动
           document.documentElement.setAttribute('data-theme', 'light')

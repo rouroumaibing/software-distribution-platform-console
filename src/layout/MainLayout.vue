@@ -12,7 +12,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { toggleTheme, useTheme } from '@/composables/useTheme'
+import { toggleGlass, toggleTheme, useTheme } from '@/composables/useTheme'
 import { themeToggleLabel, themeToggleTitle } from '@/utils/theme'
 import { openPalette } from '@/composables/useGlobalSearch'
 import { notificationApi, streamNotifications, type Notification, type NotificationList } from '@/api/notification'
@@ -192,6 +192,7 @@ const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="5" y1="5" x2="7" y2="7"/><line x1="17" y1="17" x2="19" y2="19"/><line x1="5" y1="19" x2="7" y2="17"/><line x1="17" y1="7" x2="19" y2="5"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  chevrons: '<polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/>',
 } as const
 
 interface MenuItem {
@@ -328,10 +329,11 @@ async function logout() {
         <button
           class="collapse"
           :title="collapsed ? '展开菜单' : '折叠菜单'"
+          :aria-label="collapsed ? '展开菜单' : '折叠菜单'"
           :aria-expanded="!collapsed"
           @click="toggleCollapsed()"
         >
-          {{ collapsed ? '»' : '«' }}
+          <span class="ci" v-html="`<svg viewBox='0 0 24 24'>${ICON.chevrons}</svg>`"></span>
         </button>
       </div>
       <nav class="rail-body">
@@ -428,6 +430,15 @@ async function logout() {
                 <span v-else class="muted">—</span>
               </div>
               <p class="pf-hint">身份由 Keycloak 提供；平台/组件权限在各管理页按绑定展示（hub 不存用户表）。</p>
+              <button
+                class="pf-toggle"
+                role="switch"
+                :aria-checked="!theme.glassOff"
+                @click="toggleGlass()"
+              >
+                <span>玻璃透明效果</span>
+                <span class="pf-switch" :class="{ on: !theme.glassOff }" aria-hidden="true"><i></i></span>
+              </button>
               <router-link class="pf-link" to="/me/tokens" @click="profileOpen = false">访问令牌（PAT）</router-link>
               <router-link class="pf-link" to="/notifications/settings" @click="profileOpen = false">通知订阅（邮件）</router-link>
             </div>
@@ -461,24 +472,29 @@ async function logout() {
 }
 .rail.collapsed { width: 64px; flex-basis: 64px; }
 .rail-head {
-  height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: 10px;
+  height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: var(--sp-2);
   padding: 0 var(--sp-4); border-bottom: 1px solid var(--glass-card-border);
 }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--text); }
-.brand-dot { width: 20px; height: 20px; border-radius: 6px; background: var(--accent); flex: 0 0 20px; }
+.brand { display: flex; align-items: center; gap: var(--sp-2); font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--text); }
+.brand-dot { width: var(--shell-icon); height: var(--shell-icon); border-radius: 6px; background: var(--accent); flex: 0 0 var(--shell-icon); }
 .collapse {
   margin-left: auto; border: none; background: none; color: var(--text-sub);
-  cursor: pointer; font-size: 15px; padding: 4px 6px; border-radius: 7px;
+  cursor: pointer; padding: var(--sp-1); border-radius: 8px; display: inline-flex;
 }
 .collapse:hover { background: var(--rail-hover); }
-.rail-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 8px; }
+/* 折叠后箭头镜像，指向「展开」；图标槽与导航图标同宽，保证二者共用一条垂线 */
+.collapse .ci { width: var(--shell-icon); height: var(--shell-icon); display: inline-flex; transition: transform 0.18s ease; }
+.collapse .ci :deep(svg) { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rail.collapsed .collapse .ci { transform: scaleX(-1); }
+.rail-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: var(--sp-2) var(--sp-2) var(--sp-4); }
 .rgroup {
   font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--rail-group); font-weight: 600; margin: 12px 10px 5px; white-space: nowrap;
+  color: var(--rail-group); font-weight: 600; margin: var(--sp-3) var(--sp-2) var(--sp-1); white-space: nowrap;
 }
 .nav-item {
   position: relative;
-  display: flex; align-items: center; gap: var(--sp-3); padding: 9px 11px;
+  display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3);
+  min-height: var(--shell-row);
   border-radius: 999px;
   color: var(--rail-item); font-size: 14px; white-space: nowrap;
   transition: background 0.15s, color 0.15s;
@@ -486,19 +502,22 @@ async function logout() {
 .nav-item:hover { background: var(--rail-hover); }
 /* 选中态 = 胶囊高亮 + accent-soft 底 + accent 字；**不用 3px 竖条**（§7.1 / §9.5） */
 .nav-item.active { background: var(--rail-active-bg); color: var(--rail-active-fg); font-weight: 600; }
-.nav-item .ni { width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center; }
+.nav-item .ni { width: var(--shell-icon); height: var(--shell-icon); flex: 0 0 var(--shell-icon); display: grid; place-items: center; }
 .nav-item .nav-badge {
-  margin-left: auto; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+  margin-left: auto; min-width: 16px; height: 16px; padding: 0 var(--sp-1); border-radius: 8px;
   background: var(--todo-badge-bg); color: #fff; font-size: 10px; font-weight: 700;
-  line-height: 17px; text-align: center;
+  line-height: 16px; text-align: center;
 }
-.rail.collapsed .nav-badge { position: absolute; top: 4px; right: 4px; margin: 0; min-width: 14px; height: 14px; line-height: 14px; }
+.rail.collapsed .nav-badge {
+  position: absolute; top: 2px; right: 2px; margin: 0; min-width: 14px; height: 14px;
+  padding: 0 3px; line-height: 14px;
+}
 .nav-item .ni :deep(svg) {
   width: 18px; height: 18px; stroke: currentColor; fill: none;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
 .rail.collapsed .nlabel, .rail.collapsed .rgroup { display: none; }
-.rail.collapsed .nav-item { justify-content: center; padding: 9px 0; }
+.rail.collapsed .nav-item { justify-content: center; padding: var(--sp-2) 0; }
 
 /* ---------- 顶栏（§7.1 + §9.7：56px 视觉收口，blur(64px)）---------- */
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -509,34 +528,35 @@ async function logout() {
   border-bottom: 1px solid var(--glass-card-border);
   backdrop-filter: blur(var(--glass-topbar-blur)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--glass-topbar-blur)) saturate(180%);
-  display: flex; align-items: center; gap: 14px; padding: 0 22px;
+  display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-5);
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.tb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.tb-right { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
 /* Z3 表镜控件：亮棱由 .lg-rim 切出、追光由 .lg-btn 提供；
-   顶栏本身已是 Z2 毛玻璃，控件内不再叠第二层 backdrop-filter（禁玻璃叠玻璃）。 */
-.topbar .lg-btn { backdrop-filter: none; -webkit-backdrop-filter: none; }
+   顶栏本身已是 Z2 毛玻璃，控件内不再叠第二层 backdrop-filter（禁玻璃叠玻璃）。
+   前景走 --glass-ctl-fg：亮底静止用次级色，暗底升到一级色，保证亮棱与文字同时可辨。 */
+.topbar .lg-btn { backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--glass-ctl-fg); }
 .search {
-  display: flex; align-items: center; gap: 7px;
-  background: var(--surface-3);
-  border: 1px solid var(--glass-card-border); border-radius: 999px;
-  padding: 7px 12px 8px;
-  color: var(--text-sub); font-size: 13px; min-width: 210px; cursor: pointer;
+  display: flex; align-items: center; gap: var(--sp-2);
+  background: var(--glass-ctl-bg);
+  border: 1px solid transparent; border-radius: 999px;
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--glass-ctl-fg); font-size: 13px; min-width: 210px; cursor: pointer;
   font-family: var(--font);
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 .search:hover { color: var(--text); }
 .search .kbd {
   margin-left: auto; font-family: var(--mono); font-size: 11px;
-  border: 1px solid var(--glass-card-border); border-radius: 5px; padding: 1px 5px;
-  color: var(--text-sub);
+  border: 1px solid var(--glass-card-border); border-radius: 5px; padding: 1px var(--sp-1);
+  color: var(--glass-ctl-fg);
 }
 .tbtn {
-  border: 1px solid var(--glass-card-border);
-  border-radius: 999px; padding: 7px 12px 8px;
-  color: var(--text-sub);
+  border: 1px solid transparent;
+  border-radius: 999px; padding: var(--sp-2) var(--sp-3);
+  color: var(--glass-ctl-fg);
   cursor: pointer; font-size: 12.5px;
-  display: inline-flex; align-items: center; gap: 6px; font-family: var(--font);
+  display: inline-flex; align-items: center; gap: var(--sp-2); font-family: var(--font);
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 .tbtn:hover { color: var(--text); }
@@ -544,12 +564,12 @@ async function logout() {
 .si { display: inline-flex; }
 .si :deep(svg) { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
 
-.pf-link { display: block; font-size: 13px; color: var(--accent); text-decoration: none; margin-top: 6px; }
+.pf-link { display: block; font-size: 13px; color: var(--accent); text-decoration: none; margin-top: var(--sp-2); }
 .pf-link:hover { text-decoration: underline; }
-.user-chip { display: flex; align-items: center; gap: 8px; margin-left: 6px; position: relative; }
+.user-chip { display: flex; align-items: center; gap: var(--sp-2); margin-left: var(--sp-1); position: relative; }
 .chip-btn {
-  display: flex; align-items: center; gap: 8px; background: none; border: none;
-  cursor: pointer; padding: 3px 6px; border-radius: 9px; font-family: var(--font);
+  display: flex; align-items: center; gap: var(--sp-2); background: none; border: none;
+  cursor: pointer; padding: 2px var(--sp-1); border-radius: 8px; font-family: var(--font);
 }
 .chip-btn:hover, .chip-btn.open { background: var(--surface-2); }
 
@@ -561,21 +581,42 @@ async function logout() {
   border: 1px solid var(--glass-card-border); border-radius: 12px;
   backdrop-filter: blur(var(--glass-pop-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-pop-blur)) saturate(160%);
-  box-shadow: var(--shadow-pop); padding: 12px 14px;
+  box-shadow: var(--shadow-pop); padding: var(--sp-3) var(--sp-4);
 }
 .pf-row {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
-  font-size: 13px; padding: 4px 0;
+  display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2);
+  font-size: 13px; padding: 2px 0;
 }
 .pf-row > span:first-child { color: var(--text-sub); flex: 0 0 auto; }
 .pf-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; display: inline-block; }
 .pf-roles {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
-  border-top: 1px solid var(--hairline-2); margin-top: 8px; padding-top: 8px; font-size: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1);
+  border-top: 1px solid var(--hairline-2); margin-top: var(--sp-2); padding-top: var(--sp-2); font-size: 12px;
 }
 .pf-roles-label { color: var(--text-sub); width: 100%; }
-.pf-hint { margin: 8px 0 0; font-size: 11.5px; color: var(--text-sub); line-height: 1.5; }
+.pf-hint { margin: var(--sp-2) 0 0; font-size: 11.5px; color: var(--text-sub); line-height: 1.5; }
 .muted { color: var(--text-sub); }
+
+/* 降低透明度开关（§9.7 安全底座的用户入口）：整行可点的开关行 + 右侧拨杆。
+   关闭后 <html> 落 data-glass="off"，玻璃令牌回退实底（规则在 tokens.css）。 */
+.pf-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  width: 100%; margin-top: var(--sp-2); padding: var(--sp-2) 0;
+  border: none; border-top: 1px solid var(--hairline-2); background: none;
+  color: var(--text); font-size: 13px; font-family: var(--font); cursor: pointer; text-align: left;
+}
+.pf-toggle:hover .pf-switch { border-color: var(--accent); }
+.pf-switch {
+  position: relative; flex: 0 0 36px; width: 36px; height: 20px; border-radius: 999px;
+  background: var(--surface-3); border: 1px solid var(--hairline);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.pf-switch i {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface); box-shadow: var(--shadow); transition: transform 0.15s ease;
+}
+.pf-switch.on { background: var(--accent); border-color: var(--accent); }
+.pf-switch.on i { transform: translateX(16px); }
 
 /* ---------- 通知中心（§2 #7） ---------- */
 .notif { position: relative; }
@@ -595,16 +636,16 @@ async function logout() {
   box-shadow: var(--shadow-pop); overflow: hidden;
 }
 .np-head {
-  display: flex; align-items: baseline; gap: 8px; padding: 12px 14px;
+  display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4);
   border-bottom: 1px solid var(--glass-card-border); font-weight: 600; font-size: 14px;
 }
 .np-head .sub { font-size: 12px; color: var(--text-sub); font-weight: 400; }
-.np-empty { padding: 22px 14px; text-align: center; color: var(--text-sub); font-size: 13px; }
-.np-foot { border-top: 1px solid var(--glass-card-border); padding: 8px 14px; }
+.np-empty { padding: var(--sp-5) var(--sp-4); text-align: center; color: var(--text-sub); font-size: 13px; }
+.np-foot { border-top: 1px solid var(--glass-card-border); padding: var(--sp-2) var(--sp-4); }
 .np-settings { font-size: 12px; color: var(--accent); text-decoration: none; }
 .np-settings:hover { text-decoration: underline; }
 .np-list { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; }
-.np-list li { padding: 11px 14px; border-bottom: 1px solid var(--hairline-2); cursor: pointer; }
+.np-list li { padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--hairline-2); cursor: pointer; }
 .np-list li:last-child { border-bottom: none; }
 .np-list li:hover { background: var(--surface-2); }
 .np-title { font-size: 13px; font-weight: 600; color: var(--text); }
@@ -619,7 +660,7 @@ async function logout() {
 .logout:hover { color: var(--failed-fg); }
 
 /* ---------- 内容区（§7.1：padding 24 · max-width 1280） ---------- */
-.content { flex: 1; overflow-y: auto; padding: var(--sp-6) 28px; }
+.content { flex: 1; overflow-y: auto; padding: var(--sp-6) var(--sp-6); }
 .content > * { max-width: 1280px; margin: 0 auto; }
 /* 满宽白名单：运行监控 / 编排画布等天然横向铺满的视图，
    给直接子元素加 .full-bleed 即可逃出 1280 限宽，其余页面不受影响。 */
@@ -629,15 +670,11 @@ async function logout() {
 /* 断点与 tokens.css 的 768px 对齐：窄屏收掉搜索文案与快捷键标签、
    收紧顶栏与内容区内边距；rail 的自动折叠由脚本侧 matchMedia(≤1024px) 驱动。 */
 @media (max-width: 768px) {
-  .topbar { padding: 0 14px; gap: 8px; }
-  .search { min-width: 0; padding: 7px 9px 8px; }
+  .topbar { padding: 0 var(--sp-4); gap: var(--sp-2); }
+  .search { min-width: 0; padding: var(--sp-2); }
   .search .stext, .search .kbd { display: none; }
   .content { padding: var(--sp-4); }
 }
-/* Reduce Transparency：组件内玻璃层回退实底（语义令牌回退见 tokens.css） */
-@media (prefers-reduced-transparency: reduce) {
-  .rail, .topbar, .profile-pop, .notif-pop {
-    backdrop-filter: none; -webkit-backdrop-filter: none;
-  }
-}
+/* 降低透明度（系统偏好与用户开关）的壳层回退规则统一在 tokens.css 的全局层：
+   scoped 选择器无法匹配不带 data-v 属性的 <html>，须与 :root / @media 规则同处。 */
 </style>

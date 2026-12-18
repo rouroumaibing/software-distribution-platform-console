@@ -49,3 +49,19 @@ export function themeToggleTitle(current: ThemeMode): string {
   return current === 'dark' ? '切换到明色主题' : '切换到暗色主题'
 }
 
+// ---- 玻璃层开关（§9.7 降低透明度）----
+// 与主题同构：纯逻辑在此、副作用在 useTheme.ts、首屏防闪在 index.html 内联镜像。
+// 「关闭」只表达用户意图；系统级 prefers-reduced-transparency 由 CSS 媒体查询独立生效，
+// 两者取并集，JS 不读取也不模拟系统偏好。
+
+/** localStorage 键（index.html 内联脚本里是字面量，两边必须一致）。 */
+export const GLASS_STORAGE_KEY = 'sdp.console.glass'
+
+/** 玻璃层状态落在 `<html>` 上的属性名；仅「关闭」时写入 `off`，开启时不写属性。 */
+export const GLASS_ATTR = 'data-glass'
+
+/** 用户是否主动关闭了玻璃层；未设置（默认开启）返回 false。 */
+export function isGlassOff(stored: unknown): boolean {
+  return stored === 'off'
+}
+
