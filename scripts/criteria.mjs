@@ -5,7 +5,7 @@ export const SPEC = {
   fiveStates: 'software-distribution-platform-docs/console/features/CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md',
   ui05: 'software-distribution-platform-docs/console/features/ui-05-page-layouts.md',
   ui08: 'software-distribution-platform-docs/console/features/ui-08-testing-acceptance.md',
-  ui04: 'software-distribution-platform-docs/console/features/ui-04-pipeline-modes.md',
+  ui04: 'software-distribution-platform-docs/console/features/ui-04-task-flows.md',
   plan: 'software-distribution-platform-docs/plans/console-ui-verification-testcases.md',
 }
 
