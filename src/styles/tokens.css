@@ -100,11 +100,8 @@
   --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
-  /* 壳层组合值：行高 / 内边距 / 图标槽按「4 的倍数」或「半格 2px」取值 */
+  /* 壳层组合值：行高 / 图标槽按「4 的倍数」或「半格 2px」取值 */
   --shell-row: 36px;
-  --shell-pad-x: 12px;
-  --shell-pad-y: 8px;
-  --shell-gutter: 16px;
   --shell-icon: 20px;
 
   /* ---- 终端 / 日志面板 ----
