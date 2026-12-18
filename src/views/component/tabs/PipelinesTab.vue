@@ -12,6 +12,7 @@ import TriggerRunDialog from '@/components/TriggerRunDialog.vue'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
 import { runApi } from '@/api/run'
 import { showToast } from '@/utils/toast'
+import { ENV_TYPE_LABEL, PIPELINE_ENV_TYPES, type PipelineEnvType } from '@/utils/task-fields'
 import {
   isDeleteConfirmed,
   pickLatestRuns,
@@ -94,7 +95,12 @@ function onTriggered(runId: string) {
 
 const createOpen = ref(false)
 const creating = ref(false)
-const form = ref({ name: '', kind: 'build' as Pipeline['kind'], description: '' })
+const form = ref({
+  name: '',
+  kind: 'build' as Pipeline['kind'],
+  description: '',
+  envType: 'kubernetes' as PipelineEnvType,
+})
 
 const KIND_OPTIONS: { value: Pipeline['kind']; label: string }[] = [
   { value: 'build', label: '构建' },
@@ -107,7 +113,7 @@ function kindLabel(k: string): string {
 }
 
 function openCreate() {
-  form.value = { name: '', kind: 'build', description: '' }
+  form.value = { name: '', kind: 'build', description: '', envType: 'kubernetes' }
   createOpen.value = true
 }
 
@@ -125,6 +131,7 @@ async function submitCreate() {
       name,
       kind: form.value.kind,
       description: form.value.description.trim() || undefined,
+      envType: form.value.envType,
     })
     showToast('流水线已创建', 'info')
     createOpen.value = false
@@ -246,6 +253,15 @@ async function submitDelete() {
           <option v-for="o in KIND_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
         <div class="hint">仅作分类标签，不限制可编排的内容。</div>
+      </div>
+      <div class="field">
+        <label>执行环境类型</label>
+        <select v-model="form.envType" class="select">
+          <option v-for="v in PIPELINE_ENV_TYPES" :key="v" :value="v">{{ ENV_TYPE_LABEL[v] }}</option>
+        </select>
+        <div class="hint">
+          主机流水线的任务经 ssh 在目标机执行 shell，不使用镜像、发布与灰度配置；<b>创建后不可更改</b>。
+        </div>
       </div>
       <div class="field">
         <label>描述</label>

@@ -14,6 +14,9 @@ export interface Pipeline {
   kind: 'build' | 'release' | 'custom'
   description?: string
   version: number
+  // 环境作用域（kubernetes | vm）：流水线在哪一类目标上执行。创建时确定、编辑器
+  // 继承；决定子任务哪些字段有语义（见 utils/task-fields.ts）。旧数据为空 = kubernetes。
+  envType?: 'kubernetes' | 'vm'
   // 运行时参数声明（ui-12 §5.3）：hub pipelines.params（[]ParamDecl JSON），
   // 驱动触发弹窗表单；编辑器在「编辑信息」弹窗维护，PUT /pipelines/:id 一并落库。
   params?: ParamDecl[]

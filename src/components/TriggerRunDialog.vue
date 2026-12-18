@@ -11,6 +11,7 @@ import { buildDeclaredRunParams, type ParamDecl } from '@/utils/pipeline'
 import { showToast } from '@/utils/toast'
 import { readErrorAxios, readDeleteVerdict } from '@/utils/pipeline'
 import { platformApi, inChangeWindow } from '@/api/platform'
+import { ENV_TYPE_LABEL, normalizeEnvType, targetMatchesPipeline, type PipelineEnvType } from '@/utils/task-fields'
 
 const props = defineProps<{
   open: boolean
@@ -22,9 +23,23 @@ const emit = defineEmits<{ close: []; triggered: [run: PipelineRun] }>()
 const targets = ref<Target[]>([])
 // N1 一次扇出多环境：目标改为多选。勾选 ≥1 个即按 targetIds 扇出（hub 每目标
 // 建一条独立 run，targetNamespace/params 对全部 run 生效；目标只需存在，离线
-// 目标由持久派发队列在 Runner 重连后补投）。默认勾选第一个目标，单环境用户
-// 行为不变。
+// 目标由持久派发队列在 Runner 重连后补投）。默认勾选第一个**类型匹配**的
+// 目标，单环境用户行为不变。
 const selectedTargets = ref<string[]>([])
+// console#3：流水线的 envType 决定它能发往哪类 target（kubernetes 流水线 →
+// 集群目标；vm 流水线 → 主机目标）。类型不匹配的目标在列表里禁选并标注原因，
+// 触发前再兜底拦截一次 —— 与 hub Trigger 入口的 assertTargetsMatchEnvType
+// 同一条规则，前端拦在请求前，后端仍是权威。
+const pipelineEnv = ref<PipelineEnvType>('kubernetes')
+function targetMatches(c: Target): boolean {
+  return targetMatchesPipeline(pipelineEnv.value, c)
+}
+const mismatchedSelected = computed(() =>
+  selectedTargets.value.filter((id) => {
+    const c = targets.value.find((t) => t.id === id)
+    return c ? !targetMatches(c) : false
+  }),
+)
 const namespace = ref('')
 const params = ref<Param[]>([])
 const triggering = ref(false)
@@ -47,7 +62,10 @@ const declNames = computed(() => new Set(decls.value.map((d) => d.name)))
 onMounted(async () => {
   const p = await targetApi.list({ page: 1, pageSize: 100 })
   targets.value = p.items
-  if (targets.value.length > 0) selectedTargets.value = [targets.value[0].id]
+  // 首次打开时 pipeline 可能已先到（watch 与 onMounted 并行）：以当前已知
+  // 的 pipelineEnv 挑第一个匹配目标；pipeline 晚到时由 watch 再纠正选择。
+  const first = p.items.find((c) => targetMatches(c)) ?? p.items[0]
+  if (first) selectedTargets.value = [first.id]
 })
 
 // 打开时把组件参数管理里的 key 预置为本次运行参数(值可改)。
@@ -64,6 +82,18 @@ watch(
     try {
       const p = await pipelineApi.get(props.pipelineId)
       decls.value = p.params ?? []
+      // console#3：拿到流水线作用域后，剔除已勾选但类型不匹配的目标；若剔空
+      // 则回落到第一个匹配目标（避免用户面对空选择却不知原因）。
+      pipelineEnv.value = normalizeEnvType(p.envType)
+      const kept = selectedTargets.value.filter((id) => {
+        const c = targets.value.find((t) => t.id === id)
+        return c ? targetMatches(c) : true
+      })
+      if (kept.length === 0) {
+        const first = targets.value.find((c) => targetMatches(c))
+        kept.push(...(first ? [first.id] : []))
+      }
+      selectedTargets.value = kept
       // 初始值**不**预填声明 default：default 只做 placeholder / 下拉首项提示，
       // 未填就不发送，让服务端按「运行输入 > 组件变量 > 变量组 > 声明默认值」解析
       // （预填会把 default 拔高成 run input 最高优先级，压过变量组）。
@@ -121,6 +151,16 @@ async function trigger() {
     showToast(`必填参数未填写：${missing.join('、')}`, 'error')
     return
   }
+  // console#3 兜底：UI 已禁选不匹配目标，但选择可能早于 pipeline 到达 ——
+
+  // 这里再拦一次，不让不一致的请求打到 hub（hub 仍会以 400 seq 1 拒绝）。
+  if (mismatchedSelected.value.length > 0) {
+    const names = mismatchedSelected.value
+      .map((id) => targets.value.find((t) => t.id === id)?.name ?? id)
+      .join('、')
+    showToast(`目标类型与流水线不匹配：${names}（流水线作用域为「${ENV_TYPE_LABEL[pipelineEnv.value]}」）`, 'error')
+    return
+  }
   triggering.value = true
   refusal.value = null
   try {
@@ -164,15 +204,24 @@ async function trigger() {
       <label>接入目标（可多选，一次扇出多环境）</label>
       <div v-if="targets.length === 0" class="hint">（无可用目标）</div>
       <div v-else class="target-list">
-        <label v-for="c in targets" :key="c.id" class="target-row" :title="c.id">
-          <input v-model="selectedTargets" type="checkbox" :value="c.id" class="target-check" />
+        <label
+          v-for="c in targets"
+          :key="c.id"
+          class="target-row"
+          :class="{ 'is-mismatch': !targetMatches(c) }"
+          :title="targetMatches(c) ? c.id : `类型不匹配：流水线作用域为「${ENV_TYPE_LABEL[pipelineEnv]}」`"
+        >
+          <input v-model="selectedTargets" type="checkbox" :value="c.id" class="target-check" :disabled="!targetMatches(c)" />
           <span class="target-name">{{ c.name }}</span>
-          <span class="target-status" :class="c.status === 'online' ? 'is-online' : 'is-offline'">
+          <span v-if="!targetMatches(c)" class="target-env is-mismatch">类型不匹配</span>
+          <span v-else class="target-status" :class="c.status === 'online' ? 'is-online' : 'is-offline'">
             {{ c.status === 'online' ? '在线' : '离线（重连后补投）' }}
           </span>
         </label>
       </div>
-      <div class="hint">每个目标生成一条独立运行；同一版本包发多环境，构建一次、晋级多处。</div>
+      <div class="hint">
+        流水线作用域：<b>{{ ENV_TYPE_LABEL[pipelineEnv] }}</b>。每个目标生成一条独立运行；同一版本包发多环境，构建一次、晋级多处。
+      </div>
     </div>
     <div class="field">
       <label>目标命名空间（可选）</label>
@@ -268,4 +317,7 @@ async function trigger() {
 .target-row .target-status { flex: 0 0 auto; font-size: 12px; }
 .target-row .target-status.is-online { color: var(--success-fg, #2e7d32); }
 .target-row .target-status.is-offline { color: var(--text-secondary, #999); }
+/* 类型不匹配的目标（console#3）：禁选 + 灰化 + 明确徽标，用户能看见"为什么不能选"而非"凭空少了"。 */
+.target-row.is-mismatch { cursor: not-allowed; opacity: 0.55; }
+.target-row .target-env.is-mismatch { flex: 0 0 auto; font-size: 12px; color: var(--warning-fg, #b26a00); }
 </style>

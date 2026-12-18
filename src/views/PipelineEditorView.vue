@@ -44,6 +44,7 @@ import {
   type PipelineRequestBody,
   type StageExecutionMode,
 } from '@/utils/pipeline'
+import { ENV_TYPE_LABEL, normalizeEnvType } from '@/utils/task-fields'
 
 const route = useRoute()
 const router = useRouter()
@@ -55,6 +56,8 @@ const tasksByStage = ref<Record<string, PipelineTaskTemplate[]>>({})
 const loading = ref(true)
 /** 有未保存的局部改动（元信息 / 顺序 / executionMode）。 */
 const dirty = ref(false)
+/** 流水线环境作用域（创建时确定，编辑器继承）；决定子任务字段清单（utils/task-fields.ts）。 */
+const pipelineEnvType = computed(() => normalizeEnvType(pipeline.value?.envType))
 
 // 头部元信息草稿（[保存] 才落库）。kind 必须窄化为 Pipeline['kind'] ——
 // 否则 ref 推断成 string，绑到 <select v-model> 上 TS2322。
@@ -351,6 +354,9 @@ async function submitDelete() {
       <div class="page-head">
         <div class="crumb">流水线 / <b>{{ meta.name || pipelineId.slice(0, 8) }}</b></div>
         <h1 class="title">{{ meta.name || '流水线编排' }}</h1>
+        <span class="chip env-chip" :title="`流水线作用域：${ENV_TYPE_LABEL[pipelineEnvType]}。子任务表单只显示该作用域下有语义的字段。`">
+          {{ ENV_TYPE_LABEL[pipelineEnvType] }}
+        </span>
         <div class="sub">
           {{ stages.length }} 阶段 · {{ Object.values(tasksByStage).flat().length }} 子任务
           <span v-if="pipeline">· v{{ pipeline.version }}</span>
@@ -448,6 +454,7 @@ async function submitDelete() {
       :open="taskDrawer"
       :stage-id="activeStageId"
       :task="editingTask"
+      :env-type="pipelineEnvType"
       @close="taskDrawer = false"
       @saved="load"
     />
@@ -497,6 +504,11 @@ async function submitDelete() {
           <option value="release">发布</option>
           <option value="custom">自定义</option>
         </select>
+      </div>
+      <div class="field">
+        <label>执行环境类型</label>
+        <input class="input" :value="ENV_TYPE_LABEL[pipelineEnvType]" disabled />
+        <div class="hint">由创建时选定，不可更改；作用域决定子任务可用字段与可发往的目标类型。</div>
       </div>
       <div class="field">
         <label>描述</label>
@@ -678,4 +690,5 @@ async function submitDelete() {
 }
 .seg-btn.on { border-color: var(--accent); background: var(--action-blue-soft); color: var(--accent); }
 .reasons { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; }
+.env-chip { vertical-align: middle; margin-left: 10px; }
 </style>
