@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSuite } from './contract-runner.mjs'
+import { requireE2EPass } from './e2e-auth.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -17,7 +18,7 @@ const BASE = (process.env.E2E_BASE_URL || 'https://www.sdpworkflow.com:8443').re
 const CDP_PORT = Number(process.env.E2E_CDP_PORT || 9225)
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const USER = process.env.E2E_USER || 'admin'
-const PASS = process.env.E2E_PASS || 'Sdp@12345x'
+const PASS = requireE2EPass()
 const COMPARE = process.argv.includes('--compare')
 const BASELINE_DIR = path.join(REPO, 'evidence', 'baseline')
 const STAMP = new Date().toISOString().replace(/[:.]/g, '-')

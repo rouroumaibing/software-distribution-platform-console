@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSuite } from './contract-runner.mjs'
+import { requireE2EPass, requireViewerPass } from './e2e-auth.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -18,7 +19,7 @@ const BASE = (process.env.E2E_BASE_URL || 'https://www.sdpworkflow.com:8443').re
 const CDP_PORT = Number(process.env.E2E_CDP_PORT || 9224)
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const USER = process.env.E2E_USER || 'admin'
-const PASS = process.env.E2E_PASS || 'Sdp@12345x'
+const PASS = requireE2EPass()
 const STAMP = new Date().toISOString().replace(/[:.]/g, '-')
 const OUT = path.join(REPO, 'evidence', STAMP)
 const CASE_IDS = ['UI-S01', 'UI-S02', 'UI-S03', 'UI-S04', 'UI-S05', 'UI-S06', 'UI-S07', 'UI-S08', 'UI-S09', 'UI-S10']
@@ -234,7 +235,7 @@ async function main() {
   // 禁用+tooltip 权限策略前端无实现，转缺陷清单。
   const vlr = await fetch(`${BASE}/api/v1/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'e2e-viewer', password: 'Viewer@12345x' }), signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ username: 'e2e-viewer', password: requireViewerPass() }), signal: AbortSignal.timeout(15000),
   })
   const vcookie = (vlr.headers.get('set-cookie') || '').split(';')[0]
   if (vlr.status !== 200 || !vcookie.startsWith('sdp_sess=')) throw new Error(`viewer 登录失败 ${vlr.status}`)

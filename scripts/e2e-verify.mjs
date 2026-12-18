@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync, existsSync, openSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { requireE2EPass } from './e2e-auth.mjs'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const EVIDENCE = path.join(REPO, 'evidence')
@@ -28,7 +29,9 @@ const STAMP = new Date().toISOString().replace(/[:.]/g, '-')
 const OUT = path.join(EVIDENCE, STAMP)
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const E2E_USER = process.env.E2E_USER || 'admin'
-const E2E_PASS = process.env.E2E_PASS || 'Sdp@12345x'
+// 口令惰性读取：local 模式走认证旁路、不需要口令；仅 clusterLogin 调用时才校验。
+let e2ePass
+const E2E_PASS = () => e2ePass ?? (e2ePass = requireE2EPass())
 
 // 本地模式历史 FLOW（认证旁路五页）。
 const LOCAL_FLOW = [
@@ -103,7 +106,7 @@ async function clusterLogin() {
   const resp = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: E2E_USER, password: E2E_PASS }),
+    body: JSON.stringify({ username: E2E_USER, password: E2E_PASS() }),
     signal: AbortSignal.timeout(15000),
   })
   const setCookie = resp.headers.get('set-cookie') || ''

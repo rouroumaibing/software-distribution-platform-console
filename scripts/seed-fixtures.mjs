@@ -8,6 +8,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
+import { requireE2EPass } from './e2e-auth.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -16,7 +17,7 @@ const KUBECONFIG = process.env.KUBECONFIG || path.resolve(REPO, '..', '.kubeconf
 const NS = 'sdp-workflow'
 const PG_POD = process.env.PG_POD || 'postgres-646f584b8f-lb76k'
 const USER = process.env.E2E_USER || 'admin'
-const PASS = process.env.E2E_PASS || 'Sdp@12345x'
+const PASS = requireE2EPass()
 const FIX_PATH = path.join(REPO, 'evidence', 'e2e-fixtures.json')
 
 const api = async (m, p, body, cookie) => {

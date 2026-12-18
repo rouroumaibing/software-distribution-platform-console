@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createOpHarness } from './op-harness.mjs'
+import { requireE2EPass } from './e2e-auth.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -14,7 +15,7 @@ const BASE = (process.env.E2E_BASE_URL || 'https://www.sdpworkflow.com:8443').re
 const CDP_PORT = Number(process.env.E2E_CDP_PORT || 9232)
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const USER = process.env.E2E_USER || 'admin'
-const PASS = process.env.E2E_PASS || 'Sdp@12345x'
+const PASS = requireE2EPass()
 const KUBECONFIG = process.env.KUBECONFIG || path.resolve(REPO, '..', '.kubeconfig')
 const NS = 'sdp-workflow'
 const PG_POD = process.env.PG_POD || 'postgres-646f584b8f-lb76k'

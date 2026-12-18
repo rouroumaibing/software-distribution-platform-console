@@ -8,6 +8,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSuite } from './contract-runner.mjs'
+import { requireE2EPass, requireViewerPass } from './e2e-auth.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -15,9 +16,9 @@ const BASE = (process.env.E2E_BASE_URL || 'https://www.sdpworkflow.com:8443').re
 const CDP_PORT = Number(process.env.E2E_CDP_PORT || 9226)
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const USER = process.env.E2E_USER || 'admin'
-const PASS = process.env.E2E_PASS || 'Sdp@12345x'
+const PASS = requireE2EPass()
 const VIEW_USER = process.env.E2E_VIEWER_USER || 'e2e-viewer'
-const VIEW_PASS = process.env.E2E_VIEWER_PASS || 'Viewer@12345x'
+const VIEW_PASS = requireViewerPass()
 const STAMP = new Date().toISOString().replace(/[:.]/g, '-')
 const OUT = path.join(REPO, 'evidence', STAMP)
 const CASE_IDS = ['UI-P01', 'UI-P02', 'UI-P03', 'UI-P04', 'UI-P05']
