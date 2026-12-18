@@ -30,12 +30,12 @@ spec:
       {{- if .Values.logFileDir }}
       initContainers:
         - name: log-dir-init
-          image: {{ .Values.image.imageAddr }}
+          image: {{ required "image.imageAddr is required (registry is a replaceable backend; pass --set image.imageAddr=<registry>/<repo>:<tag>)" .Values.image.imageAddr }}
           command: ["sh", "-c", "mkdir -p {{ .Values.logFileDir }} && chown nginx:nginx {{ .Values.logFileDir }}"]
       {{- end }}
       containers:
         - name: console
-          image: {{ .Values.image.imageAddr }}
+          image: {{ required "image.imageAddr is required (registry is a replaceable backend; pass --set image.imageAddr=<registry>/<repo>:<tag>)" .Values.image.imageAddr }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           # startup 先行：成功前 readiness/liveness 不生效，nginx 静态服务
           # 实际 0.5s 内就绪，不再靠 initialDelay 10s/20s 的固定睡眠兜底。

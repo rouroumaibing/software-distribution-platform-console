@@ -3,7 +3,9 @@ name: release
 # L1 发布编排层 —— 发布是显式动作：打 tag 不触发，GitHub Release 点 Publish 才构建；
 # workflow_dispatch 手动 dry-run（只产 workflow artifact，不碰任何 release）。
 # 产物 = build.sh 的 <component>-<version>.tar.gz（charts + images 交付包，docker load 即可用）。
-# 镜像暂不 push 远程 registry（docs R3: registry 地址确定后定值，届时在此补 push 段）。
+# 镜像 push 远程 registry（issue #42 D 项）：仅 release 事件、且四个 REGISTRY_* secrets
+# 齐备时执行；任一缺失则跳过 push 并显式提示（公开 fork 无 registry 也不该炸 release）。
+# 地址与凭据全部经 secrets 注入，workflow 不钉任何 registry 厂商（Harbor 仅默认实现）。
 
 on:
   release:
@@ -59,6 +61,35 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: output/software-distribution-platform-console-${{ needs.resolve-version.outputs.version }}.tar.gz
+
+      # issue #42 D 项：build → push 到 secrets 指定的 registry（release 专属，dry-run 不碰）。
+      # 镜像名/tag 从交付包内 chart 的 values.yaml 解析（tag = 版本+构建时间戳，不可变 tag），
+      # 与 pytest 部署用例同一条解析规则——不在此复刻命名约定，避免两处漂移。
+      - name: Push image to registry
+        if: github.event_name == 'release'
+        env:
+          REGISTRY_ADDR: ${{ secrets.REGISTRY_ADDR }}
+          REGISTRY_PROJECT: ${{ secrets.REGISTRY_PROJECT }}
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${REGISTRY_ADDR}" ] || [ -z "${REGISTRY_PROJECT}" ] || [ -z "${REGISTRY_USERNAME}" ] || [ -z "${REGISTRY_PASSWORD}" ]; then
+            echo "::notice title=registry push skipped::REGISTRY_ADDR / REGISTRY_PROJECT / REGISTRY_USERNAME / REGISTRY_PASSWORD 未全部配置，跳过镜像推送（交付包仍已 attach 到 release）。"
+            exit 0
+          fi
+          registry="${REGISTRY_ADDR%/}/${REGISTRY_PROJECT#/}"
+          image_tag=$(sed -nE 's/^[[:space:]]*imageAddr:[[:space:]]*(.*):([^:]*)[[:space:]]*$/\2/p' \
+            output/charts/software-distribution-platform-console/values.yaml | head -1)
+          if [ -z "${image_tag}" ]; then
+            echo "::error title=registry push failed::无法从交付包 chart 解析镜像 tag（imageAddr 形如 <registry>/<repo>:<tag>）"
+            exit 1
+          fi
+          echo "${REGISTRY_PASSWORD}" | docker login "${REGISTRY_ADDR}" -u "${REGISTRY_USERNAME}" --password-stdin
+          docker load -i "output/images/software-distribution-platform-console-${image_tag}.tar"
+          docker tag "software-distribution-platform-console:${image_tag}" "${registry}/software-distribution-platform-console:${image_tag}"
+          docker push "${registry}/software-distribution-platform-console:${image_tag}"
+          echo "pushed ${registry}/software-distribution-platform-console:${image_tag}"
 
       # dry-run 模式：只存 workflow artifact
       - name: Upload artifact (dry-run)

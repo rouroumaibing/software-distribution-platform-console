@@ -131,15 +131,13 @@ function render_chart_version(){
         echo "ERROR: 版本 '${version}' 不是合法 SemVer（形如 v1.2.3 / v1.2.3-r1；参考 https://semver.org/lang/zh-CN/）" >&2
         exit 1
     fi
-    local repo
-    repo=$(sed -nE 's/^[[:space:]]*imageAddr:[[:space:]]*(.*):[^:]*[[:space:]]*$/\1/p' "${vf}" | head -1)
-    if [ -z "${repo}" ]; then
-        echo "ERROR: 未能在 ${vf} 解析 imageAddr 的仓库地址" >&2
-        exit 1
-    fi
-    sed_inplace "s#^\([[:space:]]*imageAddr:[[:space:]]*\).*#\1${repo}:${imageTag}#" "${vf}"
+    # 仓库地址（registry/project）属部署环境而非 chart 属性，不再从 values.yaml 抄：
+    # 读 SDP_IMAGE_REPO（缺省 harbor，保持既有交付包产物兼容），tag 仍由构建时间戳决定。
+    # 部署用例只从产物解析 tag，再以 --set image.imageAddr=<registry>/<repo>:<tag> 覆盖前缀。
+    local repo="${SDP_IMAGE_REPO:-harbor.sdpworkflow.com/sdp}"
+    sed_inplace "s#^\([[:space:]]*imageAddr:[[:space:]]*\).*#\1${repo}/${component}:${imageTag}#" "${vf}"
     sed_inplace "s#^version: .*#version: ${version#v}#" "${cf}"
-    echo "chart rendered: imageAddr=${repo}:${imageTag} chartVersion=${version#v}"
+    echo "chart rendered: imageAddr=${repo}/${component}:${imageTag} chartVersion=${version#v}"
 }
 
 function build_console(){
