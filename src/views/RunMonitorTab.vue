@@ -107,8 +107,15 @@ async function refresh() {
 // 拉取当前运行/选中任务的日志。run 级用 __run__ 桶,选中具体任务用其 taskName。
 // 只在明确意图时调用（初载 / 切桶 / 手动刷新 / 运行转终态），活跃期增量交给 SSE，
 // 不再随进度轮询整体重置 —— 避免滚动跳变与 SSE 增量重复落地。
+//
+// 竞态守卫：快速切换任务 A→B 会并发两个请求，若 A 的响应晚于 B 到达，无守卫时
+// A 的日志会覆盖进 B 的视图。每次调用自增 logReqSeq，响应落地前校验自己仍是
+// 最新一次请求且 taskName 仍是当前选中；过期响应直接丢弃，loading 也由最新
+// 请求独占收尾。
+let logReqSeq = 0
 async function loadLogs() {
   if (!run.value) return
+  const seq = ++logReqSeq
   const taskName = selected.value?.taskName ?? '__run__'
   logLoading.value = true
   try {
@@ -116,13 +123,14 @@ async function loadLogs() {
       page: 1,
       pageSize: 500,
     })
+    if (seq !== logReqSeq || (selected.value?.taskName ?? '__run__') !== taskName) return
     logs.value = data.items
     logIds.clear()
     for (const l of data.items) if (l.id) logIds.add(l.id)
   } catch {
     // 端点未就绪或运行无日志时静默,页面显示占位
   } finally {
-    logLoading.value = false
+    if (seq === logReqSeq) logLoading.value = false
   }
 }
 
@@ -158,16 +166,21 @@ watch(selected, () => {
 })
 
 // 历史代际按需加载：纯读端点，老 hub 无此路由时静默降级为空（不阻断主视图）。
+// 与 loadLogs 同样的请求序号守卫：切任务并发时只让最新请求落地。
+let attemptsReqSeq = 0
 async function loadAttempts() {
   if (!selected.value) return
+  const seq = ++attemptsReqSeq
   const taskName = selected.value.taskName
   attemptsLoading.value = true
   try {
-    attempts.value = await runApi.taskAttempts(runId, taskName)
+    const data = await runApi.taskAttempts(runId, taskName)
+    if (seq !== attemptsReqSeq || selected.value?.taskName !== taskName) return
+    attempts.value = data
   } catch {
-    attempts.value = []
+    if (seq === attemptsReqSeq) attempts.value = []
   } finally {
-    attemptsLoading.value = false
+    if (seq === attemptsReqSeq) attemptsLoading.value = false
   }
 }
 
