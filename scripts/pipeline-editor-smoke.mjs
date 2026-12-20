@@ -13,6 +13,8 @@ import {
   changeLabel,
   circled,
   deriveTaskType,
+  INTENT_TO_TYPE,
+  typeToIntent,
   diffRows,
   executionModeLabel,
   expandPipelineCalls,
@@ -56,8 +58,22 @@ function check(name, fn) {
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
 // ===========================================================================
-// 一、子任务类型派生（§7.4 / 附 D.3 —— 不露原词，由配置派生）
+// 一、子任务类型派生（§7.4 / 附 D.3 —— 兜底路径：不露原词，由配置派生）
 // ===========================================================================
+
+check('意图 → type 映射：四意图对齐 hub runnerapi 枚举，一字不差', () => {
+  assert.equal(INTENT_TO_TYPE.build, 'Build')
+  assert.equal(INTENT_TO_TYPE.test, 'Test')
+  assert.equal(INTENT_TO_TYPE.release, 'Release')
+  assert.equal(INTENT_TO_TYPE.approval, 'Approval')
+  // 回填：已落库 type → 意图，四值都能映回；未知值不猜。
+  assert.equal(typeToIntent('Build'), 'build')
+  assert.equal(typeToIntent('Test'), 'test')
+  assert.equal(typeToIntent('Release'), 'release')
+  assert.equal(typeToIntent('Approval'), 'approval')
+  assert.equal(typeToIntent('Deploy'), undefined)
+  assert.equal(typeToIntent(undefined), undefined)
+})
 
 check('派生优先级：发布配置 > 审批人 > 构建（与原型 deriveType 一致）', () => {
   assert.equal(deriveTaskType({}), 'Build')
@@ -180,20 +196,28 @@ check('端点：有 id 走 PUT、无 id 走 POST（§7.4 请求体预览要标�
   assert.equal(post.url, '/api/v1/pipelines')
 })
 
-check('展开序列与 [保存] 的实现一一对应（元信息 → N 个阶段 → 子任务重排）', () => {
+check('展开序列与 [保存] 的实现一一对应（元信息 → 阶段临时序号 ×n → 各阶段目标序号 → 子任务重排）', () => {
   const calls = expandPipelineCalls('pid-1', BODY, ['st-1'])
   assert.ok(calls[0].startsWith('PUT    /api/v1/pipelines/pid-1'), `首行应为元信息 PUT，实际 ${calls[0]}`)
-  assert.ok(calls[1].includes('/api/v1/stages/st-1'), '第二行应为阶段 PUT')
-  assert.ok(calls[1].includes('executionMode=parallel'), '阶段行须带 executionMode')
-  assert.ok(calls[2].includes('× 1'), `子任务行须带条数，实际 ${calls[2]}`)
-  assert.equal(calls.length, 3)
+  // 第二行 = 第一轮：全部阶段写临时序号（含 executionMode），避开活跃行唯一索引中间态
+  assert.ok(calls[1].includes('/api/v1/stages/:id  × 1'), `第二行应为阶段临时序号批量 PUT，实际 ${calls[1]}`)
+  assert.ok(calls[1].includes('executionMode'), '临时序号行须带 executionMode')
+  assert.ok(calls[1].includes('101'), '临时序号应从 n+100 起（1 个阶段 → 101）')
+  // 第三行 = 第二轮：该阶段的目标序号
+  assert.ok(calls[2].includes('/api/v1/stages/st-1'), `第三行应为阶段目标序号 PUT，实际 ${calls[2]}`)
+  assert.ok(calls[2].includes('sequence=1'), '目标序号行须带 sequence')
+  assert.ok(!calls[2].includes('executionMode='), '目标序号行不再重复 executionMode')
+  assert.ok(calls[3].includes('× 1'), `子任务行须带条数，实际 ${calls[3]}`)
+  assert.equal(calls.length, 4)
 })
 
 check('展开序列：空阶段不产生子任务行（不留空占位）', () => {
   const body = { ...BODY, stages: [{ name: '空阶段', sequence: 1, executionMode: 'serial', tasks: [] }] }
   const calls = expandPipelineCalls('pid-1', body, ['st-9'])
-  assert.equal(calls.length, 2)
-  assert.ok(calls[1].includes('executionMode=serial'))
+  assert.equal(calls.length, 3)
+  assert.ok(calls[1].includes('executionMode'), '临时序号行承载 executionMode')
+  assert.ok(calls[2].includes('sequence=1'))
+  assert.ok(!calls[2].includes('×'), '空阶段不应有子任务行')
 })
 
 check('YAML 标量：需要引号的一律引号化（防被解析成别的类型）', () => {
@@ -307,20 +331,25 @@ check('未知相位不崩、按中性灰处理（后端新增相位时不至于�
 // 六、静态不变量（防契约回退）
 // ===========================================================================
 
-check('TaskFormDrawer：模板里**不露**三态原词（§7.4 拍板）', () => {
+check('TaskFormDrawer：模板里**不露**四态原词（§7.4 拍板：原词是内部派发码）', () => {
   const src = read('../src/components/TaskFormDrawer.vue')
   const tpl = src.slice(src.indexOf('<template>'), src.indexOf('</template>'))
-  for (const word of ['Build', 'Release', 'Approval']) {
+  for (const word of ['Build', 'Release', 'Approval', 'Test']) {
     assert.ok(!new RegExp(`\\b${word}\\b`).test(tpl), `表单模板仍出现原词 ${word}`)
   }
-  assert.ok(src.includes('由填写内容自动识别，非类别选择'), '缺少"非类别选择"的说明文案')
-  assert.ok(src.includes('natureFromTaskConfig'), '表单未使用派生出的产品语言')
+  // 意图选项 + 派生兜底两条路径都要在：选项文案走 TASK_INTENT_LABEL（不硬编码中文），
+  // 兜底提示与 natureFromTaskConfig 都保留，老数据 / 未选意图时仍按配置派生。
+  assert.ok(src.includes('TASK_INTENT_LABEL'), '表单未使用意图选项文案表 TASK_INTENT_LABEL')
+  assert.ok(src.includes('由填写内容自动识别') || src.includes('按下方填写内容自动识别'), '缺少派生兜底的说明文案')
+  assert.ok(src.includes('natureFromTaskConfig'), '表单未保留派生出的产品语言（兜底路径）')
 })
 
-check('TaskFormDrawer：不再有三选一的 mode 单选控件', () => {
+check('TaskFormDrawer：意图选项落库 type，未选时派生；不再有 mode 三选一控件', () => {
   const src = read('../src/components/TaskFormDrawer.vue')
   assert.ok(!src.includes('mode-row'), '不应再有 mode 三选一控件')
-  assert.ok(!src.includes("form.type ="), '不应再手动设置 type —— 必须由配置派生')
+  assert.ok(!src.includes('form.type ='), '不应再直接手写 type 赋值 —— 必须经意图映射或派生')
+  assert.ok(src.includes('INTENT_TO_TYPE'), '意图 → type 映射未接入')
+  assert.ok(src.includes('deriveTaskType'), '派生兜底路径被删除')
 })
 
 check('PipelinesTab：已去掉"仅支持 build"的过时客户端闸门（N-7）', () => {

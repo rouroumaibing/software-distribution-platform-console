@@ -439,6 +439,7 @@ async function logout() {
                 <span>玻璃透明效果</span>
                 <span class="pf-switch" :class="{ on: !theme.glassOff }" aria-hidden="true"><i></i></span>
               </button>
+              <router-link class="pf-link" to="/me/profile" @click="profileOpen = false">个人信息</router-link>
               <router-link class="pf-link" to="/me/tokens" @click="profileOpen = false">访问令牌（PAT）</router-link>
               <router-link class="pf-link" to="/notifications/settings" @click="profileOpen = false">通知订阅（邮件）</router-link>
             </div>

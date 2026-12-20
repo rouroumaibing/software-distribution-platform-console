@@ -9,6 +9,10 @@ import {
   natureFromTaskType,
   isStageExecutionMode,
   nextExecutionMode,
+  INTENT_TO_TYPE,
+  typeToIntent,
+  isTaskIntent,
+  TASK_INTENTS,
 } from '../src/utils/pipeline.ts'
 import {
   searchHitKey,
@@ -56,6 +60,28 @@ check('natureFromTaskConfig / natureFromTaskType 与元数据表一致', () => {
   eq(natureFromTaskConfig({ approvers: 'a' }), '人工审核阶段')
   eq(natureFromTaskType('Build'), natureFromTaskConfig({}))
   eq(natureFromTaskType('Release'), natureFromTaskConfig({ hasReleaseConfig: true }))
+  eq(typeof natureFromTaskType('Test'), 'string', 'Test 必须有元数据条目（列表 / diff 渲染不崩）')
+})
+check('意图映射：四意图 ↔ hub runnerapi 枚举一字不差，双向可逆', () => {
+  eq(INTENT_TO_TYPE.build, 'Build')
+  eq(INTENT_TO_TYPE.test, 'Test')
+  eq(INTENT_TO_TYPE.release, 'Release')
+  eq(INTENT_TO_TYPE.approval, 'Approval')
+  for (const t of ['Build', 'Test', 'Release', 'Approval']) eq(typeToIntent(t) !== undefined, true, `${t} 应回填`)
+  eq(typeToIntent('Deploy'), undefined, '未知 type 不得猜意图')
+  eq(typeToIntent(''), undefined)
+  eq(typeToIntent(undefined), undefined)
+  eq(TASK_INTENTS.join(','), 'build,test,release,approval', '意图顺序即表单选项顺序')
+  eq(isTaskIntent('test'), true)
+  eq(isTaskIntent('Test'), false, 'type 原词不是意图')
+  eq(isTaskIntent(''), false)
+})
+check('派生兜底永不产出 Test（测试与构建配置同形，只能由意图显式给出）', () => {
+  eq(deriveTaskType({}), 'Build')
+  eq(deriveTaskType({ approvers: '' }), 'Build')
+  eq(deriveTaskType({ hasReleaseConfig: false }), 'Build')
+  eq(deriveTaskType({ hasReleaseConfig: true }), 'Release')
+  eq(deriveTaskType({ approvers: 'a' }), 'Approval')
 })
 check('阶段执行模式判定与切换', () => {
   eq(isStageExecutionMode('parallel'), true)

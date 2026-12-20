@@ -129,7 +129,8 @@ function modeOf(s: PipelineStage): StageExecutionMode {
 }
 
 function taskSummary(t: PipelineTaskTemplate): string {
-  if (t.type === 'Build') {
+  // Test 与 Build 同构：都以命令为核心，落同一分支。
+  if (t.type === 'Build' || t.type === 'Test') {
     const cmd = [...(t.command ?? []), ...(t.args ?? [])].join(' ')
     return cmd || (t.scriptPath ? `sh ${t.scriptPath}` : '（未配置命令）')
   }
@@ -286,10 +287,19 @@ async function commitSave() {
       description: meta.value.description.trim(),
       params: sanitizeParamDecls(meta.value.params),
     })
-    // ② 阶段：sequence + executionMode
+    // ② 阶段：sequence + executionMode。
+    // sequence 在活跃行上有唯一索引（idx_stages_pipeline_seq_active），而保存是逐行 PUT——
+    // 按目标序号直写会在中间态撞索引（把第 3 个移到第 1 时，stage3→1 而 stage1 仍是 1）。
+    // 故分两阶段：先把所有阶段写到一段绝不与目标序号重叠的临时区间，再写目标序号。
+    // 中途失败可重试：重试时阶段 A 会重新覆盖临时值，不会残留半成品序号。
+    const TEMP_BASE = stages.value.length + 100
     for (let i = 0; i < stages.value.length; i++) {
       const s = stages.value[i] as PipelineStage
-      await pipelineApi.updateStage(s.id, { sequence: i + 1, executionMode: modeOf(s) })
+      await pipelineApi.updateStage(s.id, { sequence: TEMP_BASE + i, executionMode: modeOf(s) })
+    }
+    for (let i = 0; i < stages.value.length; i++) {
+      const s = stages.value[i] as PipelineStage
+      await pipelineApi.updateStage(s.id, { sequence: i + 1 })
       // ③ 子任务：displayOrder
       const tasks = tasksByStage.value[s.id] ?? []
       for (let j = 0; j < tasks.length; j++) {
@@ -420,6 +430,7 @@ async function submitDelete() {
               class="task-row"
               @click="openEditTask(t)"
             >
+              <span class="tno" title="阶段内执行顺序">{{ j + 1 }}.</span>
               <span
                 class="ticon"
                 :class="taskTypeClass(t.type)"
@@ -651,6 +662,7 @@ async function submitDelete() {
   width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
   font-size: 12px; color: #fff; flex: 0 0 auto;
 }
+.tno { flex: 0 0 auto; width: 18px; text-align: right; font-size: 12px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
 .ti-build { background: var(--accent); }
 .ti-release { background: var(--succeeded-fg); }
 /* Approval 的紫色在双主题下都够亮，且没有对应语义令牌 —— 保留字面量并在此说明，

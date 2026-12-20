@@ -14,8 +14,45 @@
 // 1. 子任务类型派生
 // ---------------------------------------------------------------------------
 
-/** 内部派发码。**不是用户可选的分类**（§7.4 拍板）。 */
-export type DerivedTaskType = 'Build' | 'Release' | 'Approval'
+/**
+ * 内部派发码。`Build` / `Release` / `Approval` / `Test` 与 hub `runnerapi.PipelineTaskType`
+ * 及 runner v1alpha1 枚举**一字不差**——console 不自造值。
+ *
+ * 语义（2026-12-20 决策，替代「纯派生」拍板）：用户在表单上选择的是**意图**（构建 / 测试 /
+ * 部署 / 审批），意图直接决定落库的 `type`；未选意图（新建未选 / 存量数据）时仍由配置
+ * 派生兜底，保证老数据与版本 diff 不断裂。
+ */
+export type DerivedTaskType = 'Build' | 'Release' | 'Approval' | 'Test'
+
+/** 用户可见的四类意图。顺序即表单选项顺序。 */
+export type TaskIntent = 'build' | 'test' | 'release' | 'approval'
+
+export const TASK_INTENTS: readonly TaskIntent[] = ['build', 'test', 'release', 'approval']
+
+/** 意图 → 产品语言（表单选项文案）。 */
+export const TASK_INTENT_LABEL: Record<TaskIntent, string> = {
+  build: '构建',
+  test: '测试',
+  release: '部署',
+  approval: '审批',
+}
+
+/** 意图 → 落库 `type`。部署 → Release：发布目标在触发时经 `TriggerRequest.targetId` 选定。 */
+export const INTENT_TO_TYPE: Record<TaskIntent, DerivedTaskType> = {
+  build: 'Build',
+  test: 'Test',
+  release: 'Release',
+  approval: 'Approval',
+}
+
+/** 落库 `type` → 意图（编辑已落库任务时回填选项）。未知 type 返回 undefined → 表单按「未选」处理。 */
+export function typeToIntent(type: string | undefined): TaskIntent | undefined {
+  return TASK_INTENTS.find((i) => INTENT_TO_TYPE[i] === type)
+}
+
+export function isTaskIntent(v: unknown): v is TaskIntent {
+  return typeof v === 'string' && (TASK_INTENTS as readonly string[]).includes(v)
+}
 
 /** 派生判据的输入：只取「配置里有没有填」这一件事。 */
 export interface TaskDerivationInput {
@@ -43,8 +80,10 @@ function filled(v?: string): boolean {
 
 /**
  * 由配置派生内部派发码。优先级 Release > Approval > Build。
- * 与 hub `pipeline_task_templates` 的 `release_config` / `approval_config` 列一致 ——
- * `type` 本就是配置的派生属性。
+ *
+ * 这是**兜底路径**：用户在表单上未选意图时才走它（存量数据也没有意图可回填）。
+ * 派生不产出 `Test`——测试与构建的配置形态完全相同，配置层无法区分，
+ * 所以 `Test` 只能来自用户显式选择意图。
  */
 export function deriveTaskType(t: TaskDerivationInput): DerivedTaskType {
   if (filled(t.releaseTarget) || filled(t.rollout) || t.hasReleaseConfig === true) return 'Release'
@@ -53,8 +92,11 @@ export function deriveTaskType(t: TaskDerivationInput): DerivedTaskType {
 }
 
 // 任务类型的单一元数据表：产品语言 / 图标 / 样式类同源，集中在此一处。
+// Test 与 Build 运行时同构（同样以命令退出码定成败），样式复用 ti-build，只差图标——
+// 区分它的意义在列表 / 版本对比 / 审计里能认出「这一步是测试」，不在执行差异。
 export const TASK_TYPE_META: Record<DerivedTaskType, { nature: string; icon: string; cssClass: string }> = {
   Build: { nature: '构建 / 运行任务', icon: '⌘', cssClass: 'ti-build' },
+  Test: { nature: '测试任务', icon: '⚗', cssClass: 'ti-build' },
   Release: { nature: '发布任务', icon: '⬇', cssClass: 'ti-release' },
   Approval: { nature: '人工审核阶段', icon: '✓', cssClass: 'ti-approval' },
 }
@@ -188,7 +230,8 @@ export function buildPipelineRequest(
  * 本编辑器里结构性增删（建 / 删阶段、建 / 删 / 改子任务）都是**即时落库**的，
  * `[保存]` 只冲刷三类局部改动，故展开序列与之严格一一对应：
  *   ① 流水线元信息 → `PUT /pipelines/:id`
- *   ② 每个阶段的 `sequence` + `executionMode` → `PUT /stages/:id`（n 次）
+ *   ② 阶段 sequence 两阶段写 → `PUT /stages/:id`（2n 次：先全部写临时序号避开活跃行
+ *      唯一索引的中间态，再写目标序号；executionMode 随第一轮一并落）
  *   ③ 每个阶段内子任务的 `displayOrder` → `PUT /tasks/:id`（Σ 子任务数次）
  */
 export function expandPipelineCalls(
@@ -200,10 +243,14 @@ export function expandPipelineCalls(
     `PUT    /api/v1/pipelines/${pipelineId}    （元信息：name / kind / description` +
       (body.params && body.params.length > 0 ? ` + ${body.params.length} 条参数声明）` : `）`),
   ]
+  const n = body.stages.length
+  if (n > 0) {
+    lines.push(`PUT    /api/v1/stages/:id  × ${n}    （全部阶段先写临时序号 ${n + 100}–${n + 100 + n - 1} · executionMode，避开唯一索引中间态）`)
+  }
   body.stages.forEach((st, i) => {
     const sid = stageIds[i] ?? '<stageId>'
     lines.push(
-      `PUT    /api/v1/stages/${sid}    （「${st.name}」sequence=${st.sequence} · executionMode=${st.executionMode}）`,
+      `PUT    /api/v1/stages/${sid}    （「${st.name}」sequence=${st.sequence}）`,
     )
     if (st.tasks.length > 0) {
       lines.push(

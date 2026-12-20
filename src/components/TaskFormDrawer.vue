@@ -1,12 +1,10 @@
 <script setup lang="ts">
 // 子任务表单（MOD-3，§7.4 / 附 D.3）。
 //
-// ⚠️ 这里**不露** `Build` / `Release` / `Approval` 原词 —— 它们是内部派发码，不是用户
-// 可选的分类。表单只呈现三组**配置**，`type` 由「填了哪组」派生：
-//   填了发布配置（chart / manifest）→ 发布任务
-//   填了审批人                      → 人工审核阶段
-//   否则                            → 构建 / 运行任务
-// 派生规则在 utils/pipeline.ts 的 deriveTaskType()（纯逻辑，有契约断言）。
+// 用户在顶部选**意图**（构建 / 测试 / 部署 / 审批），意图直接决定落库 `type`，并只展开该意图
+// 对应的配置段。未选意图（新建未选 / 存量任务回填不出意图）时展开全部配置段，`type` 由
+// 「填了哪组」派生兜底——老数据与版本 diff 因此不断裂。
+//   ⚠️ `Build` / `Test` / `Release` / `Approval` 仍是内部派发码，表单不露原词。
 // 保存 = POST /stages/:stageId/tasks（新建）或 PUT /tasks/:id（更新）。
 import { computed, reactive, ref, watch } from 'vue'
 import Drawer from './Drawer.vue'
@@ -16,7 +14,18 @@ import {
   type ReleaseConfig,
 } from '@/api/pipeline'
 import { showToast } from '@/utils/toast'
-import { deriveTaskType, natureFromTaskConfig, type TaskDerivationInput } from '@/utils/pipeline'
+import {
+  INTENT_TO_TYPE,
+  TASK_INTENTS,
+  TASK_INTENT_LABEL,
+  deriveTaskType,
+  isTaskIntent,
+  natureFromTaskConfig,
+  typeToIntent,
+  type DerivedTaskType,
+  type TaskDerivationInput,
+  type TaskIntent,
+} from '@/utils/pipeline'
 import {
   fieldVisible,
   normalizeEnvType,
@@ -36,6 +45,9 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 
 const saving = ref(false)
 
+/** 超时默认值（秒）：5 分钟。 */
+const DEFAULT_TIMEOUT_SECONDS = 300
+
 // 环境作用域 → 字段可见性单一真源（utils/task-fields.ts）。
 const env = computed<PipelineEnvType>(() => normalizeEnvType(props.envType))
 const visible = (f: TaskField) => fieldVisible(env.value, f)
@@ -44,12 +56,14 @@ const isVM = computed(() => env.value === 'vm')
 // ---- 表单状态 ----
 const form = reactive({
   name: '',
+  // 用户所选意图：'' = 未选（展开全部、落库时走派生兜底）。
+  intent: '' as TaskIntent | '',
   // 构建 / 运行任务
   image: '',
   commandLine: '', // 空格分隔，提交时拆成 command + args
   scriptPath: '',
   privileged: false, // G-4：特权模式（dind/cind 构建镜像）
-  timeoutSeconds: 600,
+  timeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
   maxRetries: 0,
   produces: '',
   consumes: '',
@@ -70,11 +84,15 @@ watch(
     if (!props.open) return
     const t = props.task
     form.name = t?.name ?? ''
+    // 已落库的 type 能映射回意图就回填（Build/Release/Approval/Test 四值都能）；
+    // 映射不出（历史脏值）保持 '' → 走派生兜底，不替用户猜意图。
+    form.intent = t ? (typeToIntent(t.type) ?? '') : ''
     form.image = t?.image ?? ''
     form.commandLine = [...(t?.command ?? []), ...(t?.args ?? [])].join(' ')
     form.scriptPath = t?.scriptPath ?? ''
     form.privileged = t?.privileged ?? false
-    form.timeoutSeconds = t?.timeoutSeconds ?? 600
+    // 0 是 hub 的列默认值（未设置），与「用户显式填 0」不可区分，按默认值回填。
+    form.timeoutSeconds = t?.timeoutSeconds || DEFAULT_TIMEOUT_SECONDS
     form.maxRetries = Number((t?.retryPolicy?.maxRetries as number) ?? 0)
     form.produces = (t?.produces ?? []).join(', ')
     form.consumes = (t?.consumes ?? []).join(', ')
@@ -95,7 +113,21 @@ watch(
 
 const title = computed(() => (props.task ? `编辑子任务 · ${props.task.name}` : '新建子任务'))
 
-// ---- 派生 ----
+// ---- 意图 → 配置段可见性 ----
+// 未选意图时三段全开（派生心智）；选了只开对应段。vm 作用域本来就没有「部署」段。
+const showCommand = computed(() => form.intent === '' || form.intent === 'build' || form.intent === 'test')
+const showRelease = computed(() => visible('releaseConfig') && (form.intent === '' || form.intent === 'release'))
+const showApproval = computed(() => form.intent === '' || form.intent === 'approval')
+// vm 作用域不能选「部署」：选项直接不列，避免选了一个运行时必然忽略的意图。
+const intentOptions = computed(() =>
+  visible('releaseConfig') ? [...TASK_INTENTS] : TASK_INTENTS.filter((i) => i !== 'release'),
+)
+
+function pickIntent(i: TaskIntent) {
+  form.intent = i
+}
+
+// ---- 派生（兜底路径） ----
 // vm 作用域没有发布配置区块：任务只会在「构建 / 运行」与「人工审核」之间派生。
 const hasReleaseConfig = computed(
   () => !isVM.value && !!(form.manifest.trim() || form.chartName.trim() || form.chartRepo.trim()),
@@ -104,9 +136,17 @@ const derivation = computed<TaskDerivationInput>(() => ({
   hasReleaseConfig: hasReleaseConfig.value,
   approvers: form.approvers,
 }))
-const nature = computed(() => natureFromTaskConfig(derivation.value))
-/** Release 优先级高于 Approval：两组都填时如实说明，而不是静默丢弃一组。 */
-const bothFilled = computed(() => hasReleaseConfig.value && form.approvers.trim() !== '')
+/** 落库 type：有意图按意图，否则派生。 */
+const resolvedType = computed<DerivedTaskType>(() =>
+  isTaskIntent(form.intent) ? INTENT_TO_TYPE[form.intent] : deriveTaskType(derivation.value),
+)
+const nature = computed(() =>
+  isTaskIntent(form.intent) ? TASK_INTENT_LABEL[form.intent] : natureFromTaskConfig(derivation.value),
+)
+/** 两组都填的歧义只在「未选意图」的派生路径下存在；选了意图就不可能出现。 */
+const bothFilled = computed(
+  () => form.intent === '' && hasReleaseConfig.value && form.approvers.trim() !== '',
+)
 
 const previewCmd = computed(() => form.commandLine.trim() || '（未填写命令）')
 
@@ -126,7 +166,7 @@ async function save() {
     showToast('请填写子任务名称', 'error')
     return
   }
-  const type = deriveTaskType(derivation.value)
+  const type = resolvedType.value
   const payload: Partial<PipelineTaskTemplate> = {
     name: form.name.trim(),
     type,
@@ -134,6 +174,12 @@ async function save() {
   }
 
   if (type === 'Release') {
+    // 选了「部署」意图但没填任何发布来源：派生路径下不可能出现这种状态（没填就不会派生成
+    // Release），选项路径下会出现——必须在这里拦住，否则会落一条 runner 无法执行的 Release 任务。
+    if (!form.manifest.trim() && !form.chartName.trim() && !form.chartRepo.trim()) {
+      showToast('「部署」任务需要填写 Chart 源或 Manifest 之一', 'error')
+      return
+    }
     const values: Record<string, string> = {}
     for (const kv of form.values) if (kv.key.trim()) values[kv.key.trim()] = kv.value
     const rc: ReleaseConfig = { values }
@@ -161,7 +207,8 @@ async function save() {
   } else {
     const parts = form.commandLine.trim().split(/\s+/).filter(Boolean)
     if (parts.length === 0 && !form.scriptPath.trim()) {
-      showToast(isVM.value ? '主机任务需要填写要在目标机执行的 shell 命令（或脚本路径）' : '「构建 / 运行任务」需要填写命令（或使用脚本逃生通道）', 'error')
+      const what = type === 'Test' ? '「测试」任务' : '「构建 / 运行」任务'
+      showToast(isVM.value ? `主机流水线的${what}需要填写要在目标机执行的 shell 命令（或脚本路径）` : `${what}需要填写命令（或使用脚本逃生通道）`, 'error')
       return
     }
     payload.image = form.image.trim() || undefined
@@ -198,10 +245,29 @@ async function save() {
 
 <template>
   <Drawer :open="open" :title="title" :width="520" @close="emit('close')">
-    <!-- 派生出的产品语言：只读展示，明确说明"不是类别选择" -->
+    <!-- 意图选项：决定落库 type 并切换下方配置段。不选 = 展开全部、按填写内容派生。 -->
+    <div class="intent-row">
+      <span class="intent-label">这一步做什么</span>
+      <div class="intent-opts" role="radiogroup" aria-label="任务意图">
+        <button
+          v-for="i in intentOptions"
+          :key="i"
+          type="button"
+          class="intent-btn"
+          :class="{ on: form.intent === i }"
+          role="radio"
+          :aria-checked="form.intent === i"
+          @click="pickIntent(i)"
+        >
+          {{ TASK_INTENT_LABEL[i] }}
+        </button>
+      </div>
+    </div>
     <div class="nature-row">
       <span class="chip">{{ nature }}</span>
-      <span class="nature-hint">由填写内容自动识别，非类别选择</span>
+      <span v-if="form.intent === ''" class="nature-hint">未选择时按下方填写内容自动识别</span>
+      <span v-else-if="form.intent === 'test'" class="nature-hint">执行方式与构建相同（以命令退出码定成败），仅用于在列表、版本对比与审计中区分测试步骤</span>
+      <span v-else class="nature-hint">已按所选意图展开对应配置</span>
     </div>
     <div v-if="bothFilled" class="nature-warn">
       同时填了发布配置与审批人 —— 按「发布任务」处理（发布优先），审批人字段将被忽略。
@@ -209,10 +275,11 @@ async function save() {
 
     <div class="field">
       <label>子任务名称</label>
-      <input v-model="form.name" class="input" placeholder="如 go build / 上线审批" />
+      <input v-model="form.name" class="input" placeholder="如 go build / pytest / 上线审批" />
     </div>
 
-    <!-- 一、运行环境与命令 -->
+    <!-- 一、运行环境与命令（构建 / 测试共用；审批不需要） -->
+    <template v-if="showCommand">
     <div class="sec">一、{{ isVM ? '目标机命令' : '运行环境与命令' }}</div>
     <div v-if="visible('image')" class="field">
       <label>工具镜像 Image</label>
@@ -265,10 +332,11 @@ async function save() {
         <input v-model="form.scriptPath" class="input" :placeholder="isVM ? '目标机上的脚本路径，如 /opt/app/scripts/deploy.sh' : '如 scripts/build.sh（留空则用上方命令）'" />
       </div>
     </details>
+    </template>
 
-    <!-- 二、发布配置（仅 kubernetes 作用域） -->
-    <template v-if="visible('releaseConfig')">
-    <div class="sec">二、发布配置 <span class="sec-note">填了即识别为「发布任务」</span></div>
+    <!-- 二、部署配置（仅 kubernetes 作用域；构建 / 测试共用命令段，部署走这里） -->
+    <template v-if="showRelease">
+    <div class="sec">二、部署配置 <span class="sec-note">{{ form.intent === 'release' ? 'Chart 源与 Manifest 二选一，必填其一' : '填了即识别为「部署」' }}</span></div>
     <div class="field">
       <label>Chart 源</label>
       <div class="kv-row">
@@ -296,7 +364,8 @@ async function save() {
     </template>
 
     <!-- 三、人工审核 -->
-    <div class="sec">{{ visible('releaseConfig') ? '三、' : '二、' }}人工审核 <span class="sec-note">填了审批人即识别为「人工审核阶段」</span></div>
+    <template v-if="showApproval">
+    <div class="sec">{{ showRelease ? '三、' : '二、' }}审批配置 <span class="sec-note">{{ form.intent === 'approval' ? '留空审批人 = 有项目权限者均可审批' : '填了审批人即识别为「审批」' }}</span></div>
     <div class="two">
       <div class="field">
         <label>审批人（逗号分隔，留空 = 有项目权限者均可审批）</label>
@@ -310,6 +379,7 @@ async function save() {
     <div class="hint" style="margin-bottom: 4px">
       审批节点运行时流水线暂停，等待 hub 收到 decision 后继续。
     </div>
+    </template>
 
     <template #foot>
       <button class="btn btn-pearl" @click="emit('close')">取消</button>
@@ -321,6 +391,16 @@ async function save() {
 </template>
 
 <style scoped>
+.intent-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.intent-label { font-size: 12px; color: var(--text-sub); }
+.intent-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+.intent-btn {
+  flex: 0 0 auto; padding: 5px 14px; border: 1px solid var(--hairline);
+  background: var(--surface); border-radius: 8px; cursor: pointer; font-size: 12px;
+  font-weight: 600; color: var(--text-sub); font-family: var(--font);
+}
+.intent-btn:hover:not(.on) { border-color: var(--accent); color: var(--accent); }
+.intent-btn.on { border-color: var(--accent); background: var(--action-blue-soft); color: var(--accent); }
 .nature-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .nature-hint { font-size: 12px; color: var(--text-sub); }
 .vm-note {

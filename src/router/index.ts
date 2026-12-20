@@ -35,6 +35,7 @@ const router = createRouter({
         { path: 'notifications/settings', component: () => import('@/views/NotificationSettingsView.vue'), meta: { title: '通知订阅' } },
         // §6.4 访问令牌（个人中心入口；个人级）
         { path: 'me/tokens', component: () => import('@/views/PersonalTokensView.vue'), meta: { title: '访问令牌' } },
+        { path: 'me/profile', component: () => import('@/views/ProfileView.vue'), meta: { title: '个人信息' } },
 
         // ---- 组件详情（全屏 Tab 化）----
         {
