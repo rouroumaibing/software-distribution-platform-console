@@ -46,12 +46,13 @@ export interface EnvConfigVersionSummary {
   createdAt: string
 }
 
-/** hub 把叶子渲染成字符串；secret 键显示 `<secret> <ref>`，永不回明文。 */
+/** hub 把叶子渲染成字符串；secret 键显示 `<secret> <ref>`，永不回明文。
+ *  wire 字段名是 `from` / `to`（hub Go 字段 FromValue/ToValue 的 json tag），不是 Go 字段名。 */
 export interface EnvConfigKeyDiff {
   key: string
   change: 'added' | 'removed' | 'modified'
-  fromValue?: string
-  toValue?: string
+  from?: string
+  to?: string
 }
 
 export interface EnvConfigDiff {

@@ -225,8 +225,8 @@ const changeLabel = (c: EnvConfigDiff['keys'][number]['change']) =>
             <tr v-for="k in diff.keys" :key="k.key">
               <td class="mono"><b>{{ k.key }}</b></td>
               <td><span :class="'diff-' + k.change">{{ changeLabel(k.change) }}</span></td>
-              <td class="mono">{{ k.fromValue ?? '—' }}</td>
-              <td class="mono">{{ k.toValue ?? '—' }}</td>
+              <td class="mono">{{ k.from ?? '—' }}</td>
+              <td class="mono">{{ k.to ?? '—' }}</td>
             </tr>
           </tbody>
         </table>
