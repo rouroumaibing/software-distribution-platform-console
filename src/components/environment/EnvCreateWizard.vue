@@ -36,7 +36,7 @@ const base = reactive({
   groupId: '' as string,
 })
 
-const access = ref<EnvAccess>('agent')
+const access = ref<EnvAccess>('kubeconfig')
 const namespace = ref('')
 const targetId = ref('')
 const kubeSource = ref<'ref' | 'paste' | 'manual'>('ref')
@@ -69,7 +69,7 @@ watch(
     base.name = ''
     base.type = 'test'
     base.groupId = props.defaultGroupId ?? ''
-    access.value = 'agent'
+    access.value = 'kubeconfig'
     namespace.value = ''
     targetId.value = props.targets[0]?.id ?? ''
     kubeSource.value = 'ref'
@@ -172,7 +172,8 @@ function buildPayload(): Record<string, unknown> {
     name: base.name.trim(),
     type: base.type,
     groupId: base.groupId || undefined,
-    targetId: access.value === 'agent' ? targetId.value : undefined,
+    // targetId 对所有接入方式必填（hub 列 not null）；凭据/凭据引用另走 accessConfig。
+    targetId: targetId.value,
     namespace: namespace.value.trim(),
     access: access.value,
     accessConfig: ac,
@@ -285,7 +286,7 @@ async function create() {
         <label>接入方式 *</label>
         <div class="seg">
           <button
-            v-for="a in (['agent', 'kubeconfig', 'ssh'] as EnvAccess[])"
+            v-for="a in (['kubeconfig', 'ssh'] as EnvAccess[])"
             :key="a"
             class="seg-btn"
             :class="{ active: access === a }"
@@ -302,20 +303,11 @@ async function create() {
             {{ t.name }}（{{ t.status === 'online' ? '在线' : '离线' }}）
           </option>
         </select>
-        <div class="hint">环境始终锚定到一个目标；接入方式只决定 hub 如何够到它（Agent 回连 / kubeconfig 直连 / SSH 直连）。</div>
+        <div class="hint">环境始终锚定到一个目标；接入方式只决定 hub 如何够到它（kubeconfig 直连 / SSH 直连）。</div>
       </div>
 
-      <!-- agent -->
-      <template v-if="access === 'agent'">
-        <div class="field">
-          <label>命名空间 *</label>
-          <input v-model="namespace" class="input mono" placeholder="如：user-center-prod" maxlength="128" />
-          <div class="hint">Agent 模式不需要 kubeconfig，也不需要 kube-apiserver 地址：Runner 出站回连，hub 零凭据。</div>
-        </div>
-      </template>
-
       <!-- kubeconfig -->
-      <template v-else-if="access === 'kubeconfig'">
+      <template v-if="access === 'kubeconfig'">
         <div class="field">
           <label>凭据来源</label>
           <div class="seg">

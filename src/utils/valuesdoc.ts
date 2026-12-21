@@ -151,12 +151,22 @@ export function setPath(doc: ValuesDoc, path: string, value: unknown): void {
  */
 export function rowsToOverrides(rows: ValueRow[], inputs: Record<string, string>, kinds: Record<string, ScalarKind>): ValuesDoc {
   const doc: ValuesDoc = {}
+  const seen = new Set<string>()
   for (const r of rows) {
+    seen.add(r.path)
     if (r.isSecret) continue
     const raw = inputs[r.path]
     if (raw === undefined || raw.trim() === '') continue
     const kind = kinds[r.path] ?? r.overrideKind ?? r.defaultKind ?? 'string'
     setPath(doc, r.path, coerceInput(raw, kind))
+  }
+  // 「＋ 新增键」写入 inputs 的路径在保存前还没有对应行（行由 chart / 已存 overrides 派生），
+  // 只遍历 rows 会把它静默丢掉；这里把仅存在于 inputs 的路径一并写入，首次保存即可落库。
+  for (const p of Object.keys(inputs)) {
+    if (seen.has(p)) continue
+    const raw = inputs[p]
+    if (raw === undefined || raw.trim() === '') continue
+    setPath(doc, p, coerceInput(raw, kinds[p] ?? 'string'))
   }
   return doc
 }

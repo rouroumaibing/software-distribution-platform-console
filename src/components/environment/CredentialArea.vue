@@ -98,13 +98,8 @@ const selectedCredName = computed(() => {
 
 <template>
   <div class="cred-area">
-    <!-- agent：明确告知无需凭据 -->
-    <div v-if="access === 'agent'" class="note">
-      <b>Agent 回连模式</b>：不需要 kubeconfig，也不需要 kube-apiserver 地址。Runner 出站回连，hub 侧零凭据。只需在上方选择已注册且在线（心跳新鲜）的目标即可。
-    </div>
-
     <!-- kubeconfig -->
-    <div v-else-if="access === 'kubeconfig'">
+    <div v-if="access === 'kubeconfig'">
       <div class="field">
         <label>凭据来源</label>
         <div class="seg">

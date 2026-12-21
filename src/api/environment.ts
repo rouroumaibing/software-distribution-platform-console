@@ -3,7 +3,9 @@ import { createCrud, type CrudListOptions } from './crud'
 
 // §7.12 环境对接配置：环境数据与 hub 侧环境模型对齐（access / accessConfig /
 // status / groupId 均为后端新增字段，旧前端只有 targetId/namespace/type）。
-export type EnvAccess = 'agent' | 'kubeconfig' | 'ssh'
+// 接入方式只有两条活通道（hub validateAccess 只接受 kubeconfig / ssh）；
+// agent 回连通道已随 runner 常驻部署退役。
+export type EnvAccess = 'kubeconfig' | 'ssh'
 export type EnvType = 'test' | 'production'
 export type EnvStatus =
   | 'unconfigured' // 未配置
@@ -145,7 +147,6 @@ export const ENV_STATUS_META: Record<EnvStatus, { label: string; dot: string }> 
 }
 
 export const ENV_ACCESS_LABEL: Record<EnvAccess, string> = {
-  agent: 'Agent 回连（推荐）',
   kubeconfig: 'kubeconfig 直连',
   ssh: 'SSH 直连（非容器目标）',
 }

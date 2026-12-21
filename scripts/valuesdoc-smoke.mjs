@@ -142,6 +142,15 @@ check('rowsToOverrides: 覆盖为 null 的行可以显式写入（删子树）',
   assert.deepEqual(doc, { ingress: { enabled: null } })
 })
 
+check('rowsToOverrides: 「＋ 新增键」只存在于 inputs 的路径在首次保存时也要写入（不被静默丢弃）', () => {
+  // 新增键在保存前没有对应行（行由 chart / 已存 overrides 派生），inputs 里已有值。
+  const rows = buildRows({ replicas: 1 }, {}, {}, {})
+  const doc = rowsToOverrides(rows, { replicas: '2', 'e2e.new': 'v', 'e2e.num': '7' }, { 'e2e.num': 'number' })
+  assert.deepEqual(doc, { replicas: 2, e2e: { new: 'v', num: 7 } })
+  // 空输入的新增键不写入。
+  assert.deepEqual(rowsToOverrides(rows, { 'e2e.empty': '  ' }, {}), {})
+})
+
 // ---------- inputOf ----------
 check('inputOf: 值回显为输入框字符串', () => {
   assert.equal(inputOf(undefined), '')

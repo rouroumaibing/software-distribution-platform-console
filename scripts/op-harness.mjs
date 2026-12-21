@@ -140,11 +140,14 @@ export async function createOpHarness({ REPO, BASE, OUT, STAMP, CHROME, CDP_PORT
     let d; try { d = JSON.parse(t) } catch { d = t }
     return { status: r.status, data: d }
   }
-  // PG 只读核对（软删/版本号/审计行等 API 不便观察的字段）。
+  // PG 只读核对（软删/版本号/审计行等 API 不便观察的字段）。用户/库名经 PG_USER /
+  // PG_DATABASE 适配不同环境（云上 sdp/sdp，本机 kind 为 postgresql/CMDB）。
+  const PG_USER = process.env.PG_USER || 'sdp'
+  const PG_DATABASE = process.env.PG_DATABASE || 'sdp'
   const pg = (sql) => {
     try {
       const out = execFileSync('kubectl', [
-        '-n', NS, 'exec', PG_POD, '--', 'psql', '-U', 'sdp', '-d', 'sdp', '-t', '-A', '-c', sql,
+        '-n', NS, 'exec', PG_POD, '--', 'psql', '-U', PG_USER, '-d', PG_DATABASE, '-t', '-A', '-c', sql,
       ], { env: { ...process.env, KUBECONFIG }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
       return out.trim().split('\n').filter(Boolean)
     } catch (e) {

@@ -58,30 +58,6 @@ async function main() {
     probe: { compKey, compName, svcPicked, compFilled },
   }))
 
-  // ---- OP-13 删配置参数（UI 删一个页面可见 key → 键消失 + history action=delete） ----
-  // listConfigs 有 limit：新造的 key 未必在返回页内。改为取页面第一行可见配置作为被测 key，
-  // 并通过 API 确保它存在（被测操作是「删」，选目标属于造数）。
-  await ui.nav(`/components/${CID}/config`)
-  await ui.sleep(700)
-  // 从 API 精确取 key（DOM 第一列是 key+value 拼接，不能直接当 key）。
-  const cfgList = (await ui.api('GET', `/components/${CID}/configs`)).data?.data
-  const cfgArr = Array.isArray(cfgList) ? cfgList : (cfgList?.items || [])
-  const delKey = (cfgArr.find((x) => !x.environmentId) || cfgArr[0])?.key || ''
-  const delBefore = ui.pg(`select count(*) from component_configs where component_id='${CID}' and key='${delKey}' and environment_id is null`)[0]
-  const delClicked = await ui.evalJs(`(()=>{const rows=[...document.querySelectorAll('tr')];const r=rows.find(x=>(x.querySelectorAll('td')[0]?.textContent||'').trim().startsWith(${JSON.stringify(delKey)}));if(!r)return false;const a=[...r.querySelectorAll('a')].find(x=>(x.textContent||'').trim()==='删除');if(!a)return false;a.click();return true})()`)
-  await ui.sleep(900)
-  const delAfter = ui.pg(`select count(*) from component_configs where component_id='${CID}' and key='${delKey}' and environment_id is null`)[0]
-  const hist = ui.pg(`select action from component_config_history where component_id='${CID}' and key='${delKey}' order by changed_at desc limit 1`)
-  const delReq = ui.apiLog.find((a) => a.method === 'DELETE' && new RegExp(`/configs/${delKey.replace(/\./g, '\\.')}`).test(a.path))
-  await ui.run('OP-13', '删配置参数（键消失 + history delete）', () => ({
-    requestOk: !!delReq && delReq.status >= 200 && delReq.status < 400,
-    // 同名 key 可能因多轮造数残留重复行；判据取「行数减少 + delete 审计」而非强制清零。
-    backendChanged: Number(delBefore) > 0 && Number(delAfter) < Number(delBefore) && hist[0] === 'delete',
-    uiReflected: delClicked,
-    before: { count: delBefore }, after: { count: delAfter, hist }, request: delReq,
-    probe: { delKey, delClicked, hist },
-  }))
-
   // ---- OP-15 建环境（两步向导：基本信息 → 接入方式/目标） ----
   const envKey = 'op-' + slug()
   const envName = 'OP环境' + now
@@ -93,10 +69,12 @@ async function main() {
   const wiz1 = (await fillInModal('如：生产环境', envName)) && (await fillInModal('如 prod', envKey))
   await ui.clickText('下一步', 'button')
   await ui.sleep(400)
-  // Step2：保持默认「Agent 回连」（kubeconfig 模式会追加 apiserver/凭据必填项）。target 默认已选中，显式确认 + 填 namespace。
-  const targetPicked = await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>[...x.options].some(o=>/local/i.test(o.textContent||'')));if(!s)return false;const o=[...s.options].find(x=>/local/i.test(x.textContent||''));if(!o)return false;s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
+  // Step2：默认接入通道 = kubeconfig（hub 只接受 kubeconfig / ssh，agent 已退役）。
+  // 目标下拉独立于接入方式（hub TargetID not null），按 DB 取到的 targetId 选值；凭据来源默认 ref，须选一条 kubeconfig 凭据。
+  const targetPicked = await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>[...x.options].some(o=>o.value===${JSON.stringify(targetId)}));if(!s)return false;s.value=${JSON.stringify(targetId)};s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
+  const credPicked = await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>{const l=x.closest('.field')?.querySelector('label');return l&&/kubeconfig 凭据/.test(l.textContent||'')});if(!s)return false;const o=[...s.options].find(o=>o.value);if(!o)return false;s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
   const nsFilled = await fillInModal('user-center-prod', 'op-ns-' + slug())
-  const wiz2 = targetPicked && nsFilled
+  const wiz2 = targetPicked && credPicked && nsFilled
   await ui.clickText('创建', 'button')
   await ui.sleep(1100)
   const envAfter = ui.pg(`select id,key,name from environments where component_id='${CID}' and key='${envKey}'`)
@@ -106,7 +84,7 @@ async function main() {
     backendChanged: envAfter.length > 0 && envAfter[0].includes(envKey),
     uiReflected: wiz1 && wiz2 && targetPicked,
     before: { count: envBefore, targetId }, after: { rows: envAfter }, request: envReq,
-    probe: { envKey, envName, wiz1, wiz2, targetPicked, envReqBody: envReq?.body },
+    probe: { envKey, envName, wiz1, wiz2, targetPicked, credPicked, envReqBody: envReq?.body },
   }))
 
   // ---- OP-04 声明依赖（造两个同服务组件，UI 在 overview 声明） ----
@@ -145,32 +123,6 @@ async function main() {
     probe: { unlinkClicked, idA, idB },
   }))
 
-  // ---- OP-14 配置回滚（建 v1→改 v2→UI 回滚到 v1，生成新快照） ----
-  const rbKey = 'oprb.' + slug()
-  const rbTag = 'RB-' + now
-  await ui.api('PUT', `/components/${CID}/configs/${rbKey}`, { value: 'v1' })
-  await ui.api('PUT', `/components/${CID}/configs/${rbKey}`, { value: 'v2' })
-  // 快照是全局 scope（scope_key 为空），不是按单 key；回滚目标=当前全局最新版本。
-  const rbBefore = ui.pg(`select version from component_config_snapshots where component_id='${CID}' order by version desc limit 1`)[0]
-  await ui.nav(`/components/${CID}/config`)
-  await ui.clickText('⟳ 版本历史', 'button')
-  await ui.sleep(400)
-  // 抽屉里点「回滚到此版」（非当前版那行），再填高危原因并确认。
-  const rbPick = await ui.evalJs(`(()=>{const a=[...document.querySelectorAll('.drawer a,aside.drawer a')].find(x=>(x.textContent||'').includes('回滚到此版')&&!x.disabled);if(!a)return false;a.click();return true})()`)
-  await ui.sleep(400)
-  const rbReason = await ui.fill('textarea[placeholder*="发布单"]', rbTag)
-  await ui.clickText('确认回滚', 'button')
-  await ui.sleep(1000)
-  const rbAfter = ui.pg(`select version,comment from component_config_snapshots where component_id='${CID}' and comment like '%${rbTag}%' order by version desc limit 1`)
-  const rbReq = ui.apiLog.find((a) => a.method === 'POST' && /\/config-versions\/\d+\/rollback/.test(a.path))
-  await ui.run('OP-14', '配置回滚（新快照 + 原因入 comment）', () => ({
-    requestOk: !!rbReq && rbReq.status >= 200 && rbReq.status < 400,
-    backendChanged: rbAfter.length > 0 && Number(rbAfter[0].split('|')[0]) > Number(rbBefore || 0),
-    uiReflected: rbPick && rbReason,
-    before: { version: rbBefore }, after: { row: rbAfter }, request: rbReq,
-    probe: { rbKey, rbPick, rbReason, rbReqBody: rbReq?.body },
-  }))
-
   // ---- OP-16 建环境分组（原生 prompt 输入名称） ----
   const grpName = 'OP分组' + now
   const grpBefore = ui.pg(`select count(*) from environment_groups where component_id='${CID}' and name='${grpName}'`)[0]
@@ -192,6 +144,58 @@ async function main() {
 
   // ---- OP-17 保存环境对接配置（选中环境 → 改名称 → 保存） ----
   const envId = envAfter.length ? envAfter[0].split('|')[0] : null
+
+  // ---- OP-13 环境配置覆盖（env-config：API 建 v1 → v2，断言版本序列与 overrides 落库） ----
+  // 配置按环境一份 values 文档；同一 (component, environment) 的版本序列只增不减。
+  // API 造 v1 / v2（UI 走向在 OP-14 覆盖），再断言库里的最新版 overrides 与 v2 一致。
+  if (envId) {
+  const cfgBase = `/components/${CID}/env-configs/${envId}`
+  const rbTag = 'RB-' + now
+  // 键名须在组件当前 chart 的 values.yaml 内（unknown-key 门禁 ERR.05400004）：fixture 组件 chart 键为 replicas / image.tag。
+  const v1 = await ui.api('PUT', cfgBase, { overrides: { replicas: 1 }, comment: `${rbTag} v1` })
+  const v2 = await ui.api('PUT', cfgBase, { overrides: { replicas: 2 }, comment: `${rbTag} v2` })
+  const cfgRow = ui.pg(`select version,overrides::text from component_env_configs where component_id='${CID}' and environment_id='${envId}' order by version desc limit 1`)
+  // v1 / v2 经 Node 侧 ui.api() 直发，不经过浏览器，apiLog 看不到——requestOk 直接看响应 status。
+  const cfgOk = (s) => s >= 200 && s < 400
+  await ui.run('OP-13', '环境配置保存（component_env_configs 版本递增 + overrides 落库）', () => ({
+    requestOk: cfgOk(v1.status) && cfgOk(v2.status),
+    backendChanged: cfgRow.length > 0 && Number(cfgRow[0].split('|')[0]) >= 2 && cfgRow[0].includes('"replicas": 2'),
+    uiReflected: v2?.data?.data?.version === 2 && v1?.data?.data?.version === 1,
+    before: { versions: 'none' }, after: { row: cfgRow }, request: { v1: v1.status, v2: v2.status, body: v2?.data },
+    probe: { envId, v1: v1?.data?.data?.version, v2: v2?.data?.data?.version, cfgRow },
+  }))
+
+  // ---- OP-14 载入旧版到编辑器（抽屉 → 载入 v1 → 保存 → 新版本 overrides 等于 v1） ----
+  // 抽屉不再有服务端回滚：载入只把该版 overrides 填进编辑器，用户保存才产生新版本。
+  const cfgBefore14 = ui.pg(`select version from component_env_configs where component_id='${CID}' and environment_id='${envId}' order by version desc limit 1`)[0]
+  await ui.nav(`/components/${CID}/config`)
+  await ui.sleep(700)
+  // 配置页默认选 envs[0]（API 排序），不保证是 OP-15 刚建的环境：先按值显式选中 envId，再开抽屉。
+  const envChosen = await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('select.select')].find(x=>[...x.options].some(o=>o.value===${JSON.stringify(envId)}));if(!s)return false;s.value=${JSON.stringify(envId)};s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
+  await ui.sleep(600)
+  await ui.clickText('⟳ 版本历史', 'button')
+  await ui.sleep(500)
+  // 列表里 v1 行（非当前版）点「载入到编辑器」。
+  const rbPick = await ui.evalJs(`(()=>{const rows=[...document.querySelectorAll('.drawer tr, aside.tr, [class*=drawer] tr')];const r=rows.find(x=>/^\\s*v?1\\b/.test((x.querySelector('td')?.textContent||'').trim()));if(!r)return false;const a=[...r.querySelectorAll('a')].find(x=>(x.textContent||'').includes('载入到编辑器'));if(!a)return false;a.click();return true})()`)
+  await ui.sleep(600)
+  const rbSaved = await ui.clickText('保存', 'button')
+  await ui.sleep(1000)
+  const cfgAfter14 = ui.pg(`select version,overrides::text from component_env_configs where component_id='${CID}' and environment_id='${envId}' order by version desc limit 1`)
+  const rbReq = ui.apiLog.find((a) => a.method === 'PUT' && new RegExp(`/env-configs/${envId}$`).test(a.path))
+  await ui.run('OP-14', '载入旧版到编辑器并保存（新版本 overrides == v1）', () => ({
+    requestOk: !!rbReq && rbReq.status >= 200 && rbReq.status < 400,
+    backendChanged: cfgAfter14.length > 0 && Number(cfgAfter14[0].split('|')[0]) > Number(cfgBefore14 || 0) && cfgAfter14[0].includes('"replicas": 1'),
+    uiReflected: envChosen && rbPick && rbSaved,
+    before: { version: cfgBefore14 }, after: { row: cfgAfter14 }, request: rbReq,
+    probe: { envChosen, rbPick, rbSaved, cfgAfter14, rbReqBody: rbReq?.body },
+  }))
+  } else {
+  // 上游 OP-15 未建出环境时显式 FAIL，不让下游用例静默缺席。
+  for (const [id, name] of [['OP-13', '环境配置保存'], ['OP-14', '载入旧版到编辑器并保存']]) {
+    await ui.run(id, name, () => ({ requestOk: false, backendChanged: false, uiReflected: false, note: 'envId=null: OP-15 did not create an environment' }))
+  }
+  }
+
   const renamed = 'OP对接' + now
   let envNameAfter = ''
   if (envId) {

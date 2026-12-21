@@ -96,8 +96,8 @@ async function save() {
     showToast('名称与命名空间必填', 'error')
     return
   }
-  if (draft.access === 'agent' && !draft.targetId) {
-    showToast('Agent 模式需选择接入目标', 'error')
+  if (!draft.targetId) {
+    showToast('请选择接入目标', 'error')
     return
   }
   saving.value = true
@@ -191,7 +191,7 @@ async function doDelete() {
       <h3>接入方式</h3>
       <div class="seg">
         <button
-          v-for="a in (['agent', 'kubeconfig', 'ssh'] as EnvAccess[])"
+          v-for="a in (['kubeconfig', 'ssh'] as EnvAccess[])"
           :key="a"
           class="seg-btn"
           :class="{ active: draft.access === a }"
