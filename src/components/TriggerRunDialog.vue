@@ -1,13 +1,15 @@
 <script setup lang="ts">
-// 触发运行对话框(MOD-4)：选接入目标 + 参数注入(预置组件参数管理的 key,可改值)。
+// 触发运行对话框(MOD-4)：选接入目标 + 参数注入(预置所选目标环境的覆盖键,值留空沿用环境配置)。
 import { computed, onMounted, ref, watch } from 'vue'
 import Modal from './Modal.vue'
 import { runApi, type PipelineRun, type Param } from '@/api/run'
 import { targetApi, type Target } from '@/api/target'
-import { componentApi, type ComponentConfig } from '@/api/component'
+import { environmentApi, type Environment } from '@/api/environment'
+import { envConfigApi } from '@/api/envconfig'
 import { pipelineApi } from '@/api/pipeline'
 import { artifactApi } from '@/api/artifact'
 import { buildDeclaredRunParams, type ParamDecl } from '@/utils/pipeline'
+import { flattenLeaves } from '@/utils/valuesdoc'
 import { showToast } from '@/utils/toast'
 import { readErrorAxios, readDeleteVerdict } from '@/utils/pipeline'
 import { platformApi, inChangeWindow } from '@/api/platform'
@@ -42,6 +44,8 @@ const mismatchedSelected = computed(() =>
 )
 const namespace = ref('')
 const params = ref<Param[]>([])
+// 预置行的环境值提示（key → 该环境当前覆盖值）；只做 placeholder，不进请求。
+const envParamHints = ref<Map<string, string>>(new Map())
 const triggering = ref(false)
 // B-20 最小版：制品库版本 picker。构建产物登记进 artifacts（G-2/G-14），
 // 这里把该组件已登记的版本列出来供一键填入 VERSION 参数（不做制品→发布语义
@@ -104,10 +108,32 @@ watch(
       // 无声明 → 表单区隐藏
     }
     if (!props.componentId) return
+    const componentId = props.componentId
+    // 预置参数行 = 所选目标对应环境的覆盖键（hub EnvironmentParams 同一展平规则）。
+    // 值留空、环境值只做 placeholder：预填会把环境层拔高成 run input（最高优先级），
+    // 与声明参数不预填 default 同理；留空 = 让 hub 按环境层解析。
     try {
-      const res = await componentApi.listConfigs(props.componentId)
-      const items: ComponentConfig[] = res.items
-      params.value = items.map((c) => ({ name: c.key, value: c.isSecret ? '' : (c.value ?? '') }))
+      const envList = await environmentApi
+        .list({ componentId, page: 1, pageSize: 100 })
+        .catch(() => ({ items: [] as Environment[] }))
+      const envByTarget = new Map<string, Environment>()
+      for (const e of envList.items ?? []) if (e.targetId) envByTarget.set(e.targetId, e)
+      const envsForSelection = selectedTargets.value
+        .map((id) => envByTarget.get(id))
+        .filter((e): e is Environment => !!e)
+      const cfgs = await Promise.all(
+        envsForSelection.map((e) => envConfigApi.get(componentId, e.id).catch(() => null)),
+      )
+      const hint = new Map<string, string>()
+      for (const cfg of cfgs) {
+        if (!cfg) continue
+        const flat = flattenLeaves(cfg.overrides ?? {})
+        for (const k of Object.keys(flat).sort()) {
+          if (!hint.has(k)) hint.set(k, String(flat[k]))
+        }
+      }
+      envParamHints.value = hint
+      params.value = [...hint.keys()].map((name) => ({ name, value: '' }))
     } catch {
       // 参数预置失败不阻塞触发
     }
@@ -169,7 +195,7 @@ async function trigger() {
     const runs = await runApi.trigger(props.pipelineId, {
       targetIds: selectedTargets.value.length ? selectedTargets.value : undefined,
       targetNamespace: namespace.value || undefined,
-      params: [...declared, ...params.value.filter((p) => p.name.trim() && !declNames.value.has(p.name.trim()))],
+      params: [...declared, ...params.value.filter((p) => p.name.trim() && p.value.trim() !== '' && !declNames.value.has(p.name.trim()))],
     })
     const run = runs[0]
     if (!run) {
@@ -263,11 +289,11 @@ async function trigger() {
       </div>
       <div v-for="(p, i) in params" :key="i" class="kv-row">
         <input v-model="p.name" class="input" placeholder="name" />
-        <input v-model="p.value" class="input" placeholder="value" />
+        <input v-model="p.value" class="input" :placeholder="envParamHints.get(p.name.trim()) ? `环境值 ${envParamHints.get(p.name.trim())}（留空则用环境值）` : 'value'" />
         <button class="kv-del" @click="params.splice(i, 1)">×</button>
       </div>
       <button class="link-btn" @click="addParam">＋ 添加参数</button>
-      <div class="hint">已预置组件参数管理中的 key；留空的 secret 值将由后端按 secretRef 解析。</div>
+      <div class="hint">已预置所选目标环境的覆盖键；留空 = 沿用环境配置（由 hub 按环境层解析），填写则作为运行输入覆盖。</div>
     </div>
     <div v-if="changeWindowBlocked" class="refusal cw-banner">
       <b>变更窗口拦截</b>

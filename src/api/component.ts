@@ -1,4 +1,4 @@
-import { http, unwrapEnvelope, type Envelope, type PagedData } from './http'
+import { http, unwrapEnvelope, type Envelope } from './http'
 import { createCrud, type CrudListOptions } from './crud'
 
 export interface Component {
@@ -40,19 +40,6 @@ export const dependencyApi = {
     http.delete(`/components/${componentId}/dependencies`, { data: { dependsOnId } }),
 }
 
-export interface ComponentConfig {
-  id: string
-  componentId: string
-  environmentId?: string
-  key: string
-  value?: string
-  isSecret: boolean
-  secretRef?: string
-  description?: string
-  createdAt: string
-  updatedAt: string
-}
-
 export interface ComponentListOptions extends CrudListOptions {
   serviceId?: string
 }
@@ -67,20 +54,4 @@ export const componentApi = {
         ? { ...options, path: `/services/${options.serviceId}/components` }
         : options,
     ),
-
-  // 配置管理走的是 upsert 语义(PUT 到具体的 key),不是标准 create/update。
-  listConfigs: (componentId: string, environmentId?: string) =>
-    http
-      .get<Envelope<PagedData<ComponentConfig>>>(`/components/${componentId}/configs`, {
-        params: { environmentId },
-      })
-      .then((r) => r.data.data),
-
-  upsertConfig: (componentId: string, key: string, payload: Partial<ComponentConfig>) =>
-    http
-      .put<Envelope<ComponentConfig>>(`/components/${componentId}/configs/${key}`, payload)
-      .then(unwrapEnvelope),
-
-  deleteConfig: (componentId: string, key: string) =>
-    http.delete(`/components/${componentId}/configs/${key}`),
 }

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-// 变量与密钥 Tab（ui-12 §5.3，N-26）：组件变量（明文 KV）/ 共享变量组（org 级
-// + 绑定）/ 密钥（credentials，AES-GCM，永不回明文）。触发时解析顺序：
-// 声明默认 < 变量组 < 组件变量 < 运行输入（hub triggerParams）。
+// 变量与密钥 Tab（ui-12 §5.3，N-26）：环境覆盖变量（env config overrides 叶子，
+// 触发时按 dotted path 作为 ${KEY} 注入）/ 共享变量组（org 级 + 绑定）/ 密钥
+// （credentials，AES-GCM，永不回明文）。触发时解析顺序：声明默认 < 变量组 <
+// 环境覆盖 < 运行输入（hub triggerParams）。环境覆盖的数据源是每环境一份 values
+// 文档（hub EnvironmentParams 同一展平规则）；secret 不进参数，走 secretRefs。
 import { computed, onMounted, ref } from 'vue'
-import { componentApi, type ComponentConfig } from '@/api/component'
 import { environmentApi, type Environment } from '@/api/environment'
 import { credentialApi, type CredentialDTO } from '@/api/credential'
+import { envConfigApi } from '@/api/envconfig'
 import { orgApi } from '@/api/org'
+import { flattenLeaves } from '@/utils/valuesdoc'
 import {
   variableGroupApi,
   groupEntries,
@@ -17,7 +20,12 @@ import { showToast } from '@/utils/toast'
 
 const props = defineProps<{ componentId: string }>()
 
-const configs = ref<ComponentConfig[]>([])
+interface EnvVar {
+  key: string
+  value: string
+  environmentId: string
+}
+const vars = ref<EnvVar[]>([])
 const envs = ref<Environment[]>([])
 const secrets = ref<CredentialDTO[]>([])
 const orgs = ref<Array<{ id: string; name: string }>>([])
@@ -26,23 +34,34 @@ const groups = ref<VariableGroup[]>([])
 const bindings = ref<VariableGroupBinding[]>([])
 const loading = ref(true)
 
-const vars = computed(() => configs.value.filter((c) => !c.isSecret))
-const secretConfigs = computed(() => configs.value.filter((c) => c.isSecret))
+/** 环境覆盖 → 参数行：与 hub EnvironmentParams 同一规则（overrides 叶子按 dotted path 展平）。 */
+function envVarsOf(envId: string, overrides: Record<string, unknown> | undefined): EnvVar[] {
+  const flat = flattenLeaves(overrides ?? {})
+  return Object.keys(flat)
+    .sort()
+    .map((key) => ({ key, value: String(flat[key]), environmentId: envId }))
+}
 
 onMounted(async () => {
   try {
-    const [cfg, envList] = await Promise.all([
-      componentApi.listConfigs(props.componentId),
-      environmentApi.list({ componentId: props.componentId, page: 1, pageSize: 100 }).catch(() => ({ items: [] as Environment[] })),
-    ])
-    configs.value = cfg.items
+    const envList = await environmentApi
+      .list({ componentId: props.componentId, page: 1, pageSize: 100 })
+      .catch(() => ({ items: [] as Environment[] }))
     envs.value = envList.items ?? []
-    const perEnv = await Promise.all(
-      envs.value.map((e) =>
-        credentialApi.list({ scope: 'environment', scopeId: e.id, page: 1, pageSize: 100 }).catch(() => ({ items: [] as CredentialDTO[] })),
+    const [perEnv, cfgPerEnv] = await Promise.all([
+      Promise.all(
+        envs.value.map((e) =>
+          credentialApi.list({ scope: 'environment', scopeId: e.id, page: 1, pageSize: 100 }).catch(() => ({ items: [] as CredentialDTO[] })),
+        ),
       ),
-    )
+      Promise.all(
+        envs.value.map((e) =>
+          envConfigApi.get(props.componentId, e.id).catch(() => null),
+        ),
+      ),
+    ])
     secrets.value = perEnv.flatMap((r) => r.items)
+    vars.value = cfgPerEnv.flatMap((cfg, i) => (cfg ? envVarsOf(envs.value[i].id, cfg.overrides) : []))
     try {
       const orgList = await orgApi.list({ page: 1, pageSize: 50 })
       orgs.value = orgList.items.map((o) => ({ id: o.id, name: o.name }))
@@ -101,21 +120,21 @@ const envName = (id?: string) => envs.value.find((e) => e.id === id)?.name ?? (i
   <div>
     <div v-if="loading" class="loading">加载中…</div>
     <template v-else>
-      <!-- ① 组件变量 -->
-      <h2 class="h2">组件变量</h2>
+      <!-- ① 环境覆盖变量 -->
+      <h2 class="h2">环境覆盖变量</h2>
       <div class="sub" style="margin-bottom: 8px">
-        明文 KV（配置 Tab 维护，此处只读视图）；触发时注入任务参数，运行输入可覆盖。
+        各环境在「配置」Tab 显式覆盖的键（只读视图，此处不编辑）。触发时键名按 dotted path 作为
+        <span class="mono">${image.tag}</span> 形式注入任务参数；未覆盖的键沿用 chart 默认值，不进参数。
       </div>
       <div class="card flush">
-        <div v-if="vars.length === 0" class="empty">暂无明文变量。在「配置」Tab 新增非保密参数后在此显示。</div>
+        <div v-if="vars.length === 0" class="empty">暂无环境覆盖。在「配置」Tab 为某个环境设置覆盖值后在此显示。</div>
         <table v-else class="table">
-          <thead><tr><th>Key</th><th>值</th><th>环境</th><th>描述</th></tr></thead>
+          <thead><tr><th>键</th><th>值</th><th>环境</th></tr></thead>
           <tbody>
-            <tr v-for="v in vars" :key="v.id">
+            <tr v-for="v in vars" :key="v.environmentId + ':' + v.key">
               <td class="mono"><b>{{ v.key }}</b></td>
-              <td class="mono">{{ v.value ?? '—' }}</td>
+              <td class="mono">{{ v.value }}</td>
               <td>{{ envName(v.environmentId) }}</td>
-              <td class="sub">{{ v.description || '—' }}</td>
             </tr>
           </tbody>
         </table>
@@ -160,7 +179,7 @@ const envName = (id?: string) => envs.value.find((e) => e.id === id)?.name ?? (i
         <b>平台管理 → 凭据管理</b> 创建轮转。
       </div>
       <div class="card flush">
-        <div v-if="secrets.length === 0 && secretConfigs.length === 0" class="empty">该组件的环境暂无绑定凭据。</div>
+        <div v-if="secrets.length === 0" class="empty">该组件的环境暂无绑定凭据。</div>
         <table v-else class="table">
           <thead><tr><th>名称</th><th>类型</th><th>来源</th><th>值</th></tr></thead>
           <tbody>
@@ -169,15 +188,6 @@ const envName = (id?: string) => envs.value.find((e) => e.id === id)?.name ?? (i
               <td>{{ s.type }}</td>
               <td class="sub">凭据库（{{ s.scope === 'environment' ? envName(s.scopeId) : s.scope }}）</td>
               <td><span class="chip">已设置（不回明文）</span></td>
-            </tr>
-            <tr v-for="c in secretConfigs" :key="c.id">
-              <td class="mono"><b>{{ c.key }}</b></td>
-              <td>secret</td>
-              <td class="sub">组件配置（{{ envName(c.environmentId) }}）</td>
-              <td>
-                <span v-if="c.secretRef" class="chip mono">{{ c.secretRef }}</span>
-                <span v-else class="chip">已设置（不回明文）</span>
-              </td>
             </tr>
           </tbody>
         </table>
