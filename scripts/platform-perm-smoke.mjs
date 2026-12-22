@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   formatExpiryISO,
+  groupVocabulary,
   isBuiltinRole,
   isAllOrgMembership,
   isDefaultAdminGroup,
@@ -330,7 +331,7 @@ const designRefMarks = [
   'hub 已写入', 'hub 审计中间件', 'realmsettings', 'ClusterBinding）',
   '平台级管理面（L1', '（L2：', 'hub sub / 组路径', '用户 sub', '用户详情里的 sub',
   '与 hub 侧 vocabulary', 'hub 未提供删除端点', 'hub 未配置对外地址',
-  '整 DAG 一次提交', '阶段 / 任务经级联端点落库', 'ops:manage', 'B4 平台',
+  '整 DAG 一次提交', '阶段 / 任务经级联端点落库', /(?<!:)ops:manage/, 'B4 平台',
   '请填写用户 sub', "Keycloak 的 `sub`", 'Keycloak 用户详情',
 ]
 check('页面渲染文案无设计引用/后端机制说明（含desc/sub/placeholder/toast）', () => {
@@ -344,9 +345,36 @@ check('页面渲染文案无设计引用/后端机制说明（含desc/sub/placeh
       })
       .join('\n')
     for (const mark of designRefMarks) {
-      assert.ok(!rendered.includes(mark), `${rel} 仍含设计引用: ${mark}`)
+      const hit = mark instanceof RegExp ? mark.test(rendered) : rendered.includes(mark)
+      assert.ok(!hit, `${rel} 仍含设计引用: ${mark}`)
     }
   }
+})
+
+// ===========================================================================
+// groupVocabulary：平台角色表单的候选集从 hub 词汇表派生（console#6 根治）。
+// 守护两点：① 分组按 scope、组内保持 hub 字母序；② 本地标签表缺项**不**导致动作
+// 不可见——hub 新增动作时表单必须自动出现它，这正是手写副本失效的根因。
+check('groupVocabulary 按 scope 分组、组内保持 hub 序', () => {
+  const groups = groupVocabulary([
+    { action: 'pipeline:pipeline:trigger', scope: 'pipeline:pipeline' },
+    { action: 'pipeline:pipeline:read', scope: 'pipeline:pipeline' },
+    { action: 'component:component:read', scope: 'component:component' },
+  ])
+  assert.deepEqual(groups.map((g) => g.label), ['流水线', '组件'])
+  assert.deepEqual(groups[0].actions.map((a) => a.value), ['pipeline:pipeline:trigger', 'pipeline:pipeline:read'])
+})
+
+check('groupVocabulary：词汇表里有、标签表没有的动作仍可选（不带说明）', () => {
+  const groups = groupVocabulary([{ action: 'brandnew:thing:do', scope: 'brandnew:thing' }])
+  assert.equal(groups.length, 1)
+  assert.equal(groups[0].label, 'brandnew:thing', '未知 scope 原值作组名')
+  assert.equal(groups[0].actions[0].value, 'brandnew:thing:do')
+  assert.equal(groups[0].actions[0].label, '', '未知动作不带说明')
+})
+
+check('groupVocabulary：空输入 -> []（词汇表加载失败时表单不崩）', () => {
+  assert.deepEqual(groupVocabulary([]), [])
 })
 
 // ===========================================================================

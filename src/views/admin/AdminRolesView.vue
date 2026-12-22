@@ -1,10 +1,13 @@
 <script setup lang="ts">
 // §7.2 平台角色 / §7.3 组件角色：角色表与写法不同的两类授予点。
-// 平台角色权限点用自由文本，组件角色用勾选（hub 按字面量校验，拼错即静默 403）。
-import { onMounted, reactive, ref } from 'vue'
+// 两类都用勾选：候选集来自 hub 词汇表（平台角色）/ 组件子集（组件角色），不再让
+// 用户手输动作字面量——hub 按字面量校验，手输拼错即 400 / 静默 403（console#6）。
+import { computed, onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
-import { permissionApi, type ComponentRole, type PlatformRole } from '@/api/permission'
-import { COMPONENT_ROLE_ACTION_GROUPS, isBuiltinRole, parseActions } from '@/utils/permission'
+import { permissionApi, type ActionVocabularyItem, type ComponentRole, type PlatformRole } from '@/api/permission'
+import {
+  COMPONENT_ROLE_ACTION_GROUPS, groupVocabulary, isBuiltinRole,
+} from '@/utils/permission'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
@@ -14,9 +17,31 @@ const loading = ref(true)
 
 async function loadRoles() { roles.value = await permissionApi.platformRoles.list() }
 async function loadComponentRoles() { componentRoles.value = await permissionApi.componentRoles.list() }
+
+// 平台角色候选集：hub 词汇表（真源）。加载失败时为空数组——表单会显示「词汇表
+// 不可用」而不是退化回手输，否则又是一条绕过校验的路径。
+const vocabulary = ref<ActionVocabularyItem[]>([])
+const vocabularyError = ref('')
+async function loadVocabulary() {
+  vocabularyError.value = ''
+  try {
+    vocabulary.value = await permissionApi.actionVocabulary()
+  } catch (e) {
+    vocabulary.value = []
+    vocabularyError.value = apiErrorMessage(e)
+  }
+}
+const platformActionGroups = computed(() => groupVocabulary(vocabulary.value))
+// 已选但不在词汇表里的动作：hub 对 `svc:res:*` 这类 scoped wildcard 也放行，词汇表只列
+// 精确动作；编辑老角色时这些项必须可见、可移除，否则保存一次就把它们静默丢掉。
+const extraActions = computed(() => {
+  const known = new Set(vocabulary.value.map((v) => v.action))
+  return roleForm.actions.filter((a) => !known.has(a))
+})
+
 onMounted(async () => {
   try {
-    await Promise.all([loadRoles(), loadComponentRoles()])
+    await Promise.all([loadRoles(), loadComponentRoles(), loadVocabulary()])
   } finally {
     loading.value = false
   }
@@ -26,12 +51,14 @@ onMounted(async () => {
 const roleModal = ref(false)
 const roleSaving = ref(false)
 const roleEditId = ref<string | null>(null)
-const roleForm = reactive({ name: '', description: '', actionsText: '' })
+const roleForm = reactive<{ name: string; description: string; actions: string[] }>({
+  name: '', description: '', actions: [],
+})
 function openCreateRole() {
   roleEditId.value = null
   roleForm.name = ''
   roleForm.description = ''
-  roleForm.actionsText = ''
+  roleForm.actions = []
   roleModal.value = true
 }
 function openEditRole(r: PlatformRole) {
@@ -39,16 +66,24 @@ function openEditRole(r: PlatformRole) {
   roleEditId.value = r.id
   roleForm.name = r.name
   roleForm.description = r.description ?? ''
-  roleForm.actionsText = (r.actions ?? []).join('\n')
+  // 已有动作全部回显（包括词汇表之外的：老数据 / 通配形式），不因为词汇表没列就丢掉。
+  roleForm.actions = [...(r.actions ?? [])]
   roleModal.value = true
+}
+function togglePlatformAction(action: string, checked: boolean) {
+  const set = new Set(roleForm.actions)
+  if (checked) set.add(action)
+  else set.delete(action)
+  roleForm.actions = [...set]
 }
 async function saveRole() {
   if (!roleForm.name.trim()) { showToast('请填写角色名', 'error'); return }
+  if (roleForm.actions.length === 0) { showToast('请至少勾选一个权限点', 'error'); return }
   roleSaving.value = true
   try {
     const payload = {
       name: roleForm.name.trim(), description: roleForm.description.trim(),
-      actions: parseActions(roleForm.actionsText),
+      actions: roleForm.actions,
     }
     if (roleEditId.value) await permissionApi.platformRoles.update(roleEditId.value, payload)
     else await permissionApi.platformRoles.create(payload)
@@ -197,8 +232,26 @@ async function deleteCompRole(r: ComponentRole) {
       <div class="field"><label>角色名</label><input v-model="roleForm.name" class="input" type="text" placeholder="如 admin" /></div>
       <div class="field"><label>描述</label><input v-model="roleForm.description" class="input" type="text" placeholder="可选" /></div>
       <div class="field">
-        <label>权限点（每行 / 逗号分隔）</label>
-        <textarea v-model="roleForm.actionsText" class="input" rows="4" placeholder="platform:role:create&#10;platform:role:bind"></textarea>
+        <label>权限点（勾选）</label>
+        <div v-if="vocabularyError" class="muted">动作词汇表加载失败：{{ vocabularyError }}（请刷新重试）</div>
+        <div v-else-if="platformActionGroups.length === 0" class="muted">动作词汇表为空</div>
+        <div v-else class="action-groups">
+          <div v-for="g in platformActionGroups" :key="g.label" class="action-group">
+            <div class="action-group-title">{{ g.label }}</div>
+            <label v-for="a in g.actions" :key="a.value" class="action-check">
+              <input type="checkbox" :value="a.value" :checked="roleForm.actions.includes(a.value)" @change="togglePlatformAction(a.value, ($event.target as HTMLInputElement).checked)" />
+              <span><code>{{ a.value }}</code><span v-if="a.label" class="muted"> · {{ a.label }}</span></span>
+            </label>
+          </div>
+        </div>
+        <!-- 词汇表之外的已选动作（老数据 / 通配形式 `svc:res:*`）：只读列出，可单独移除，不提供新增入口。 -->
+        <div v-if="extraActions.length" class="action-group" style="margin-top: 8px">
+          <div class="action-group-title">词汇表之外的已选项</div>
+          <label v-for="a in extraActions" :key="a" class="action-check">
+            <input type="checkbox" :checked="true" @change="togglePlatformAction(a, false)" />
+            <span><code>{{ a }}</code><span class="muted"> · 不在当前词汇表内</span></span>
+          </label>
+        </div>
       </div>
       <template #foot>
         <button class="btn btn-pearl" @click="roleModal = false">取消</button>

@@ -150,6 +150,82 @@ export function collectActions(groups: ActionGroup[]): string[] {
   return out
 }
 
+// 平台角色表单的候选集**从 hub 词汇表派生**，不手写副本：hub 新增动作时表单自动
+// 出现它，而不是继续展示一份过时的硬编码列表（console#6 的根因）。
+//
+// 本地表只提供展示信息（中文组名 / 动作说明），不决定「什么可选」：
+//   - scopeLabel：scope（`svc:res`）→ 分组标题；表里没有的 scope 原值显示。
+//   - actionLabel：动作 → 中文说明；表里没有的动作不显示说明，但仍可选。
+const PLATFORM_SCOPE_LABELS: Record<string, string> = {
+  'component:component': '组件',
+  'pipeline:pipeline': '流水线',
+  'pipeline:approval': '审批',
+  'config:config': '配置',
+  'artifact:artifact': '制品',
+  'console:overview': '页面 · 总览',
+  'console:servicetree': '页面 · 服务树',
+  'console:settings': '页面 · 设置',
+  'org:org': '组织',
+  'iam:user': '用户与角色',
+  'ops:ops': '平台运维',
+  'environment:environment': '环境',
+}
+
+const PLATFORM_ACTION_LABELS: Record<string, string> = {
+  'component:component:read': '查看',
+  'component:component:update': '编辑',
+  'component:component:delete': '删除',
+  'component:component:create': '创建',
+  'component:component:manage': '管理（全权）',
+  'pipeline:pipeline:read': '查看',
+  'pipeline:pipeline:trigger': '触发',
+  'pipeline:pipeline:create': '创建',
+  'pipeline:pipeline:update': '编辑',
+  'pipeline:pipeline:delete': '删除',
+  'pipeline:approval:approve': '审批运行',
+  'config:config:read': '查看',
+  'config:config:update': '编辑',
+  'artifact:artifact:read': '查看',
+  'artifact:artifact:download': '下载',
+  'console:overview:view': '查看',
+  'console:servicetree:view': '查看',
+  'console:settings:view': '查看',
+  'org:org:manage': '管理组织',
+  'iam:user:manage': '管理用户与角色',
+  'ops:ops:manage': '平台运维操作',
+  'environment:environment:create': '接入环境',
+}
+
+export interface ActionVocabularyItemInput {
+  action: string
+  scope: string
+}
+
+export function scopeLabelOf(scope: string): string {
+  return PLATFORM_SCOPE_LABELS[scope] ?? scope
+}
+
+export function actionLabelOf(action: string): string {
+  return PLATFORM_ACTION_LABELS[action] ?? ''
+}
+
+// groupVocabulary 按 scope 分组并保持 hub 给出的字母序，分组内动作按原序。
+// 纯函数：输入来自 API，输出直接喂给模板的 v-for。
+export function groupVocabulary(items: readonly ActionVocabularyItemInput[]): ActionGroup[] {
+  const groups: ActionGroup[] = []
+  const index = new Map<string, ActionGroup>()
+  for (const it of items) {
+    let g = index.get(it.scope)
+    if (!g) {
+      g = { label: scopeLabelOf(it.scope), actions: [] }
+      index.set(it.scope, g)
+      groups.push(g)
+    }
+    g.actions.push({ value: it.action, label: actionLabelOf(it.action) })
+  }
+  return groups
+}
+
 // 三类系统默认实体不可删的判定，与 hub 侧 service 层守卫一一对应：
 // hub 用 models.DefaultOrg().Slug / builtinAdminGroup / bootstrap 绑定主体判定，
 // 这里用同一组常量在列表数据上置灰删除按钮。hub 拦截是权威，此处只避免下发

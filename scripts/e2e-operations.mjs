@@ -178,8 +178,8 @@ async function main() {
   await ui.clickText('＋ 新建角色', 'button')
   await ui.sleep(300)
   const roleFilled = await ui.fill('input.input[placeholder*="admin"]', roleName)
-  // hub 契约 validActions：actions 必须是非空字符串数组，空数组返回 400。UI 表单可留空提交，用例须按契约填合法权限点。
-  await ui.fill('textarea.input[placeholder*="platform:role"]', 'platform:role:create')
+  // 权限点改为勾选（候选集来自 hub 词汇表）。勾一个确定存在的动作：component:component:read。
+  const roleChecked = await ui.evalJs(`(()=>{const m=[...document.querySelectorAll('.modal')].find(x=>x.offsetParent!==null&&(x.textContent||'').includes('角色名'));const cb=m&&[...m.querySelectorAll('input[type=checkbox]')].find(x=>x.value==='component:component:read');if(!cb)return false;cb.click();return true})()`)
   await ui.sleep(300) // 等 Vue v-model 同步 roleForm.name，否则点击保存时仍是空值被校验拦下
   // 精确定位新建角色 Modal 内的保存按钮（页面上可能有多个"保存"）。
   const roleSaved = await ui.evalJs(`(()=>{const m=[...document.querySelectorAll('.modal')].find(x=>x.offsetParent!==null&&(x.textContent||'').includes('角色名'));const b=m&&[...m.querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='保存'&&!x.disabled);if(!b)return false;b.click();return true})()`)
@@ -192,14 +192,14 @@ async function main() {
   const roleUrl = await ui.evalJs('location.href')
   // run() 判据求值前会清空 apiLog，诊断证据必须在 run 之前取，否则永远是空数组。
   const roleInputVal = await ui.evalJs(`(()=>{const i=[...document.querySelectorAll('input.input')].find(x=>x.offsetParent!==null&&(x.placeholder||'').includes('admin'));return i?i.value:'<no-input>'})()`)
-  const roleToast = roleProbeText.includes('请填写角色名') ? 'VALIDATION' : roleProbeText.includes('已创建角色') ? 'CREATED' : roleProbeText.includes('创建失败') ? 'ERR' : 'none'
-  ui.say(`  DIAG OP-19 url=${roleUrl} filled=${roleFilled} saved=${roleSaved} inputVal=${roleInputVal} modalOpen=${roleModalStillOpen} toast=${roleToast} req=${JSON.stringify(roleReq)} apiCount=${ui.apiLog.length}`)
+  const roleToast = roleProbeText.includes('请填写角色名') ? 'VALIDATION' : roleProbeText.includes('请至少勾选') ? 'NO_ACTION' : roleProbeText.includes('已创建角色') ? 'CREATED' : roleProbeText.includes('创建失败') ? 'ERR' : 'none'
+  ui.say(`  DIAG OP-19 url=${roleUrl} filled=${roleFilled} checked=${roleChecked} saved=${roleSaved} inputVal=${roleInputVal} modalOpen=${roleModalStillOpen} toast=${roleToast} req=${JSON.stringify(roleReq)} apiCount=${ui.apiLog.length}`)
   await ui.run('OP-19', '建平台角色（platform_roles 落库）', () => ({
     requestOk: !!roleReq && roleReq.status >= 200 && roleReq.status < 400,
     backendChanged: roleAfter.length > 0,
-    uiReflected: roleTab && roleFilled && roleText.includes(roleName),
+    uiReflected: roleTab && roleFilled && roleChecked && roleText.includes(roleName),
     before: { count: roleBefore }, after: { rows: roleAfter },
-    request: roleReq, probe: { roleName, roleFilled, roleSaved, roleModalStillOpen, toast: roleToast, url: roleUrl, inputVal: roleInputVal, apiCount: ui.apiLog.length },
+    request: roleReq, probe: { roleName, roleFilled, roleChecked, roleSaved, roleModalStillOpen, toast: roleToast, url: roleUrl, inputVal: roleInputVal, apiCount: ui.apiLog.length },
   }))
 
   // OP-31 变更窗口：platform_settings 落库 + 表单回填

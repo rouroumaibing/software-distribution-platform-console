@@ -105,6 +105,13 @@ export interface ComponentRoleBinding {
   grantedAt: string
 }
 
+// GET /permissions/actions 的一行：hub 校验器放行的一个动作 + 它所属 scope。
+export interface ActionVocabularyItem {
+  action: string
+  scope: string
+  wildcard: boolean
+}
+
 // §7.2 平台级角色（C-10 `/platform-roles`）：内置 admin 等 + 组织自定义。
 // 这是平台级授权的权威角色表，取代了 V1 单一 `roles` 表。
 export interface PlatformRole {
@@ -168,6 +175,10 @@ export const permissionApi = {
     ...createCrud<PlatformRole>('/platform-roles'),
     list: () => http.get<Envelope<PlatformRole[]>>('/platform-roles').then(unwrapEnvelope),
   },
+  // 动作词汇表：角色校验器真正放行的集合（hub KnownActions 派生）。角色表单的候选
+  // 集必须从这里来——手写一份副本的后果见 console#6（placeholder 引用了不存在的动作）。
+  actionVocabulary: () =>
+    http.get<Envelope<ActionVocabularyItem[]>>('/permissions/actions').then(unwrapEnvelope),
 
   // 平台级绑定：只有 GET/POST/DELETE（改角色 = 删后重建，handler 无 Update）。
   platformBindings: {
