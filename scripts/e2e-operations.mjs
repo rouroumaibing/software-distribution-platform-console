@@ -172,6 +172,9 @@ async function main() {
   const roleName = 'e2e-op-role-' + Date.now()
   const roleBefore = ui.pg(`select count(*) from platform_roles where name='${roleName}'`)[0]
   await ui.nav('/admin/permissions')
+  // /admin/permissions 是五页签壳（users/groups/orgs/bindings/roles），AdminRolesView 只在 roles 页签挂载。
+  const roleTab = await ui.clickText('角色管理')
+  await ui.sleep(300)
   await ui.clickText('＋ 新建角色', 'button')
   await ui.sleep(300)
   const roleFilled = await ui.fill('input.input[placeholder*="admin"]', roleName)
@@ -194,7 +197,7 @@ async function main() {
   await ui.run('OP-19', '建平台角色（platform_roles 落库）', () => ({
     requestOk: !!roleReq && roleReq.status >= 200 && roleReq.status < 400,
     backendChanged: roleAfter.length > 0,
-    uiReflected: roleFilled && roleText.includes(roleName),
+    uiReflected: roleTab && roleFilled && roleText.includes(roleName),
     before: { count: roleBefore }, after: { rows: roleAfter },
     request: roleReq, probe: { roleName, roleFilled, roleSaved, roleModalStillOpen, toast: roleToast, url: roleUrl, inputVal: roleInputVal, apiCount: ui.apiLog.length },
   }))
