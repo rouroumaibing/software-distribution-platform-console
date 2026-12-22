@@ -5,11 +5,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import Modal from '@/components/Modal.vue'
 import ConfigVersionDrawer from '@/components/ConfigVersionDrawer.vue'
-import { envConfigApi, type EffectiveConfig } from '@/api/envconfig'
+import { envConfigApi, type EffectiveConfig, type SecretRef } from '@/api/envconfig'
 import { environmentApi, type Environment } from '@/api/environment'
 import { showToast } from '@/utils/toast'
 import {
-  buildRows, inputOf, rowsToOverrides,
+  buildRows, inputOf, rowsToOverrides, validateSecretRef,
   type ScalarKind, type ValueRow, type ValuesDoc,
 } from '@/utils/valuesdoc'
 import { exportOverrides, parseValuesYAML } from '@/utils/valuesio'
@@ -154,6 +154,41 @@ function confirmAdd() {
   addOpen.value = false
 }
 
+// ---------- 引用 Secret（本地暂存，随「保存」一并提交 secretRefs） ----------
+const refOpen = ref(false)
+const refForm = ref({ path: '', ref: '', secret: '', key: '' })
+
+function openRef() {
+  refForm.value = { path: '', ref: '', secret: '', key: '' }
+  refOpen.value = true
+}
+
+function confirmRef() {
+  const f = refForm.value
+  const overridePaths = rows.value.filter((r) => !r.isSecret).map((r) => r.path)
+  const secretPaths = rows.value.filter((r) => r.isSecret).map((r) => r.path)
+  // inputs 里暂存但还没进 rows 的「新增键」也属于 override，一并纳入互斥检查。
+  const staged = Object.keys(inputs.value).filter((p) => inputs.value[p]?.trim() !== '')
+  const err = validateSecretRef(f, new Set([...overridePaths, ...staged]), secretPaths)
+  if (err) {
+    showToast(err, 'error')
+    return
+  }
+  const p = f.path.trim()
+  const refs: Record<string, SecretRef> = { ...(config.value?.secretRefs ?? {}) }
+  refs[p] = { ref: f.ref.trim(), secret: f.secret.trim(), key: f.key.trim() }
+  config.value = { ...config.value!, secretRefs: refs }
+  // 该键从现在起走 secretRefs：清掉可能的暂存输入，避免 rowsToOverrides 把它写回 overrides。
+  const nextInputs = { ...inputs.value }
+  const nextKinds = { ...kinds.value }
+  delete nextInputs[p]
+  delete nextKinds[p]
+  inputs.value = nextInputs
+  kinds.value = nextKinds
+  dirty.value = true
+  refOpen.value = false
+}
+
 // ---------- 导入 / 导出 ----------
 const importOpen = ref(false)
 const importText = ref('')
@@ -208,7 +243,7 @@ async function onRollback(v: number) {
   }
 }
 
-// ---------- secret 引用移除（本轮只展示 + 移除，不新增） ----------
+// ---------- secret 引用移除（立即保存，与「移除引用」链接的即时反馈一致） ----------
 async function removeSecretRef(path: string) {
   if (!config.value || !envId.value) return
   const refs = { ...config.value.secretRefs }
@@ -246,6 +281,7 @@ const fmt = (v: unknown) => (v === undefined ? '—' : Array.isArray(v) ? v.join
       <button class="btn btn-pearl" :disabled="!config" @click="doExport">导出</button>
       <button class="btn btn-pearl" title="版本历史 + diff + 载入旧版" @click="cvOpen = true">⟳ 版本历史</button>
       <button class="btn btn-pearl" @click="openAdd">＋ 新增键</button>
+      <button class="btn btn-pearl" @click="openRef">＋ 引用 Secret</button>
       <button class="btn btn-primary" :disabled="!dirty || saving || !envId" @click="save()">保存</button>
     </div>
 
@@ -348,6 +384,33 @@ const fmt = (v: unknown) => (v === undefined ? '—' : Array.isArray(v) ? v.join
       <template #foot>
         <button class="btn btn-pearl" @click="addOpen = false">取消</button>
         <button class="btn btn-primary" @click="confirmAdd">加入键表</button>
+      </template>
+    </Modal>
+
+    <Modal :open="refOpen" title="引用 Secret" @close="refOpen = false">
+      <div class="field">
+        <label>键路径（点分隔，如 image.tag）</label>
+        <input v-model="refForm.path" class="input mono" placeholder="image.tag" />
+      </div>
+      <div class="field">
+        <label>凭据引用名（ref）</label>
+        <input v-model="refForm.ref" class="input mono" placeholder="target-credential" />
+        <small class="hint">hub 凭据的引用名；与 secret / key 一起写入 secretRefs。</small>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label>Secret 名（目标集群）</label>
+          <input v-model="refForm.secret" class="input mono" placeholder="my-app-secret" />
+        </div>
+        <div class="field">
+          <label>Secret 键</label>
+          <input v-model="refForm.key" class="input mono" placeholder="password" />
+        </div>
+      </div>
+      <small class="hint">同一键不能同时有覆盖值；加入后以 🔒 行呈现，随「保存」一并提交。</small>
+      <template #foot>
+        <button class="btn btn-pearl" @click="refOpen = false">取消</button>
+        <button class="btn btn-primary" @click="confirmRef">加入键表</button>
       </template>
     </Modal>
 

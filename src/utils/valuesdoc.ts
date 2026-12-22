@@ -170,3 +170,46 @@ export function rowsToOverrides(rows: ValueRow[], inputs: Record<string, string>
   }
   return doc
 }
+
+/** 与「新增键」对话框共用的键路径规则：点分隔，不含空格，无空段。 */
+export function isValidKeyPath(p: string): boolean {
+  return p !== '' && !/\s/.test(p) && !p.startsWith('.') && !p.endsWith('.') && !p.includes('..')
+}
+
+/** Kubernetes Secret 名（DNS-1123 subdomain）：小写字母数字、'-' 或 '.'，首尾字母数字，≤253。 */
+export function isValidSecretName(s: string): boolean {
+  return /^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/.test(s) && s.length <= 253
+}
+
+/** Kubernetes Secret 键（DNS-1123 label 的子集 + 允许 '.'、'-'、'_'）：≤253，首尾字母数字。 */
+export function isValidSecretKey(s: string): boolean {
+  return s.length <= 253 && /^[A-Za-z0-9](?:[-._a-zA-Z0-9]*[A-Za-z0-9])?$/.test(s)
+}
+
+export interface SecretRefInput {
+  path: string
+  ref: string
+  secret: string
+  key: string
+}
+
+/**
+ * 校验「引用 Secret」表单。返回错误文案；null = 合法。
+ *
+ * 互斥：同一键不能既是 override 又是 secretRef。`existingPaths` 是当前键表中
+ * 非 secret 的行路径，`existingSecretPaths` 是已为 secret 的行路径。
+ */
+export function validateSecretRef(
+  input: SecretRefInput,
+  existingOverridePaths: Iterable<string>,
+  existingSecretPaths: Iterable<string>,
+): string | null {
+  const p = input.path.trim()
+  if (!isValidKeyPath(p)) return '键路径不合法（点分隔，不含空格）'
+  if (input.ref.trim() === '') return '凭据引用名（ref）不能为空'
+  if (!isValidSecretName(input.secret.trim())) return 'Secret 名不合法（DNS-1123：小写字母数字、- 或 .）'
+  if (!isValidSecretKey(input.key.trim())) return 'Secret 键不合法（字母数字、- . _）'
+  if ([...existingSecretPaths].includes(p)) return '该键已是 secret 引用，请先移除再重新引用'
+  if ([...existingOverridePaths].includes(p)) return '该键已有覆盖值，secret 引用与覆盖互斥；请先清除覆盖'
+  return null
+}

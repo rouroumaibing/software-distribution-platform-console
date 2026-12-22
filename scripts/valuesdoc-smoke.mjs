@@ -9,9 +9,12 @@ import {
   coerceInput,
   flattenLeaves,
   inputOf,
+  isValidSecretKey,
+  isValidSecretName,
   kindOf,
   rowsToOverrides,
   setPath,
+  validateSecretRef,
 } from '../src/utils/valuesdoc.ts'
 
 let checks = 0
@@ -166,6 +169,61 @@ check('e2e 类型安全：chart replicas=1(number) + 输入 "3" → overrides.re
   const doc = rowsToOverrides(rows, { replicas: '3' }, {})
   assert.deepEqual(doc, { replicas: 3 })
   assert.equal(typeof doc.replicas, 'number')
+})
+
+// ---------- secretRef 新增入口（console#7 A 方案） ----------
+check('isValidSecretName: DNS-1123 subdomain 规则', () => {
+  assert.equal(isValidSecretName('my-app-secret'), true)
+  assert.equal(isValidSecretName('my.app.v1'), true)
+  assert.equal(isValidSecretName('a'), true)
+  assert.equal(isValidSecretName('My-App'), false, '大写不合法')
+  assert.equal(isValidSecretName('-lead'), false, '首字符须字母数字')
+  assert.equal(isValidSecretName('trail-'), false, '尾字符须字母数字')
+  assert.equal(isValidSecretName('with_underscore'), false, '下划线不合法')
+  assert.equal(isValidSecretName(''), false)
+  assert.equal(isValidSecretName('a'.repeat(254)), false, '>253')
+})
+
+check('isValidSecretKey: 允许 - . _，首尾字母数字', () => {
+  assert.equal(isValidSecretKey('password'), true)
+  assert.equal(isValidSecretKey('tls.crt'), true)
+  assert.equal(isValidSecretKey('my_key-1'), true)
+  assert.equal(isValidSecretKey('a'), true)
+  assert.equal(isValidSecretKey('.hidden'), false)
+  assert.equal(isValidSecretKey(''), false)
+  assert.equal(isValidSecretKey('has space'), false)
+})
+
+check('validateSecretRef: 合法输入返回 null', () => {
+  const ok = validateSecretRef({ path: 'db.password', ref: 'prod-kc', secret: 'db-secret', key: 'password' }, [], [])
+  assert.equal(ok, null)
+})
+
+check('validateSecretRef: 四字段各自为空 / 非法都报错', () => {
+  const base = { path: 'db.password', ref: 'r', secret: 's', key: 'k' }
+  assert.match(validateSecretRef({ ...base, path: 'a..b' }, [], []), /键路径/)
+  assert.match(validateSecretRef({ ...base, ref: '  ' }, [], []), /ref/)
+  assert.match(validateSecretRef({ ...base, secret: 'Bad_Name' }, [], []), /DNS-1123/)
+  assert.match(validateSecretRef({ ...base, key: '.x' }, [], []), /Secret 键/)
+})
+
+check('validateSecretRef: 与 override 互斥——已有覆盖值的键不能变 secretRef', () => {
+  const err = validateSecretRef({ path: 'replicas', ref: 'r', secret: 's', key: 'k' }, ['replicas'], [])
+  assert.match(err, /互斥/)
+})
+
+check('validateSecretRef: 已是 secret 的键拒绝重复引用', () => {
+  const err = validateSecretRef({ path: 'db.password', ref: 'r', secret: 's', key: 'k' }, [], ['db.password'])
+  assert.match(err, /已是 secret/)
+})
+
+check('e2e 互斥：secretRef 键即使 inputs 里有暂存值，也不进 overrides', () => {
+  const rows = buildRows({}, { other: 'x' }, { 'db.password': { ref: 'r', secret: 's', key: 'k' } }, {})
+  // ConfigTab.confirmRef 在把键标为 secret 时会 delete inputs[p]；这里验证 delete 后的结果。
+  const inputs = { other: 'y' }
+  const doc = rowsToOverrides(rows, inputs, {})
+  assert.deepEqual(doc, { other: 'y' })
+  assert.equal('db.password' in flattenLeaves(doc), false)
 })
 
 console.log(`valuesdoc smoke PASS (${checks} checks)`)
