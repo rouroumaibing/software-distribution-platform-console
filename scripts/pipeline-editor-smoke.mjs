@@ -196,28 +196,24 @@ check('端点：有 id 走 PUT、无 id 走 POST（§7.4 请求体预览要标�
   assert.equal(post.url, '/api/v1/pipelines')
 })
 
-check('展开序列与 [保存] 的实现一一对应（元信息 → 阶段临时序号 ×n → 各阶段目标序号 → 子任务重排）', () => {
-  const calls = expandPipelineCalls('pid-1', BODY, ['st-1'])
-  assert.ok(calls[0].startsWith('PUT    /api/v1/pipelines/pid-1'), `首行应为元信息 PUT，实际 ${calls[0]}`)
-  // 第二行 = 第一轮：全部阶段写临时序号（含 executionMode），避开活跃行唯一索引中间态
-  assert.ok(calls[1].includes('/api/v1/stages/:id  × 1'), `第二行应为阶段临时序号批量 PUT，实际 ${calls[1]}`)
-  assert.ok(calls[1].includes('executionMode'), '临时序号行须带 executionMode')
-  assert.ok(calls[1].includes('101'), '临时序号应从 n+100 起（1 个阶段 → 101）')
-  // 第三行 = 第二轮：该阶段的目标序号
-  assert.ok(calls[2].includes('/api/v1/stages/st-1'), `第三行应为阶段目标序号 PUT，实际 ${calls[2]}`)
-  assert.ok(calls[2].includes('sequence=1'), '目标序号行须带 sequence')
-  assert.ok(!calls[2].includes('executionMode='), '目标序号行不再重复 executionMode')
-  assert.ok(calls[3].includes('× 1'), `子任务行须带条数，实际 ${calls[3]}`)
-  assert.equal(calls.length, 4)
+check('展开序列与 [保存] 的实现一一对应（元信息 → 阶段顺序单事务 → 子任务重排）', () => {
+  const calls = expandPipelineCalls('pid-1', BODY)
+  assert.ok(calls[0].startsWith('PUT    /api/v1/pipelines/pid-1    '), `首行应为元信息 PUT，实际 ${calls[0]}`)
+  // 第二行 = 阶段顺序表，经 PUT /pipelines/:id/stages 一次提交（hub 单事务）
+  assert.ok(calls[1].includes('/api/v1/pipelines/pid-1/stages'), `第二行应为阶段顺序批量 PUT，实际 ${calls[1]}`)
+  assert.ok(calls[1].includes('executionMode'), '顺序行须带 executionMode')
+  assert.ok(calls[1].includes('单事务'), '顺序行须说明是单事务')
+  assert.ok(!calls.some((c) => c.includes('/api/v1/stages/st-1')), '不应再出现逐行 PUT /stages/:id')
+  assert.ok(calls[2].includes('× 1'), `子任务行须带条数，实际 ${calls[2]}`)
+  assert.equal(calls.length, 3)
 })
 
 check('展开序列：空阶段不产生子任务行（不留空占位）', () => {
   const body = { ...BODY, stages: [{ name: '空阶段', sequence: 1, executionMode: 'serial', tasks: [] }] }
-  const calls = expandPipelineCalls('pid-1', body, ['st-9'])
-  assert.equal(calls.length, 3)
-  assert.ok(calls[1].includes('executionMode'), '临时序号行承载 executionMode')
-  assert.ok(calls[2].includes('sequence=1'))
-  assert.ok(!calls[2].includes('×'), '空阶段不应有子任务行')
+  const calls = expandPipelineCalls('pid-1', body)
+  assert.equal(calls.length, 2)
+  assert.ok(calls[1].includes('executionMode'), '顺序行承载 executionMode')
+  assert.ok(!calls[1].includes('×'), '空阶段不应有子任务行')
 })
 
 check('YAML 标量：需要引号的一律引号化（防被解析成别的类型）', () => {
@@ -416,7 +412,9 @@ check('子任务的建 / 改在 TaskFormDrawer（编辑器只负责顺序与模�
 check('阶段头 executionMode 开关确实落库（不是装饰控件）', () => {
   const src = read('../src/views/PipelineEditorView.vue')
   assert.ok(src.includes('toggleMode'), '缺少模式切换')
-  assert.ok(src.includes('updateStage'), '模式切换未落库 —— 会变成刷新即失效的装饰控件')
+  // 模式随 [保存] 的阶段顺序表一并提交（PUT /pipelines/:id/stages 的 executionMode 字段）。
+  assert.ok(src.includes('reorderStages'), '模式切换未落库 —— 会变成刷新即失效的装饰控件')
+  assert.ok(/executionMode:\s*modeOf\(/.test(src), 'reorder 请求须携带 executionMode')
 })
 
 check('预览面板如实告知用户编排会分步提交（非一次完成）', () => {

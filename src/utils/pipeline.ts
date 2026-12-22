@@ -230,14 +230,12 @@ export function buildPipelineRequest(
  * 本编辑器里结构性增删（建 / 删阶段、建 / 删 / 改子任务）都是**即时落库**的，
  * `[保存]` 只冲刷三类局部改动，故展开序列与之严格一一对应：
  *   ① 流水线元信息 → `PUT /pipelines/:id`
- *   ② 阶段 sequence 两阶段写 → `PUT /stages/:id`（2n 次：先全部写临时序号避开活跃行
- *      唯一索引的中间态，再写目标序号；executionMode 随第一轮一并落）
+ *   ② 阶段顺序 + executionMode → `PUT /pipelines/:id/stages`（1 次：整份顺序表单事务落库）
  *   ③ 每个阶段内子任务的 `displayOrder` → `PUT /tasks/:id`（Σ 子任务数次）
  */
 export function expandPipelineCalls(
   pipelineId: string,
   body: PipelineRequestBody,
-  stageIds: readonly string[],
 ): string[] {
   const lines: string[] = [
     `PUT    /api/v1/pipelines/${pipelineId}    （元信息：name / kind / description` +
@@ -245,16 +243,12 @@ export function expandPipelineCalls(
   ]
   const n = body.stages.length
   if (n > 0) {
-    lines.push(`PUT    /api/v1/stages/:id  × ${n}    （全部阶段先写临时序号 ${n + 100}–${n + 100 + n - 1} · executionMode，避开唯一索引中间态）`)
+    lines.push(`PUT    /api/v1/pipelines/${pipelineId}/stages    （${n} 个阶段的顺序 + executionMode，单事务）`)
   }
-  body.stages.forEach((st, i) => {
-    const sid = stageIds[i] ?? '<stageId>'
-    lines.push(
-      `PUT    /api/v1/stages/${sid}    （「${st.name}」sequence=${st.sequence}）`,
-    )
+  body.stages.forEach((st) => {
     if (st.tasks.length > 0) {
       lines.push(
-        `PUT    /api/v1/tasks/:id  × ${st.tasks.length}    （子任务 displayOrder 重排）`,
+        `PUT    /api/v1/tasks/:id  × ${st.tasks.length}    （「${st.name}」子任务 displayOrder 重排）`,
       )
     }
   })

@@ -35,6 +35,13 @@ export interface PipelineStage {
   executionMode: StageExecutionMode
 }
 
+// PUT /pipelines/:id/stages 的一行：阶段终态位置 + 可选的执行模式。
+export interface StageMove {
+  id: string
+  sequence: number
+  executionMode?: StageExecutionMode
+}
+
 // Release 配置：声明式施加一个软件单元，chart 与 manifest 二选一。
 // 字段契约：本接口原样存进 pipeline_task_templates.json，触发时由 hub
 // templateToTaskSpec 解进 runner 的 ReleaseSpec，字段名与 runnerapi 严格一致。
@@ -206,6 +213,10 @@ export const pipelineApi = {
     http.get<Envelope<PipelineStage[]>>(`/pipelines/${pipelineId}/stages`).then(unwrapEnvelope),
   updateStage: (id: string, payload: Partial<PipelineStage>) =>
     http.put<Envelope<PipelineStage>>(`/stages/${id}`, payload).then(unwrapEnvelope),
+  // 阶段顺序的唯一写入口：交该流水线全部活跃阶段的终态顺序，hub 单事务落库。
+  // executionMode 可随同一请求一并更新（不传 = 不改）。
+  reorderStages: (pipelineId: string, moves: StageMove[]) =>
+    http.put<Envelope<PipelineStage[]>>(`/pipelines/${pipelineId}/stages`, moves).then(unwrapEnvelope),
   deleteStage: (id: string) => http.delete(`/stages/${id}`),
 
   // ---- task templates ----

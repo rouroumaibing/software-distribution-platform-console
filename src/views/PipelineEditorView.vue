@@ -264,13 +264,7 @@ const requestBody = computed<PipelineRequestBody>(() => ({
 const preview = computed(() => buildPipelineRequest(pipelineId, requestBody.value))
 const previewJson = computed(() => JSON.stringify(preview.value.body, null, 2))
 const previewYaml = computed(() => objToYaml(preview.value.body).replace(/\n+$/, ''))
-const previewCalls = computed(() =>
-  expandPipelineCalls(
-    pipelineId,
-    requestBody.value,
-    stages.value.map((s) => s.id),
-  ),
-)
+const previewCalls = computed(() => expandPipelineCalls(pipelineId, requestBody.value))
 
 function openPreview() {
   previewFmt.value = 'json'
@@ -287,20 +281,17 @@ async function commitSave() {
       description: meta.value.description.trim(),
       params: sanitizeParamDecls(meta.value.params),
     })
-    // ② 阶段：sequence + executionMode。
-    // sequence 在活跃行上有唯一索引（idx_stages_pipeline_seq_active），而保存是逐行 PUT——
-    // 按目标序号直写会在中间态撞索引（把第 3 个移到第 1 时，stage3→1 而 stage1 仍是 1）。
-    // 故分两阶段：先把所有阶段写到一段绝不与目标序号重叠的临时区间，再写目标序号。
-    // 中途失败可重试：重试时阶段 A 会重新覆盖临时值，不会残留半成品序号。
-    const TEMP_BASE = stages.value.length + 100
-    for (let i = 0; i < stages.value.length; i++) {
-      const s = stages.value[i] as PipelineStage
-      await pipelineApi.updateStage(s.id, { sequence: TEMP_BASE + i, executionMode: modeOf(s) })
+    // ② 阶段：sequence + executionMode，经 PUT /pipelines/:id/stages 一次提交。
+    // 顺序是位置属性：把第 3 个移到第 1 个时，逐行 PUT 必然经过「两行同为 1」的中间态
+    // 撞唯一索引；hub 在单事务内完成重排，前端不再需要两阶段写。
+    if (stages.value.length > 0) {
+      await pipelineApi.reorderStages(
+        pipelineId,
+        stages.value.map((s, i) => ({ id: s.id, sequence: i + 1, executionMode: modeOf(s) })),
+      )
     }
-    for (let i = 0; i < stages.value.length; i++) {
-      const s = stages.value[i] as PipelineStage
-      await pipelineApi.updateStage(s.id, { sequence: i + 1 })
-      // ③ 子任务：displayOrder
+    // ③ 子任务：displayOrder
+    for (const s of stages.value) {
       const tasks = tasksByStage.value[s.id] ?? []
       for (let j = 0; j < tasks.length; j++) {
         const t = tasks[j] as PipelineTaskTemplate
