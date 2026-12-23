@@ -10,7 +10,7 @@ const emit = defineEmits<{ close: [] }>()
       <div class="modal" :style="{ width: (width ?? 520) + 'px' }">
         <div class="mh">
           <h3>{{ title }}</h3>
-          <span class="closex" @click="emit('close')">×</span>
+          <span role="button" tabindex="0" class="closex" @click="emit('close')" @keydown.enter="emit('close')">×</span>
         </div>
         <div class="mbody"><slot /></div>
         <div v-if="$slots.foot" class="mfoot"><slot name="foot" /></div>

@@ -299,7 +299,7 @@ const fmt = (v: unknown) => (v === undefined ? '—' : Array.isArray(v) ? v.join
         <span v-if="config.staleKeys?.length" class="cfg-stale">失效覆盖 <b>{{ config.staleKeys.length }}</b></span>
         <span v-if="secretCount">secret 引用 <b>{{ secretCount }}</b></span>
         <span v-if="dirty" class="badge b-warn">有未保存修改</span>
-        <a v-if="dirty" class="link-btn" @click="resetToLoaded">还原</a>
+        <a href="#" v-if="dirty" class="link-btn" @click.prevent="resetToLoaded">还原</a>
         <span v-if="config.comment" class="cfg-comment">备注：{{ config.comment }}</span>
       </div>
       <div v-if="!config.version && !rows.length" class="empty">
@@ -345,8 +345,8 @@ const fmt = (v: unknown) => (v === undefined ? '—' : Array.isArray(v) ? v.join
               <span v-if="r.overrideKind === 'null'" class="badge b-pend" title="显式移除该子树">null（移除）</span>
             </td>
             <td style="white-space: nowrap">
-              <a v-if="r.isSecret" style="color: var(--failed-fg)" @click="removeSecretRef(r.path)">移除引用</a>
-              <a v-else-if="inputs[r.path] !== undefined" @click="clearOverride(r)">清除覆盖</a>
+              <a href="#" v-if="r.isSecret" style="color: var(--failed-fg)" @click.prevent="removeSecretRef(r.path)">移除引用</a>
+              <a href="#" v-else-if="inputs[r.path] !== undefined" @click.prevent="clearOverride(r)">清除覆盖</a>
             </td>
           </tr>
           <tr v-if="!visibleRows.length">

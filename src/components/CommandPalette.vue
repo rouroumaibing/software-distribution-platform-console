@@ -112,14 +112,14 @@ function onKeydown(e: KeyboardEvent) {
           <div v-else-if="status === 'empty'" class="cp-state">{{ hintText }}</div>
 
           <template v-else>
-            <div
+            <div role="button" tabindex="0"
               v-for="(hit, i) in hits"
               :key="searchHitKey(hit)"
               class="cp-row"
               :class="{ on: i === state.active }"
               :data-active="i === state.active"
               @mouseenter="setActive(i)"
-              @click="open(i)"
+              @click="open(i)" @keydown.enter="open(i)"
             >
               <span class="cp-kind">{{ SEARCH_KIND_LABEL[hit.kind] }}</span>
               <span class="cp-name">{{ hit.name }}</span>

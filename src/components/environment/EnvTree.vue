@@ -46,8 +46,8 @@ function toggle(groupId: string) {
 
     <div v-for="g in grouped" :key="g.group.id" class="group">
       <div class="group-head">
-        <span class="chev" :class="{ open: !collapsed[g.group.id] }" @click="toggle(g.group.id)">▸</span>
-        <span class="gname" @click="toggle(g.group.id)">{{ g.group.name }}</span>
+        <span role="button" tabindex="0" class="chev" :class="{ open: !collapsed[g.group.id] }" @click="toggle(g.group.id)" @keydown.enter="toggle(g.group.id)">▸</span>
+        <span role="button" tabindex="0" class="gname" @click="toggle(g.group.id)" @keydown.enter="toggle(g.group.id)">{{ g.group.name }}</span>
         <span class="gcount">{{ g.items.length }}</span>
         <span class="actions">
           <button class="link-btn" title="新建环境到此分组" @click="emit('createEnv', g.group.id)">＋</button>
@@ -60,12 +60,12 @@ function toggle(groupId: string) {
         </span>
       </div>
       <div v-show="!collapsed[g.group.id]" class="group-body">
-        <div
+        <div role="button" tabindex="0"
           v-for="e in g.items"
           :key="e.id"
           class="env-row"
           :class="{ active: e.id === selectedId }"
-          @click="emit('select', e.id)"
+          @click="emit('select', e.id)" @keydown.enter="emit('select', e.id)"
         >
           <span class="dot" :style="{ background: ENV_STATUS_META[e.status].dot }"></span>
           <span class="ename">{{ e.name }}</span>
@@ -78,20 +78,20 @@ function toggle(groupId: string) {
 
     <div class="group">
       <div class="group-head">
-        <span class="chev open" @click="emit('createEnv')">▸</span>
-        <span class="gname" @click="emit('createEnv')">未分组</span>
+        <span role="button" tabindex="0" class="chev open" @click="emit('createEnv')" @keydown.enter="emit('createEnv')">▸</span>
+        <span role="button" tabindex="0" class="gname" @click="emit('createEnv')" @keydown.enter="emit('createEnv')">未分组</span>
         <span class="gcount">{{ ungrouped.length }}</span>
         <span class="actions">
           <button class="link-btn" title="新建环境" @click="emit('createEnv')">＋</button>
         </span>
       </div>
       <div class="group-body">
-        <div
+        <div role="button" tabindex="0"
           v-for="e in ungrouped"
           :key="e.id"
           class="env-row"
           :class="{ active: e.id === selectedId }"
-          @click="emit('select', e.id)"
+          @click="emit('select', e.id)" @keydown.enter="emit('select', e.id)"
         >
           <span class="dot" :style="{ background: ENV_STATUS_META[e.status].dot }"></span>
           <span class="ename">{{ e.name }}</span>

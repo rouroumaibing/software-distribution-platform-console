@@ -96,10 +96,10 @@ async function confirmDelete() {
             <td class="mono">{{ o.slug }}</td>
             <td class="mono">{{ new Date(o.createdAt).toLocaleString('zh-CN', { hour12: false }) }}</td>
             <td>
-              <a
+              <a href="#"
                 v-if="!isDefaultOrg(o)"
                 style="color: var(--failed-fg)"
-                @click="openDelete(o)"
+                @click.prevent="openDelete(o)"
               >删除</a>
               <a
                 v-else

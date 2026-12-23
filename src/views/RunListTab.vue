@@ -71,11 +71,11 @@ function duration(r: PipelineRun) {
           <tr><th>运行</th><th>目标</th><th>触发人</th><th>状态</th><th>耗时</th><th>开始时间</th><th></th></tr>
         </thead>
         <tbody>
-          <tr
+          <tr tabindex="0"
             v-for="r in runs"
             :key="r.id"
             style="cursor: pointer"
-            @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)"
+            @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)" @keydown.enter="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)"
           >
             <td class="mono">{{ r.crName || r.id.slice(0, 8) }}</td>
             <td class="mono">{{ r.targetId?.slice(0, 8) || '—' }}</td>

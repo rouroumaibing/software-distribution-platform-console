@@ -73,19 +73,19 @@ async function loadLogs() {
       <div class="card side">
         <div class="side-label">运行</div>
         <div class="run-list">
-          <div v-for="r in runs" :key="r.id" class="run-item" :class="{ on: r.id === selectedRunId }"
-               @click="selectRun(r.id)">
+          <div role="button" tabindex="0" v-for="r in runs" :key="r.id" class="run-item" :class="{ on: r.id === selectedRunId }"
+               @click="selectRun(r.id)" @keydown.enter="selectRun(r.id)">
             <span class="mono">{{ r.crName || r.id.slice(0, 8) }}</span>
             <span class="sub">{{ r.pipelineName }}</span>
           </div>
         </div>
         <div v-if="currentRun?.tasks?.length" class="side-label" style="margin-top: 12px">任务</div>
         <div v-if="currentRun?.tasks?.length" class="run-list">
-          <div class="run-item" :class="{ on: selectedTask === '' }" @click="selectTask('')">
+          <div role="button" tabindex="0" class="run-item" :class="{ on: selectedTask === '' }" @click="selectTask('')" @keydown.enter="selectTask('')">
             <span>运行级</span>
           </div>
-          <div v-for="t in currentRun.tasks" :key="t.id" class="run-item" :class="{ on: selectedTask === t.taskName }"
-               @click="selectTask(t.taskName)">
+          <div role="button" tabindex="0" v-for="t in currentRun.tasks" :key="t.id" class="run-item" :class="{ on: selectedTask === t.taskName }"
+               @click="selectTask(t.taskName)" @keydown.enter="selectTask(t.taskName)">
             <span>{{ t.taskName }}</span>
           </div>
         </div>

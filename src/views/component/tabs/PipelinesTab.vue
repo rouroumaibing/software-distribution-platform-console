@@ -220,7 +220,7 @@ async function submitDelete() {
         <tbody>
           <tr v-for="p in pipelines" :key="p.id">
             <td>
-              <a class="pl-name" @click="openEditor(p)">{{ p.name }}</a>
+              <a href="#" class="pl-name" @click.prevent="openEditor(p)">{{ p.name }}</a>
               <div v-if="p.description" class="pl-desc">{{ p.description }}</div>
             </td>
             <td><span class="chip">{{ kindLabel(p.kind) }}</span></td>
@@ -232,9 +232,9 @@ async function submitDelete() {
               <span v-if="runAt(p)" class="run-at mono">{{ runAt(p) }}</span>
             </td>
             <td class="ops">
-              <a @click="openTrigger(p)">运行</a>
-              <a @click="openEditor(p)">编辑</a>
-              <a class="danger" @click="openDelete(p)">删除</a>
+              <a href="#" @click.prevent="openTrigger(p)">运行</a>
+              <a href="#" @click.prevent="openEditor(p)">编辑</a>
+              <a href="#" class="danger" @click.prevent="openDelete(p)">删除</a>
             </td>
           </tr>
         </tbody>

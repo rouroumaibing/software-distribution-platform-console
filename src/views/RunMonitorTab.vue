@@ -386,12 +386,12 @@ function duration(t: TaskRun) {
           <template v-for="(g, gi) in stageGroups" :key="gi">
             <div class="stage-col">
               <div class="stage-label">{{ g.stage }}</div>
-              <div
+              <div role="button" tabindex="0"
                 v-for="t in g.tasks"
                 :key="t.id"
                 class="node"
                 :class="[nodeClass(t), { sel: selected?.id === t.id }]"
-                @click="selected = t"
+                @click="selected = t" @keydown.enter="selected = t"
               >
                 <div class="nname"><span class="nico">{{ typeIcon(t) }}</span>{{ t.taskName }}</div>
                 <div class="nstatus"><StatusBadge :phase="t.phase" /></div>

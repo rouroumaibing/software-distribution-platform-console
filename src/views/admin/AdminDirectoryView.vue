@@ -320,10 +320,10 @@ onMounted(() => {
                 <span v-if="(u.requiredActions ?? []).includes('UPDATE_PASSWORD')" class="chip" style="margin-left: 6px">待改密</span>
               </td>
               <td class="row-actions">
-                <a @click="openOrgBinding('user', u.id, u.username)">组织</a>
-                <a @click="resetPassword(u)">重置密码</a>
-                <a @click="toggleUser(u)">{{ u.enabled ? '停用' : '启用' }}</a>
-                <a style="color: var(--failed-fg)" @click="openDelete({ kind: 'user', item: u })">删除</a>
+                <a href="#" @click.prevent="openOrgBinding('user', u.id, u.username)">组织</a>
+                <a href="#" @click.prevent="resetPassword(u)">重置密码</a>
+                <a href="#" @click.prevent="toggleUser(u)">{{ u.enabled ? '停用' : '启用' }}</a>
+                <a href="#" style="color: var(--failed-fg)" @click.prevent="openDelete({ kind: 'user', item: u })">删除</a>
               </td>
             </tr>
           </tbody>
@@ -354,12 +354,12 @@ onMounted(() => {
                 <span v-else class="muted">未绑定</span>
               </td>
               <td class="row-actions">
-                <a @click="openMembers(g)">成员</a>
-                <a @click="openOrgBinding('group', g.path, g.name)">组织</a>
-                <a
+                <a href="#" @click.prevent="openMembers(g)">成员</a>
+                <a href="#" @click.prevent="openOrgBinding('group', g.path, g.name)">组织</a>
+                <a href="#"
                   v-if="!isOrgCarrier(g) && !isDefaultAdminGroup(g)"
                   style="color: var(--failed-fg)"
-                  @click="openDelete({ kind: 'group', item: g })"
+                  @click.prevent="openDelete({ kind: 'group', item: g })"
                 >删除</a>
                 <a
                   v-else-if="isDefaultAdminGroup(g)"
@@ -443,7 +443,7 @@ onMounted(() => {
             <td class="mono" :title="u.id">{{ u.username }}</td>
             <td>{{ u.email || '—' }}</td>
             <td>
-              <a v-if="!isDefaultAdminGroup(membersGroup!)" style="color: var(--failed-fg)" @click="removeMember(u)">移出</a>
+              <a href="#" v-if="!isDefaultAdminGroup(membersGroup!)" style="color: var(--failed-fg)" @click.prevent="removeMember(u)">移出</a>
               <span v-else class="link-disabled" title="默认 admin 组成员由系统管理，不可移出">移出</span>
             </td>
           </tr>
@@ -477,7 +477,7 @@ onMounted(() => {
             <td>{{ isAllOrgMembership(m) ? 'All（全部组织）' : `${m.orgName}（${m.orgSlug}）` }}</td>
             <td>{{ m.role === 'admin' ? '管理员' : '成员' }}</td>
             <td>
-              <a v-if="!isDefaultAdminMembership(m)" style="color: var(--failed-fg)" @click="removeOrgBinding(m)">移除</a>
+              <a href="#" v-if="!isDefaultAdminMembership(m)" style="color: var(--failed-fg)" @click.prevent="removeOrgBinding(m)">移除</a>
               <span v-else class="link-disabled" title="默认管理员归属由系统管理，不可移除">移除</span>
             </td>
           </tr>

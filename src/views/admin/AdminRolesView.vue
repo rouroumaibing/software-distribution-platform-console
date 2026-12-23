@@ -191,9 +191,9 @@ async function deleteCompRole(r: ComponentRole) {
             </td>
             <td>{{ r.isSystem ? '系统内置' : '自定义' }}</td>
             <td class="row-actions">
-              <a v-if="!isBuiltinRole(r)" @click="openEditRole(r)">编辑</a>
+              <a href="#" v-if="!isBuiltinRole(r)" @click.prevent="openEditRole(r)">编辑</a>
               <span v-else class="link-disabled" title="内置角色由系统管理，不可编辑">编辑</span>
-              <a v-if="!r.isSystem" style="color: var(--failed-fg)" @click="deleteRole(r)">删除</a>
+              <a href="#" v-if="!r.isSystem" style="color: var(--failed-fg)" @click.prevent="deleteRole(r)">删除</a>
               <span v-else class="muted">内置</span>
             </td>
           </tr>
@@ -220,8 +220,8 @@ async function deleteCompRole(r: ComponentRole) {
             </td>
             <td>{{ r.isSystem ? '系统内置' : '自定义' }}</td>
             <td class="row-actions">
-              <a v-if="!r.isSystem" @click="openEditCompRole(r)">编辑</a>
-              <a v-if="!r.isSystem" style="color: var(--failed-fg)" @click="deleteCompRole(r)">删除</a>
+              <a href="#" v-if="!r.isSystem" @click.prevent="openEditCompRole(r)">编辑</a>
+              <a href="#" v-if="!r.isSystem" style="color: var(--failed-fg)" @click.prevent="deleteCompRole(r)">删除</a>
               <span v-else class="muted">内置</span>
             </td>
           </tr>

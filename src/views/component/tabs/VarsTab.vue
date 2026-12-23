@@ -165,8 +165,8 @@ const envName = (id?: string) => envs.value.find((e) => e.id === id)?.name ?? (i
                 <span v-else class="sub">未绑定</span>
               </td>
               <td style="white-space: nowrap">
-                <a v-if="!boundIds.has(g.id)" @click="bind(g)">绑定</a>
-                <a v-else style="color: var(--failed-fg)" @click="unbind(g)">解绑</a>
+                <a href="#" v-if="!boundIds.has(g.id)" @click.prevent="bind(g)">绑定</a>
+                <a href="#" v-else style="color: var(--failed-fg)" @click.prevent="unbind(g)">解绑</a>
               </td>
             </tr>
           </tbody>

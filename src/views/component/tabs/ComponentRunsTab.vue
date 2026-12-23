@@ -42,8 +42,8 @@ const SOURCE_LABEL: Record<string, string> = {
     <table v-else class="table">
       <thead><tr><th>运行</th><th>流水线</th><th>触发人</th><th>方式</th><th>状态</th><th>开始时间</th></tr></thead>
       <tbody>
-        <tr v-for="r in runs" :key="r.id" style="cursor: pointer"
-            @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)">
+        <tr tabindex="0" v-for="r in runs" :key="r.id" style="cursor: pointer"
+            @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)" @keydown.enter="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)">
           <td class="mono">{{ r.crName || r.id.slice(0, 8) }}</td>
           <td>{{ r.pipelineName }}</td>
           <td>{{ r.triggeredBy || '—' }}</td>

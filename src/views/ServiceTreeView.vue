@@ -694,7 +694,7 @@ function rowHint(node: TreeNode): string {
           <div v-else-if="searchError" class="empty">{{ searchError }}</div>
           <div v-else-if="hits.length === 0" class="empty">无匹配结果</div>
           <template v-else>
-            <div v-for="h in hits" :key="`${h.kind}:${h.id}`" class="hit" @click="openHit(h)">
+            <div role="button" tabindex="0" v-for="h in hits" :key="`${h.kind}:${h.id}`" class="hit" @click="openHit(h)" @keydown.enter="openHit(h)">
               <div class="hit-line">
                 <span class="hit-name">{{ h.name }}</span>
                 <span class="hit-kind">{{ SEARCH_KIND_LABEL[h.kind] }}</span>
@@ -710,17 +710,17 @@ function rowHint(node: TreeNode): string {
           <div v-else-if="loadError" class="empty">{{ loadError }}</div>
           <div v-else-if="flat.length === 0" class="empty">暂无服务数据</div>
           <div v-else class="tree-body" :style="{ height: totalHeight + 'px' }">
-            <div
+            <div role="button" tabindex="0"
               v-for="row in rowsToRender"
               :key="row.node.id"
               class="tnode"
               :class="[`l${row.depth}`, { sel: row.node.id === selectedId }]"
               :style="{ top: row.index * TREE_ROW_HEIGHT + 'px', height: TREE_ROW_HEIGHT + 'px' }"
               :title="row.node.kind === 'component' ? '点击选中，双击进入组件详情' : '点击选中，双击展开/折叠'"
-              @click="select(row.node)"
+              @click="select(row.node)" @keydown.enter="select(row.node)"
               @dblclick="activate(row.node)"
             >
-              <span class="marker" @click.stop="onMarker(row.node)">{{ marker(row.node) }}</span>
+              <span role="button" tabindex="0" class="marker" @click.stop="onMarker(row.node)" @keydown.enter.stop="onMarker(row.node)">{{ marker(row.node) }}</span>
               <span class="tname">{{ row.node.name }}</span>
               <span v-if="rowHint(row.node)" class="hint" :class="{ err: row.node.state === 'error' }">
                 {{ rowHint(row.node) }}

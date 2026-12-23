@@ -22,12 +22,12 @@ const TABS: { key: TabKey; label: string }[] = [
 <template>
   <div>
     <div class="tabs">
-      <div
+      <div role="button" tabindex="0"
         v-for="t in TABS"
         :key="t.key"
         class="tab"
         :class="{ active: tab === t.key }"
-        @click="tab = t.key"
+        @click="tab = t.key" @keydown.enter="tab = t.key"
       >{{ t.label }}</div>
     </div>
     <AdminDirectoryView v-if="tab === 'users'" section="users" />

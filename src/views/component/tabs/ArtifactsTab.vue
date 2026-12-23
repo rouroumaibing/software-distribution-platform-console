@@ -62,8 +62,8 @@ function fmtSize(bytes?: number) {
           <td class="mono">{{ a.commitSha?.slice(0, 7) || '—' }}</td>
           <td class="mono">{{ new Date(a.createdAt).toLocaleString('zh-CN', { hour12: false }) }}</td>
           <td style="white-space: nowrap">
-            <a @click="download(a)">下载</a> ·
-            <a style="color: var(--failed-fg)" @click="remove(a)">删除</a>
+            <a href="#" @click.prevent="download(a)">下载</a> ·
+            <a href="#" style="color: var(--failed-fg)" @click.prevent="remove(a)">删除</a>
           </td>
         </tr>
       </tbody>

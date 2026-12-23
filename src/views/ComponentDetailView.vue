@@ -94,7 +94,7 @@ watch(activeTab, (tab) => {
     <div v-if="loading" class="loading">加载中…</div>
     <template v-else-if="component">
       <div class="crumb">
-        <a @click="router.push('/service-tree')">← {{ crumb }}</a>
+        <a href="#" @click.prevent="router.push('/service-tree')">← {{ crumb }}</a>
         &nbsp;/&nbsp; <b>{{ component.name }}</b>
       </div>
 

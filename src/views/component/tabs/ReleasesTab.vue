@@ -33,8 +33,8 @@ onMounted(async () => {
     <table v-else class="table">
       <thead><tr><th>发布</th><th>流水线</th><th>触发人</th><th>状态</th><th>开始时间</th><th></th></tr></thead>
       <tbody>
-        <tr v-for="r in releases" :key="r.id" style="cursor: pointer"
-            @click="router.push(`/releases/${r.id}?pipelineId=${r.pipelineId}`)">
+        <tr tabindex="0" v-for="r in releases" :key="r.id" style="cursor: pointer"
+            @click="router.push(`/releases/${r.id}?pipelineId=${r.pipelineId}`)" @keydown.enter="router.push(`/releases/${r.id}?pipelineId=${r.pipelineId}`)">
           <td class="mono">{{ r.crName || r.id.slice(0, 8) }}</td>
           <td>{{ r.pipelineName }}</td>
           <td>{{ r.triggeredBy || '—' }}</td>

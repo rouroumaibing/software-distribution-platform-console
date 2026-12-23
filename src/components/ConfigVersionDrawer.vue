@@ -172,9 +172,9 @@ const changeLabel = (c: EnvConfigDiff['keys'][number]['change']) =>
               <td class="mono sub">{{ v.createdBy?.slice(0, 12) ?? '—' }}</td>
               <td class="sub">{{ fmtTime(v.createdAt) }}</td>
               <td style="white-space: nowrap">
-                <a @click="openDetail(v)">详情</a>
+                <a href="#" @click.prevent="openDetail(v)">详情</a>
                 <template v-if="v.version !== currentVersion">
-                  · <a @click="loadVersion(v.version)">载入到编辑器</a>
+                  · <a href="#" @click.prevent="loadVersion(v.version)">载入到编辑器</a>
                 </template>
               </td>
             </tr>

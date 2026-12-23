@@ -257,12 +257,12 @@ function openComponent(componentId: string) {
     </div>
 
     <div class="tabs">
-      <div
+      <div role="button" tabindex="0"
         v-for="v in RUN_VIEWS"
         :key="v.key"
         class="tab"
         :class="{ active: v.key === view }"
-        @click="setView(v.key)"
+        @click="setView(v.key)" @keydown.enter="setView(v.key)"
       >{{ v.label }}</div>
     </div>
 
@@ -345,7 +345,7 @@ function openComponent(componentId: string) {
       <table v-else-if="view === 'releases'" class="table">
         <thead><tr><th>工作负载</th><th>灰度状态</th><th>权重</th><th>步骤</th><th>开始时间</th><th></th></tr></thead>
         <tbody>
-          <tr v-for="r in releaseRows" :key="r.id" style="cursor: pointer" @click="openRelease(r)">
+          <tr tabindex="0" v-for="r in releaseRows" :key="r.id" style="cursor: pointer" @click="openRelease(r)" @keydown.enter="openRelease(r)">
             <td class="mono">{{ r.workloadRef }}</td>
             <td><StatusBadge :phase="r.phase" /></td>
             <td class="mono">{{ r.currentWeight }}%</td>
@@ -361,10 +361,10 @@ function openComponent(componentId: string) {
       <table v-else class="table">
         <thead><tr><th>状态</th><th>组件</th><th>流水线</th><th>触发人</th><th>开始时间</th><th>耗时</th><th></th></tr></thead>
         <tbody>
-          <tr v-for="r in runRows" :key="r.id" style="cursor: pointer" @click="openRun(r)">
+          <tr tabindex="0" v-for="r in runRows" :key="r.id" style="cursor: pointer" @click="openRun(r)" @keydown.enter="openRun(r)">
             <td><StatusBadge :phase="r.phase" /></td>
             <td>
-              <a v-if="ref_(r)" @click.stop="openComponent(ref_(r)!.componentId)">{{ ref_(r)!.componentName }}</a>
+              <a href="#" v-if="ref_(r)" @click.prevent.stop="openComponent(ref_(r)!.componentId)">{{ ref_(r)!.componentName }}</a>
               <span v-else class="mono">{{ r.pipelineId.slice(0, 8) }}</span>
             </td>
             <td>{{ ref_(r)?.pipelineName ?? r.pipelineId.slice(0, 8) }}</td>

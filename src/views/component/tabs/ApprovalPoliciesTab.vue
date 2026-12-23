@@ -153,7 +153,7 @@ onMounted(async () => {
             <td>{{ modeLabel(p) }}</td>
             <td class="mono">{{ parseAssignees(p.assignees).join('、') || '不限' }}</td>
             <td>{{ timeoutLabel(p) }}</td>
-            <td><a @click="openEdit(p)">编辑</a></td>
+            <td><a href="#" @click.prevent="openEdit(p)">编辑</a></td>
           </tr>
         </tbody>
       </table>

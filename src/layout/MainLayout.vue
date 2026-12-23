@@ -376,7 +376,7 @@ async function logout() {
               </div>
               <div v-if="notifications.length === 0" class="np-empty">暂无通知</div>
               <ul v-else class="np-list">
-                <li v-for="n in notifications" :key="n.id" @click="openNotif(n)">
+                <li role="button" tabindex="0" v-for="n in notifications" :key="n.id" @click="openNotif(n)" @keydown.enter="openNotif(n)">
                   <div class="np-title">{{ n.title }}</div>
                   <div class="np-body">{{ n.body }}</div>
                 </li>

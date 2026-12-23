@@ -148,7 +148,7 @@ const subjectTypeBadge = (b: ComponentRoleBinding) => (b.subjectType === 'group'
             <td class="mono" :title="subjectLabel(b)">{{ subjectLabel(b) }}</td>
             <td><span class="chip">{{ roleLabel(b) }}</span></td>
             <td class="mono">{{ new Date(b.grantedAt).toLocaleString('zh-CN', { hour12: false }) }}</td>
-            <td><a style="color: var(--failed-fg)" @click="remove(b.id)">解绑</a></td>
+            <td><a href="#" style="color: var(--failed-fg)" @click.prevent="remove(b.id)">解绑</a></td>
           </tr>
         </tbody>
       </table>

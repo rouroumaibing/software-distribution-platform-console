@@ -167,8 +167,8 @@ onMounted(loadAuthSettings)
               </span>
             </td>
             <td class="row-actions">
-              <a @click="openEditIdp(idp)">编辑</a>
-              <a style="color: var(--failed-fg)" @click="deleteIdp(idp)">删除</a>
+              <a href="#" @click.prevent="openEditIdp(idp)">编辑</a>
+              <a href="#" style="color: var(--failed-fg)" @click.prevent="deleteIdp(idp)">删除</a>
             </td>
           </tr>
         </tbody>

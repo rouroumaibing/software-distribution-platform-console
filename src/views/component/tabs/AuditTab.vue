@@ -52,7 +52,7 @@ function fmtTime(t: string) {
         🔒 无权限查看 —— 组件审计需 <span class="mono">component:component:manage</span>
         权限，请联系组件管理员
       </div>
-      <div v-else-if="error" class="empty">{{ error }} <a @click="load">重试</a></div>
+      <div v-else-if="error" class="empty">{{ error }} <a href="#" @click.prevent="load">重试</a></div>
       <div v-else-if="rows.length === 0" class="empty">暂无审计记录</div>
       <table v-else class="table">
         <thead>

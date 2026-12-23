@@ -154,7 +154,7 @@ check('组织载体组不渲染删除入口', () => {
   // 组织载体组已不再由 hub 建 Keycloak 组；isOrgCarrier 只保护存量 legacy
   // /org: 前缀组（ACCESS-CONTROL §3：归属关系在 hub org_members）。
   assert.match(dirSrc, /const isOrgCarrier = \(g: KCGroup\) => g\.path\.startsWith\('\/org:'\)/)
-  assert.match(dirSrc, /v-if="!isOrgCarrier\(g\) && !isDefaultAdminGroup\(g\)"[\s\S]*?@click="openDelete/)
+  assert.match(dirSrc, /v-if="!isOrgCarrier\(g\) && !isDefaultAdminGroup\(g\)"[\s\S]*?@click\.prevent="openDelete/)
   assert.match(dirSrc, /v-else-if="isDefaultAdminGroup\(g\)"[\s\S]*?title="默认 admin 组由系统管理，不可删除"/)
 })
 check('组织归属：列表展示 + 绑定弹窗走 org-memberships API', () => {
@@ -186,13 +186,13 @@ check('isDefaultPlatformBinding 只认 group + /admin', () => {
 })
 check('AdminOrgsView 默认组织删除置灰且 openDelete 守卫', () => {
   const src = readFileSync(new URL('../src/views/admin/AdminOrgsView.vue', import.meta.url), 'utf8')
-  assert.match(src, /v-if="!isDefaultOrg\(o\)"[\s\S]*?@click="openDelete\(o\)"/)
+  assert.match(src, /v-if="!isDefaultOrg\(o\)"[\s\S]*?@click\.prevent="openDelete\(o\)"/)
   assert.match(src, /v-else[\s\S]*?class="link-disabled"[\s\S]*?title="默认组织由系统管理，不可删除"/)
   assert.match(src, /function openDelete\(o: Org\) \{\s*if \(isDefaultOrg\(o\)\) return/)
 })
 check('AdminBindingsView 默认绑定解绑置灰且 removeBinding 守卫', () => {
   const src = readFileSync(new URL('../src/views/admin/AdminBindingsView.vue', import.meta.url), 'utf8')
-  assert.match(src, /v-if="!isDefaultPlatformBinding\(b\)"[\s\S]*?@click="removeBinding\(b\.id\)"/)
+  assert.match(src, /v-if="!isDefaultPlatformBinding\(b\)"[\s\S]*?@click\.prevent="removeBinding\(b\.id\)"/)
   assert.match(src, /v-else[\s\S]*?class="link-disabled"[\s\S]*?title="默认 admin 平台绑定由系统管理，不可解绑"/)
   assert.match(src, /if \(target && isDefaultPlatformBinding\(target\)\) return/)
 })
@@ -240,13 +240,13 @@ check('AdminDirectoryView 默认 admin 组成员移出置灰且 removeMember 守
   const src = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
   assert.match(src, /isDefaultAdminGroup, isDefaultAdminMembership/)
   assert.match(src, /if \(!g \|\| isDefaultAdminGroup\(g\)\) return/)
-  assert.match(src, /<a v-if="!isDefaultAdminGroup\(membersGroup!\)"[\s\S]*?@click="removeMember\(u\)">移出<\/a>/)
+  assert.match(src, /<a href="#" v-if="!isDefaultAdminGroup\(membersGroup!\)"[^>]*?@click\.prevent="removeMember\(u\)">移出<\/a>/)
   assert.match(src, /<span v-else class="link-disabled" title="默认 admin 组成员由系统管理，不可移出">移出<\/span>/)
 })
 check('AdminDirectoryView 默认管理员归属移除置灰且 removeOrgBinding 守卫', () => {
   const src = readFileSync(new URL('../src/views/admin/AdminDirectoryView.vue', import.meta.url), 'utf8')
   assert.match(src, /if \(isDefaultAdminMembership\(m\)\) return/)
-  assert.match(src, /<a v-if="!isDefaultAdminMembership\(m\)"[\s\S]*?@click="removeOrgBinding\(m\)">移除<\/a>/)
+  assert.match(src, /<a href="#" v-if="!isDefaultAdminMembership\(m\)"[^>]*?@click\.prevent="removeOrgBinding\(m\)">移除<\/a>/)
   assert.match(src, /<span v-else class="link-disabled" title="默认管理员归属由系统管理，不可移除">移除<\/span>/)
 })
 
@@ -274,7 +274,7 @@ check('isBuiltinRole 只认 isSystem=true', () => {
 })
 check('AdminRolesView 平台角色内置项编辑置灰且 openEditRole 守卫', () => {
   const src = readFileSync(new URL('../src/views/admin/AdminRolesView.vue', import.meta.url), 'utf8')
-  assert.match(src, /<a v-if="!isBuiltinRole\(r\)" @click="openEditRole\(r\)">编辑<\/a>/)
+  assert.match(src, /<a href="#" v-if="!isBuiltinRole\(r\)" @click\.prevent="openEditRole\(r\)">编辑<\/a>/)
   assert.match(src, /<span v-else class="link-disabled" title="内置角色由系统管理，不可编辑">编辑<\/span>/)
   assert.match(src, /function openEditRole\(r: PlatformRole\) \{\s*if \(isBuiltinRole\(r\)\) return/)
 })

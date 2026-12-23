@@ -10,7 +10,7 @@ const emit = defineEmits<{ close: [] }>()
     <aside class="drawer" :class="{ open }" :style="{ width: (width ?? 480) + 'px' }">
       <div class="dh">
         <h3>{{ title }}</h3>
-        <span class="closex" @click="emit('close')">×</span>
+        <span role="button" tabindex="0" class="closex" @click="emit('close')" @keydown.enter="emit('close')">×</span>
       </div>
       <div class="dbody"><slot /></div>
       <div v-if="$slots.foot" class="dfoot"><slot name="foot" /></div>

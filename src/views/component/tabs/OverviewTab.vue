@@ -181,8 +181,8 @@ const succRate = () => {
           <table v-else class="table">
             <thead><tr><th>状态</th><th>流水线</th><th>触发人</th><th>开始时间</th></tr></thead>
             <tbody>
-              <tr v-for="r in recentRuns" :key="r.id" style="cursor: pointer"
-                  @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)">
+              <tr tabindex="0" v-for="r in recentRuns" :key="r.id" style="cursor: pointer"
+                  @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)" @keydown.enter="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)">
                 <td><StatusBadge :phase="r.phase" /></td>
                 <td>{{ r.pipelineName }}</td>
                 <td>{{ r.triggeredBy || '—' }}</td>

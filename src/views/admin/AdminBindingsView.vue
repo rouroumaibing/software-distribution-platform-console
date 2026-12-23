@@ -121,10 +121,10 @@ async function removeBinding(id: string) {
             <td class="mono">{{ b.expiresAt ? new Date(b.expiresAt).toLocaleString('zh-CN', { hour12: false }) : '永久' }}</td>
             <td class="mono">{{ new Date(b.createdAt).toLocaleString('zh-CN', { hour12: false }) }}</td>
             <td>
-              <a
+              <a href="#"
                 v-if="!isDefaultPlatformBinding(b)"
                 style="color: var(--failed-fg)"
-                @click="removeBinding(b.id)"
+                @click.prevent="removeBinding(b.id)"
               >解绑</a>
               <a
                 v-else

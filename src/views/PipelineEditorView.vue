@@ -415,11 +415,11 @@ async function submitDelete() {
               </div>
             </div>
 
-            <div
+            <div role="button" tabindex="0"
               v-for="(t, j) in tasksByStage[s.id] ?? []"
               :key="t.id"
               class="task-row"
-              @click="openEditTask(t)"
+              @click="openEditTask(t)" @keydown.enter="openEditTask(t)"
             >
               <span class="tno" title="阶段内执行顺序">{{ j + 1 }}.</span>
               <span

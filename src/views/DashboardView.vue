@@ -126,15 +126,15 @@ function duration(r: PipelineRun) {
     </div>
 
     <div class="todo-grid">
-      <div class="card todo" style="cursor: pointer" @click="router.push('/runs?view=runs&phase=WaitingApproval')">
+      <div role="button" tabindex="0" class="card todo" style="cursor: pointer" @click="router.push('/runs?view=runs&phase=WaitingApproval')" @keydown.enter="router.push('/runs?view=runs&phase=WaitingApproval')">
         <div class="label">待我审批</div>
         <div class="num">{{ todoPending === null ? '…' : todoPending }}</div>
       </div>
-      <div class="card todo" style="cursor: pointer" @click="router.push('/runs?view=runs&phase=Failed&time=24h')">
+      <div role="button" tabindex="0" class="card todo" style="cursor: pointer" @click="router.push('/runs?view=runs&phase=Failed&time=24h')" @keydown.enter="router.push('/runs?view=runs&phase=Failed&time=24h')">
         <div class="label">失败运行（近 24h）</div>
         <div class="num" :style="{ color: (todoFailed ?? 0) > 0 ? 'var(--failed-fg)' : '' }">{{ todoFailed === null ? '…' : todoFailed }}</div>
       </div>
-      <div class="card todo" style="cursor: pointer" @click="router.push('/runs?view=releases&phase=paused')">
+      <div role="button" tabindex="0" class="card todo" style="cursor: pointer" @click="router.push('/runs?view=releases&phase=paused')" @keydown.enter="router.push('/runs?view=releases&phase=paused')">
         <div class="label">暂停的灰度</div>
         <div class="num">{{ todoPaused === null ? '…' : todoPaused }}</div>
       </div>
@@ -176,7 +176,7 @@ function duration(r: PipelineRun) {
           <tr><th>运行</th><th>流水线</th><th>触发人</th><th>状态</th><th>耗时</th><th>开始时间</th></tr>
         </thead>
         <tbody>
-          <tr v-for="r in recentRuns" :key="r.id" style="cursor: pointer" @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)">
+          <tr tabindex="0" v-for="r in recentRuns" :key="r.id" style="cursor: pointer" @click="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)" @keydown.enter="router.push(`/pipelines/${r.pipelineId}/runs/${r.id}`)">
             <td class="mono">{{ r.crName || r.id.slice(0, 8) }}</td>
             <td>{{ pipelineNameMap[r.pipelineId] || r.pipelineId.slice(0, 8) }}</td>
             <td>{{ r.triggeredBy || '—' }}</td>

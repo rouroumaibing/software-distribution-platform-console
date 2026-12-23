@@ -168,9 +168,9 @@ onMounted(load)
             <td>{{ c.valueSet ? '✓' : '—' }}</td>
             <td class="mono">{{ new Date(c.createdAt).toLocaleString('zh-CN', { hour12: false }) }}</td>
             <td class="row-actions">
-              <a @click="openRotate(c)">轮转</a>
-              <a @click="openEdit(c)">编辑</a>
-              <a style="color: var(--failed-fg)" @click="remove(c)">删除</a>
+              <a href="#" @click.prevent="openRotate(c)">轮转</a>
+              <a href="#" @click.prevent="openEdit(c)">编辑</a>
+              <a href="#" style="color: var(--failed-fg)" @click.prevent="remove(c)">删除</a>
             </td>
           </tr>
         </tbody>
