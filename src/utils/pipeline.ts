@@ -481,6 +481,23 @@ export function fieldLabel(field: string): string {
   return map[field] ?? field
 }
 
+/**
+ * 枚举型字段的**值**翻译表：字段名 → 值 → 产品语言。字段名已由 fieldLabel 翻译，
+ * 但 `type` / `executionMode` 这类字段的值也是内部派发码（Build / Release / parallel），
+ * 不翻译就会在版本对比里与表单用词不一致（#12）。未知值原样返回，与 fieldLabel 同一原则。
+ */
+const FIELD_VALUE_LABEL: Record<string, Record<string, string>> = {
+  type: Object.fromEntries(Object.entries(TASK_TYPE_META).map(([k, v]) => [k, v.nature])),
+  executionMode: { parallel: executionModeLabel('parallel'), serial: executionModeLabel('serial') },
+}
+
+/** 单字段值的展示：先翻译已知枚举值，再做空值占位。 */
+export function formatFieldValue(field: string, value: string): string {
+  const s = value ?? ''
+  const label = FIELD_VALUE_LABEL[field]?.[s]
+  return label ?? showFieldValue(s)
+}
+
 /** 单字段值的展示：空值给一个显式占位，而不是留白（留白看起来像渲染坏了）。 */
 export function showFieldValue(value: string): string {
   const s = value ?? ''
@@ -554,8 +571,8 @@ export function diffRows(diff: {
   const toFields = (fields?: { field: string; from: string; to: string }[]) =>
     (fields ?? []).map((f) => ({
       label: fieldLabel(f.field),
-      from: showFieldValue(f.from),
-      to: showFieldValue(f.to),
+      from: formatFieldValue(f.field, f.from),
+      to: formatFieldValue(f.field, f.to),
     }))
 
   const rows: VersionDiffRow[] = []

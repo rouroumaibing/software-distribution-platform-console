@@ -39,6 +39,7 @@ import {
   natureFromTaskConfig,
   taskTypeClass,
   taskTypeIcon,
+  TASK_TYPE_META,
   versionLabel,
   versionOrigin,
   yamlScalar,
@@ -540,8 +541,12 @@ check('diffRows：字段差异预先翻成产品语言 + 值占位', () => {
   const build = rows[0]
   assert.equal(build.fields.length, 1)
   assert.equal(build.fields[0].label, '执行模式')
-  assert.equal(build.fields[0].from, 'parallel')
-  assert.equal(build.fields[0].to, 'serial')
+  assert.equal(build.fields[0].from, '并行', '枚举值须翻成产品语言，不露内部派发码（#12）')
+  assert.equal(build.fields[0].to, '串行')
+  // `type` 同为内部派发码：Build / Release 不得直出，须与任务表单同一叫法（#12）
+  const typeRows = diffRows({ stages: [], tasks: [{ stage: '构建', name: 't', change: 'modified', fields: [{ field: 'type', from: 'Build', to: 'Release' }] }] })
+  assert.equal(typeRows[0].fields[0].from, TASK_TYPE_META.Build.nature)
+  assert.equal(typeRows[0].fields[0].to, TASK_TYPE_META.Release.nature)
   const test = rows[3]
   assert.equal(test.fields[0].label, '镜像')
   assert.equal(test.fields[0].from, '（空）')

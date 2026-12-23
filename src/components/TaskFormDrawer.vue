@@ -4,7 +4,7 @@
 // 用户在顶部选**意图**（构建 / 测试 / 部署 / 审批），意图直接决定落库 `type`，并只展开该意图
 // 对应的配置段。未选意图（新建未选 / 存量任务回填不出意图）时展开全部配置段，`type` 由
 // 「填了哪组」派生兜底——老数据与版本 diff 因此不断裂。
-//   ⚠️ `Build` / `Test` / `Release` / `Approval` 仍是内部派发码，表单不露原词。
+//   ⚠️ `Build` / `Test` / `Release` / `Approval` 仍是内部派发码，表单与版本对比均不露原词。
 // 保存 = POST /stages/:stageId/tasks（新建）或 PUT /tasks/:id（更新）。
 import { computed, reactive, ref, watch } from 'vue'
 import Drawer from './Drawer.vue'
