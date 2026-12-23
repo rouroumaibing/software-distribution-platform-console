@@ -50,7 +50,6 @@ const CLUSTER_FLOW = [
   { path: '/notifications/settings', label: 'B01-notifications', expect: '' },
   { path: '/me/tokens', label: 'B01-tokens', expect: '' },
   { path: '/admin/permissions', label: 'B01-admin-permissions', expect: '' },
-  { path: '/org/dashboard?org=default', label: 'B01-org-dashboard', expect: '' },
   { path: '/forbidden', label: 'B01-forbidden', expect: '权限' },
 ]
 

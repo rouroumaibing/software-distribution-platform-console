@@ -50,7 +50,7 @@ const suite = createSuite({
 // 路由清单来自 src/router/index.ts（顶层 26 + 组件 11 子路由）。
 const ROUTES = [
   '/dashboard', '/service-tree', '/notifications/settings', '/me/tokens', '/runs',
-  '/org/dashboard?org=default', `/pipelines/${FIX.pipeline.id}`, `/pipelines/${FIX.pipeline.id}/runs`,
+`/pipelines/${FIX.pipeline.id}`, `/pipelines/${FIX.pipeline.id}/runs`,
   `/pipelines/${FIX.pipeline.id}/runs/${FIX.run.id}`, '/admin/dashboard', '/admin/permissions',
   '/admin/targets', '/admin/credentials', '/admin/audit', '/admin/settings',
   '/admin/auth', '/admin/cluster-permissions', '/forbidden',

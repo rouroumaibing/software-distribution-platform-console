@@ -11,8 +11,9 @@ export interface UserInfo {
   groups: string[]
   orgs: string[]
   roles: string[]
-  // L2 组织管理员组织名集合（ACCESS-CONTROL §1.2 / §6）：决定 /org/dashboard 可见性。
+  // L2 组织管理员组织名集合（ACCESS-CONTROL §1.2 / §6）。
   // 由 hub 从 Keycloak `org_admin` attribute 映射，前端只消费、不解析 token。
+  // 当前没有消费方：组织工作台入口已随占位页下线（console#14），字段保留以与 hub wire 一致。
   orgAdmins: string[]
 }
 

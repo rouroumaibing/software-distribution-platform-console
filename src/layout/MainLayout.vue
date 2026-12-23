@@ -212,7 +212,7 @@ interface MenuGroup {
 // 左栏 4 组 12 项（2026-12-17 摘除 runner 升级审批后，由 13 项降为 12 项）：
 // 工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/权限审批/认证设置/审计日志) ·
 // 接入与环境(接入管理/集群权限/凭据管理) · 平台运维(平台管理台/平台设置)。
-// 平台管理面按 admin 条件渲染，组织工作台按 org_admin 条件渲染；资源树与"最近访问"
+// 平台管理面按 admin 条件渲染；资源树与"最近访问"
 // 不进左栏（S5 不变量：条目数与资源规模解耦——12 是固定功能入口数，不是随资源增长的上限）。
 const visibleGroups = computed<MenuGroup[]>(() => {
   const g: MenuGroup[] = [
@@ -253,22 +253,10 @@ const visibleGroups = computed<MenuGroup[]>(() => {
       ],
     })
   }
-  // L2：组织管理员见其管理下的组织入口（每个组织一个工作台链接）。
-  if (auth.orgAdmins.length > 0) {
-    g.push({
-      label: '组织',
-      items: auth.orgAdmins.map((o) => ({
-        path: `/org/dashboard?org=${encodeURIComponent(o)}`,
-        label: o,
-        icon: 'layers' as const,
-      })),
-    })
-  }
   return g
 })
 
-// 高亮映射：组件详情前缀归服务树；被收拢的管理路径归其宿主左栏项（方案 A）；
-// org 工作台按 ?org= 精确匹配。
+// 高亮映射：组件详情前缀归服务树；管理路径归其宿主左栏项。
 const activePath = computed(() => {
   const p = route.path
   if (p.startsWith('/components/')) return '/service-tree'
@@ -282,9 +270,6 @@ const activePath = computed(() => {
     ]
     const hit = adminPaths.find((path) => p.startsWith(path))
     return hit ?? '/admin/dashboard'
-  }
-  if (p.startsWith('/org/dashboard')) {
-    return `/org/dashboard?org=${String(route.query.org ?? '')}`
   }
   return '/' + (route.path.split('/')[1] ?? '')
 })

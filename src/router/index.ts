@@ -63,12 +63,6 @@ const router = createRouter({
         // 两视图共用一个路由，切面靠 ?view= 承载（CONSOLE-UI-DESIGN.md 附 B N-13）。
         { path: 'runs', component: () => import('@/views/RunCenterShell.vue'), meta: { title: '运行中心' } },
 
-        // ---- 组织工作台（ACCESS-CONTROL §6，L2 守卫）----
-        // /org/dashboard?org=<slug>：当前用户须为 <slug> 的 org_admin（userinfo.orgAdmins
-        // 含该组织名），否则 beforeEach 重定向 /forbidden。无 org 参数时要求至少是一个
-        // 组织的管理员（由页面引导选择具体组织）。
-        { path: 'org/dashboard', component: () => import('@/views/OrgDashboardView.vue'), meta: { title: '组织工作台' } },
-
         // ---- 下钻路由（保持不变）----
         { path: 'pipelines/:id', component: () => import('@/views/PipelineEditorView.vue'), meta: { title: '流水线编排' } },
         { path: 'pipelines/:id/runs', component: () => import('@/views/RunListTab.vue'), meta: { title: '运行历史' } },
@@ -123,11 +117,11 @@ const router = createRouter({
 // 以保留深链信息，但 LoginView 刻意忽略——登录后固定落地 /dashboard。
 // Flow B 的 SSO 入口由 LoginView 调 GET /api/auth/login-url。
 //
-// 角色守卫（ACCESS-CONTROL §6）：认证通过后再施加 L1/L2 双层角色校验，失败不回登录
+// 角色守卫（ACCESS-CONTROL §6）：认证通过后再施加角色校验，失败不回登录
 // （已认证只是无权），直接落到 /forbidden。认证旁路（dev server 限定，见 auth.ts）跳过守卫。
-//   - L1 平台管理面：/admin/* 要求 userinfo.roles 含 admin
-//   - L2 组织工作台：/org/dashboard 要求 userinfo.orgAdmins 含当前组织（?org=）；
-//     无 org 参数时要求至少是一个组织的管理员
+//   - 平台管理面：/admin/* 要求 userinfo.roles 含 admin
+// L2 组织管理员维度（userinfo.orgAdmins）当前没有承载页面：组织工作台入口已随占位页
+// 一并下线（console#14），待组织级资源承载落地时再加回路由、导航与对应守卫。
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!auth.initialized) await auth.init()
@@ -136,12 +130,6 @@ router.beforeEach(async (to) => {
     if (!to.meta.public && !auth.authDisabled) {
       if (to.path.startsWith('/admin/') && !auth.roles.includes('admin')) {
         return { path: '/forbidden' }
-      }
-      if (to.path.startsWith('/org/dashboard')) {
-        const org = (to.query.org as string) || ''
-        if (org ? !auth.orgAdmins.includes(org) : auth.orgAdmins.length === 0) {
-          return { path: '/forbidden' }
-        }
       }
     }
     return true

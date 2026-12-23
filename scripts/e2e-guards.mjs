@@ -21,7 +21,7 @@ const VIEW_USER = process.env.E2E_VIEWER_USER || 'e2e-viewer'
 const VIEW_PASS = requireViewerPass()
 const STAMP = new Date().toISOString().replace(/[:.]/g, '-')
 const OUT = path.join(REPO, 'evidence', STAMP)
-const CASE_IDS = ['UI-P01', 'UI-P02', 'UI-P03', 'UI-P04', 'UI-P05']
+const CASE_IDS = ['UI-P01', 'UI-P03', 'UI-P04', 'UI-P05']
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const children = []
 const cleanup = () => { for (const c of children) { try { process.kill(-c.pid, 'SIGTERM') } catch {} } }
@@ -113,15 +113,6 @@ async function main() {
     url: p01.url, text: p01.text,
     flags: { adminContentHidden: !p01.text.includes('角色管理') && !p01.text.includes('平台权限配置') },
   }), { screenshot: s01, probe: { landedUrl: p01.url } })
-
-  // P02：平台管理员但非 org_admin 访问 L2 组织台；管理员侧 fixture 受环境阻塞（契约标 knownGap）
-  await setCookie(admin.value)
-  const p02 = await nav('/org/dashboard?org=default')
-  const s02 = await shot('P02-l2-forbidden')
-  await suite.run('UI-P02', 'L2 组织台守卫', () => ({
-    url: p02.url, text: p02.text,
-    flags: { forbiddenForNonAdmin: p02.url.includes('/forbidden'), enteredForOrgAdmin: false },
-  }), { screenshot: s02, probe: { blocker: '本地 KC 写 org_admin 属性后 password grant 返回 UPDATE_PASSWORD，组织管理员 fixture 不可用' } })
 
   // P03：清会话跳登录并带 redirect；再以 viewer 会话回跳原路径
   await delCookie()

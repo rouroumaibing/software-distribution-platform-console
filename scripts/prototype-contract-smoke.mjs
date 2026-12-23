@@ -101,7 +101,7 @@ check('组件详情 Tab key 逐字对齐源码', () => {
 
 // ---- 契约 4：原型页面集合覆盖源码主路由 ----
 const MAIN_ROUTES = [
-  'dashboard', 'service-tree', 'runs', 'org/dashboard', 'admin/dashboard',
+  'dashboard', 'service-tree', 'runs', 'admin/dashboard',
   'admin/permissions', 'admin/permission-approvals', 'admin/targets',
   'admin/credentials', 'admin/audit', 'admin/settings',
   'admin/auth', 'admin/cluster-permissions',
@@ -114,7 +114,7 @@ check('源码主路由在原型 PAGES 均有对应页', () => {
   const pageBlock = proto.slice(proto.indexOf('const PAGES ='), proto.indexOf('const PAGES =') + 900)
   const protoPageKeys = ['dashboard', 'catalog', 'runs', 'admin-perm', 'admin-approval',
     'admin-audit', 'admin-auth', 'admin-settings', 'admin-credentials',
-    'admin-clusterperm', 'admin-dashboard', 'org-dashboard']
+    'admin-clusterperm', 'admin-dashboard']
   for (const k of protoPageKeys) {
     assert.ok(pageBlock.includes(`'${k}'`) || pageBlock.includes(`${k}:`),
       `原型 PAGES 缺 ${k}`)

@@ -286,7 +286,6 @@ const uiFiles = [
   '../src/views/AdminDashboardView.vue',
   '../src/views/ClusterPermissionsView.vue',
   '../src/views/CredentialsView.vue',
-  '../src/views/OrgDashboardView.vue',
   '../src/views/PipelineEditorView.vue',
   '../src/views/admin/AdminBindingsView.vue',
   '../src/views/admin/AdminRolesView.vue',
