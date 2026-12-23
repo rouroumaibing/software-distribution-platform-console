@@ -1,8 +1,9 @@
 import { http, unwrapEnvelope, type Envelope } from './http'
-import { listPaged } from './crud'
+import { listAllPaged, listPaged } from './crud'
 import type { Pagination } from './http'
-import type { PipelineTaskType } from './pipeline'
+import type { Pipeline, PipelineTaskType } from './pipeline'
 import { parseSSERawEvent } from '@/utils/sse'
+import { groupRunsPerPipeline } from '@/utils/run'
 
 // 运行级六相位：发布视图复用它，没有独立的 release phase；
 // Rollout 的 Paused 属于任务级 Rollout 状态，不在本枚举内，运行列表不提供 Paused 筛选。
@@ -92,6 +93,33 @@ export interface TriggerRequest {
   params?: Param[]
   commitSha?: string
   triggeredBy?: string
+}
+
+/**
+ * 组件下「每条流水线各取最近 K 条运行」，一次请求取回后本地分组（console#11）。
+ * 此前四个组件 Tab 在循环里逐条流水线 await listByPipeline → N 个串行请求。
+ *
+ * 取数上限：流水线数 N × 每条 K 条，封顶 cap（hub 按 created_at desc 返回）。
+ * 若某条流水线的运行数远超其他，一页可能装不下其他流水线的最新运行——这是有意的
+ * 权衡（issue #11 方案 1）：组件页是概览，极端分布下少显示一两条可接受；
+ * 需要精确「每条最新」时推动 hub 提供 perPipeline 端点。
+ *
+ * @param pipelines 该组件的流水线（用于 pipelineName 与分组键）；运行按 pipelineId 关联。
+ */
+export async function listRecentRunsByComponent(
+  componentId: string,
+  pipelines: Pick<Pipeline, 'id' | 'name'>[],
+  perPipeline: number,
+  cap = 200,
+): Promise<(PipelineRun & { pipelineName: string })[]> {
+  const want = Math.min(Math.max(pipelines.length * perPipeline, perPipeline), cap)
+  const all = await listAllPaged<PipelineRun>(
+    '/runs',
+    { componentId },
+    undefined,
+    Math.ceil(want / 100) + 1,
+  )
+  return groupRunsPerPipeline(all, pipelines, perPipeline)
 }
 
 export const runApi = {

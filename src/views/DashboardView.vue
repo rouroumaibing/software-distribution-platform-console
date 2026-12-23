@@ -49,13 +49,14 @@ async function load() {
           const envs = await environmentApi.list({ componentId: c.id, page: 1, pageSize: 100 })
           envCount.value += envs.total
           const pls = await pipelineApi.list({ componentId: c.id, page: 1, pageSize: 20 })
-          for (const p of pls.items) {
-            pipelineNameMap.value[p.id] = `${c.name} / ${p.name}`
-            // 403 就地呈现（ui-05 §7.9）：单请求豁免 http 拦截器的全局跳页。
-            const runs = await runApi.listByPipeline(p.id, { page: 1, pageSize: 5 }, { skip403Redirect: true })
-            runCount.value += runs.total
-            for (const r of runs.items) recentRuns.value.push(r)
-          }
+          for (const p of pls.items) pipelineNameMap.value[p.id] = `${c.name} / ${p.name}`
+          // 每个组件一次取回其全部运行（console#11：此前逐流水线各打一次 → N×M）。
+          // runCount 用组件级 total（= 各流水线运行数之和）；总览只要全局最近 5 条，
+          // 按时间取即可，不需要「每条流水线各 K 条」。
+          // 403 就地呈现（ui-05 §7.9）：单请求豁免 http 拦截器的全局跳页。
+          const runs = await runApi.listAll({ componentId: c.id, page: 1, pageSize: 100 }, { skip403Redirect: true })
+          runCount.value += runs.total
+          for (const r of runs.items) recentRuns.value.push(r)
         }
       }
       recentRuns.value.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))

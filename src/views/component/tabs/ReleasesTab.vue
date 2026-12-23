@@ -4,7 +4,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
-import { runApi, type PipelineRun } from '@/api/run'
+import { listRecentRunsByComponent, type PipelineRun } from '@/api/run'
 
 const props = defineProps<{ componentId: string }>()
 const router = useRouter()
@@ -15,11 +15,11 @@ const loading = ref(true)
 onMounted(async () => {
   try {
     const pls = await pipelineApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
-    for (const p of (pls.items as Pipeline[]).filter((x) => x.kind === 'release')) {
-      const runs = await runApi.listByPipeline(p.id, { page: 1, pageSize: 20 }).catch(() => ({ items: [] }))
-      for (const r of runs.items) releases.value.push({ ...r, pipelineName: p.name })
-    }
-    releases.value.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    releases.value = await listRecentRunsByComponent(
+      props.componentId,
+      (pls.items as Pipeline[]).filter((x) => x.kind === 'release'),
+      20,
+    )
   } finally {
     loading.value = false
   }

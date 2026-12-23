@@ -4,7 +4,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
-import { runApi, type PipelineRun } from '@/api/run'
+import { listRecentRunsByComponent, type PipelineRun } from '@/api/run'
 import { showToast } from '@/utils/toast'
 import { apiErrorMessage } from '@/utils/httpError'
 
@@ -17,12 +17,7 @@ const loading = ref(true)
 onMounted(async () => {
   try {
     const pls = await pipelineApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
-    const all: (PipelineRun & { pipelineName?: string })[] = []
-    for (const pl of (pls.items as Pipeline[])) {
-      const rp = await runApi.listByPipeline(pl.id, { page: 1, pageSize: 10 }).catch(() => ({ items: [] }))
-      for (const r of rp.items) all.push({ ...r, pipelineName: pl.name })
-    }
-    all.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    const all = await listRecentRunsByComponent(props.componentId, pls.items as Pipeline[], 10)
     runs.value = all.slice(0, 50)
   } catch (e: any) {
     showToast('加载失败：' + (apiErrorMessage(e)), 'error')

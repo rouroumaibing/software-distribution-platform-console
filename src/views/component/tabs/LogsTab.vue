@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 日志 Tab：选择该组件的运行（/任务）查看日志（原 LogsView 逻辑，绑定组件上下文）。
 import { computed, onMounted, ref } from 'vue'
-import { runApi, type PipelineRun, type TaskRunLog, type TaskRun } from '@/api/run'
+import { runApi, type PipelineRun, type TaskRunLog, type TaskRun, listRecentRunsByComponent } from '@/api/run'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
 import { showToast } from '@/utils/toast'
 import { apiErrorMessage } from '@/utils/httpError'
@@ -20,12 +20,7 @@ const currentRun = computed(() => runs.value.find((r) => r.id === selectedRunId.
 onMounted(async () => {
   try {
     const pls = await pipelineApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
-    const all: (PipelineRun & { pipelineName?: string })[] = []
-    for (const pl of (pls.items as Pipeline[])) {
-      const rp = await runApi.listByPipeline(pl.id, { page: 1, pageSize: 10 }).catch(() => ({ items: [] }))
-      for (const r of rp.items) all.push({ ...r, pipelineName: pl.name })
-    }
-    all.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    const all = await listRecentRunsByComponent(props.componentId, pls.items as Pipeline[], 10)
     runs.value = all.slice(0, 20)
     if (runs.value.length > 0) await selectRun(runs.value[0].id)
   } catch (e: any) {

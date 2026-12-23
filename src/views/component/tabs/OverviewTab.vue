@@ -4,7 +4,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
-import { runApi, type PipelineRun } from '@/api/run'
+import { listRecentRunsByComponent, type PipelineRun } from '@/api/run'
 import { artifactApi, type Artifact } from '@/api/artifact'
 import { environmentApi } from '@/api/environment'
 import { componentApi, dependencyApi, type Component, type ComponentDependency } from '@/api/component'
@@ -104,13 +104,7 @@ onMounted(async () => {
     artifacts.value = arts.items
     envCount.value = envs.items.length
 
-    const all: (PipelineRun & { pipelineName?: string })[] = []
-    for (const pl of pls.items) {
-      const rp = await runApi.listByPipeline(pl.id, { page: 1, pageSize: 5 }).catch(() => ({ items: [] }))
-      for (const r of rp.items) all.push({ ...r, pipelineName: pl.name })
-    }
-    all.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
-    recentRuns.value = all.slice(0, 8)
+    recentRuns.value = (await listRecentRunsByComponent(props.componentId, pls.items, 5).catch(() => [])).slice(0, 8)
   } finally {
     loading.value = false
   }
