@@ -443,7 +443,7 @@ function duration(t: TaskRun) {
             </div>
             <div v-if="attemptsLoading" class="empty">加载中…</div>
             <div v-else-if="attempts.length" class="attempts">
-              <div v-for="(a, i) in attempts" :key="a.uid || a.id" class="attempt-row">
+              <div v-for="(a, i) in attempts" :key="a.id" class="attempt-row">
                 <span class="mono">第 {{ i + 1 }} 次</span>
                 <StatusBadge :phase="a.phase" />
                 <span class="sub mono">{{ fmtTime(a.startTime) }}</span>

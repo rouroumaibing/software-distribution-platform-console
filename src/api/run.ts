@@ -56,7 +56,6 @@ export interface TaskRun {
 export interface TaskRunAttempt {
   id: string
   taskRunId: string
-  uid: string
   phase: TaskRunPhase
   exitCode?: number
   retryCount: number
