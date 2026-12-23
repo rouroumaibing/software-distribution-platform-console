@@ -61,8 +61,6 @@ export interface TaskDerivationInput {
    *  —— 目标在**触发**时经 `TriggerRequest.targetId` 选定。此字段保留是为了兼容
    *  原型措辞与将来可能出现的任务级目标，当前 console 表单不产出它。 */
   releaseTarget?: string
-  /** 灰度 / rollout。填了 → 发布任务（与原型 deriveType 一致） */
-  rollout?: string
   /** **发布配置已填**（chart / manifest）。填了 → 发布任务。
    *  这是 console 表单侧真正使用的信号 —— 对应 hub 的 `release_config` 列，
    *  也是 附 D.3 字段表里 Release 的实际字段集。 */
@@ -84,9 +82,12 @@ function filled(v?: string): boolean {
  * 这是**兜底路径**：用户在表单上未选意图时才走它（存量数据也没有意图可回填）。
  * 派生不产出 `Test`——测试与构建的配置形态完全相同，配置层无法区分，
  * 所以 `Test` 只能来自用户显式选择意图。
+ *
+ * Release 的判据里 `releaseTarget` 当前是**死分支**：console 表单从不产出它
+ * （见 `TaskDerivationInput.releaseTarget` 的说明），真正生效的只有 `hasReleaseConfig`。
  */
 export function deriveTaskType(t: TaskDerivationInput): DerivedTaskType {
-  if (filled(t.releaseTarget) || filled(t.rollout) || t.hasReleaseConfig === true) return 'Release'
+  if (filled(t.releaseTarget) || t.hasReleaseConfig === true) return 'Release'
   if (filled(t.approvers)) return 'Approval'
   return 'Build'
 }
@@ -126,8 +127,6 @@ export function taskTypeClass(type: DerivedTaskType): string {
 // ---------------------------------------------------------------------------
 
 export type StageExecutionMode = 'parallel' | 'serial'
-
-export const STAGE_MODES: StageExecutionMode[] = ['parallel', 'serial']
 
 export function isStageExecutionMode(v: unknown): v is StageExecutionMode {
   return v === 'parallel' || v === 'serial'

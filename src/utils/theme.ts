@@ -13,8 +13,6 @@ export const THEME_STORAGE_KEY = 'sdp.console.theme'
 /** 主题落在 `<html>` 上的属性名（§9.6：`data-theme`，不是 class）。 */
 export const THEME_ATTR = 'data-theme'
 
-export const THEME_MODES: readonly ThemeMode[] = ['light', 'dark']
-
 export function isThemeMode(v: unknown): v is ThemeMode {
   return v === 'light' || v === 'dark'
 }

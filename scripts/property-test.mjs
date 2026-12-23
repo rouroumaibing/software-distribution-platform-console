@@ -11,7 +11,6 @@ import {
 import {
   formatExpiryISO,
   normalizeSubjects,
-  parseActions,
 } from '../src/utils/permission.ts'
 import { isRunCancellable, isRunTerminal } from '../src/utils/run.ts'
 
@@ -43,17 +42,9 @@ for (let i = 0; i < ROUNDS; i++) {
   ok(r.totalHeight === total * rowHeight, `totalHeight self-consistent`)
 }
 
-// ---- 模式二：幂等（parseActions / normalizeSubjects 二次归一不变） ----
-const seps = ['\n', ',', '，', ' ', '\t', '  ']
+// ---- 模式二：幂等（normalizeSubjects 二次归一不变） ----
 for (let i = 0; i < ROUNDS; i++) {
   const n = int(0, 12)
-  const tokens = Array.from({ length: n }, () => pick(['a', 'b', 'c', 'component:component:read', ' pipeline:pipeline:trigger ', '']))
-  const raw = tokens.join(pick(seps))
-  const once = parseActions(raw)
-  const twice = parseActions(once.join('\n'))
-  ok(JSON.stringify(once) === JSON.stringify(twice), `parseActions idempotent raw=${JSON.stringify(raw)}`)
-  ok(once.every((s) => s.length > 0 && s.trim() === s), `parseActions clean tokens`)
-
   const bindings = Array.from({ length: n }, () => ({
     subjectType: pick(['user', 'group', undefined]),
     subjectId: pick(['u1', ' u1 ', 'g2', '', '  ', 'g1']),

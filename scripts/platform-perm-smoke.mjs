@@ -19,7 +19,6 @@ import {
   isDefaultOrg,
   isDefaultPlatformBinding,
   normalizeSubjects,
-  parseActions,
   subjectInputHint,
   subjectLabel,
   validateSubjectInput,
@@ -38,20 +37,6 @@ function check(name, fn) {
   }
 }
 
-// parseActions：换行 / 逗号 / 空格 混合，去空白、去空项。
-check('parseActions 混合分隔', () => {
-  assert.deepEqual(parseActions('a, b\nc  d'), ['a', 'b', 'c', 'd'])
-})
-check('parseActions 中文逗号', () => {
-  assert.deepEqual(parseActions('平台:读，平台:写'), ['平台:读', '平台:写'])
-})
-check('parseActions 全空白 -> []', () => {
-  assert.deepEqual(parseActions('   \n  '), [])
-})
-check('parseActions 空输入不崩', () => {
-  assert.deepEqual(parseActions(''), [])
-  assert.deepEqual(parseActions(undefined), [])
-})
 
 // formatExpiryISO：datetime-local 的 "YYYY-MM-DDTHH:mm" 必须补成 RFC3339（带秒 + Z），
 // 否则 Go time.Time 反序列化会 400。这是真实踩坑点，必须钉住。

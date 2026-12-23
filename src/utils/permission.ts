@@ -10,16 +10,6 @@
 
 export type SubjectType = 'user' | 'group'
 
-// 把用户输入的「权限点」整理成字符串数组：支持换行 / 逗号 / 空格分隔，
-// 去空白、去空项。后端把 actions 当字面量校验（ACCOUNT-PERMISSION-MODEL §5），
-// 这里只负责把自由文本收敛成干净的列表。
-export function parseActions(input: string): string[] {
-  return (input ?? '')
-    .split(/[\n,，\s]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-}
-
 // datetime-local 的值是 "YYYY-MM-DDTHH:mm"，既无秒也无时区；而 hub（Go）的
 // time.Time JSON 反序列化要求 RFC3339（带秒 + 时区），直接发会 400。这里统一转
 // 成 ISO 字符串（toISOString 自带 UTC + 秒 + Z）。空串 / 非法值返回 null，
@@ -142,13 +132,6 @@ export const COMPONENT_ROLE_ACTION_GROUPS: ActionGroup[] = [
     ],
   },
 ]
-
-// 把一组勾选的 action 值拍平成去重数组（createCrud 的 payload 用）。
-export function collectActions(groups: ActionGroup[]): string[] {
-  const out: string[] = []
-  for (const g of groups) for (const a of g.actions) out.push(a.value)
-  return out
-}
 
 // 平台角色表单的候选集**从 hub 词汇表派生**，不手写副本：hub 新增动作时表单自动
 // 出现它，而不是继续展示一份过时的硬编码列表（console#6 的根因）。

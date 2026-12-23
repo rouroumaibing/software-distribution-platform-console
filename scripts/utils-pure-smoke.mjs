@@ -52,7 +52,6 @@ check('deriveTaskType：审批人 → Approval', () => {
 })
 check('deriveTaskType：发布信号优先于审批', () => {
   eq(deriveTaskType({ approvers: 'alice', hasReleaseConfig: true }), 'Release')
-  eq(deriveTaskType({ approvers: 'alice', rollout: '10%' }), 'Release')
   eq(deriveTaskType({ releaseTarget: 't1' }), 'Release')
   eq(deriveTaskType({ hasReleaseConfig: false }), 'Build', 'false 不算填')
 })

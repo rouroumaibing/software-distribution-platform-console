@@ -83,7 +83,6 @@ check('派生优先级：发布配置 > 审批人 > 构建（与原型 deriveTyp
   // 两组都填时 Release 优先
   assert.equal(deriveTaskType({ hasReleaseConfig: true, approvers: 'alice' }), 'Release')
   assert.equal(deriveTaskType({ releaseTarget: 'prod' }), 'Release')
-  assert.equal(deriveTaskType({ rollout: '10%' }), 'Release')
 })
 
 check('纯空白不算"填了"（原型用真值判断，空格串会被误判为 Release）', () => {
