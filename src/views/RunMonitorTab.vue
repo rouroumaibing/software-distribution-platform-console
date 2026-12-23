@@ -6,7 +6,7 @@ import { useRoute } from 'vue-router'
 import Modal from '@/components/Modal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { runApi, streamRunLogs, streamRunProgress, type PipelineRun, type PipelineRunPhase, type TaskRun, type TaskRunAttempt, type TaskRunLog } from '@/api/run'
-import { isRunCancellable, isTaskRerunnable } from '@/utils/run'
+import { isRunCancellable, isRunTerminal, isTaskRerunnable } from '@/utils/run'
 import { showToast } from '@/utils/toast'
 
 const route = useRoute()
@@ -143,8 +143,10 @@ function applyProgress(p: { phase: PipelineRunPhase; tasks: TaskRun[] }) {
     selected.value = p.tasks.find((t) => t.taskName === selected.value?.taskName) ?? selected.value
   }
   // 运行由活跃转终态时做一次全量拉取，收尾兜底（活跃期增量由 SSE 负责）。
-  const wasActive = prevPhase === 'Running' || prevPhase === 'Pending'
-  if (wasActive && !isActive.value) void loadLogs()
+  // 「上一帧活跃」与「上一帧可取消」是同一集合（Pending / Running / WaitingApproval），
+  // 直接复用 isRunCancellable，避免再抄一份相位清单漏掉 WaitingApproval（#13）。
+  const wasActive = prevPhase !== undefined && isRunCancellable(prevPhase)
+  if (wasActive && isRunTerminal(p.phase)) void loadLogs()
 }
 
 async function pollProgress() {
