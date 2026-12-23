@@ -14,30 +14,44 @@ export const http = axios.create({
 })
 
 http.interceptors.request.use((config) => {
-  const auth = useAuthStore()
-  if (auth.accessToken) {
-    config.headers.Authorization = `Bearer ${auth.accessToken}`
-  }
+  // BFF 模型下浏览器不持 token（auth.accessToken 恒为 null），没有 Bearer 可注入；
+  // 认证完全靠 httpOnly cookie（withCredentials）。保留拦截器只为将来显式 token 模式留挂钩。
+  void useAuthStore()
   return config
 })
 
+// 401 统一出口：会话 cookie 过期/失效后，受保护页的任何请求都会拿到 401，
+// 原先没有拦截，用户停在原页、每个操作静默失败（#16）。现在与 403 同型处理：
+// 清掉本地会话态并回登录页。豁免口：
+//   ① 单请求豁免 skip401Redirect（登录、userinfo 探测、权限探测本身不能被踢）；
+//   ② 已在 /login 时不重复跳（防循环）。
 // 403 统一出口（STATUS #21 / §7.9「权限不足错误态」）：非 200 响应里只有
 // 403 语义全局一致 —— 「该账号没有这条资源的权限」，与具体表单无关，所以
 // 拦截器直接跳 Forbidden 页；400/404/409 仍由调用方 catch 就地呈现。
 // 两个豁免口，防止把「故意探测权限」的调用也踢走：
 //   ① 单请求豁免：config 传 skip403Redirect: true（如权限探测、批量探测）；
 //   ② 已在 /forbidden 时不重复跳（防循环）。
-// 401 不在这里处理：会话过期由 auth store 的 token 刷新/登出流程负责。
 declare module 'axios' {
   // 挂在 AxiosRequestConfig（InternalAxiosRequestConfig 的父接口）上，
-  // 让调用方在请求 config 里直接传 skip403Redirect 而不报 TS2353。
+  // 让调用方在请求 config 里直接传 skip403Redirect / skip401Redirect 而不报 TS2353。
   export interface AxiosRequestConfig {
     skip403Redirect?: boolean
+    skip401Redirect?: boolean
   }
 }
 http.interceptors.response.use(
   (resp) => resp,
   (error) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      !error.config?.skip401Redirect &&
+      window.location.pathname !== '/login'
+    ) {
+      useAuthStore().clearSession()
+      window.location.assign('/login')
+      return Promise.reject(error)
+    }
     if (
       axios.isAxiosError(error) &&
       error.response?.status === 403 &&

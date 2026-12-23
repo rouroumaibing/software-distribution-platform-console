@@ -151,8 +151,18 @@ export const useAuthStore = defineStore('auth', {
       } catch {
         // best-effort: cookie 可能已失效
       }
+      this.clearSession()
+    },
+
+    /**
+     * 只清本地会话态，不调后端。供 http.ts 的 401 拦截器用：cookie 已失效，
+     * 再调 /auth/logout 只会再得一个 401。也供 logout() 在 best-effort 后复用。
+     */
+    clearSession(): void {
       this.user = null
       this.mode = 'login'
+      this.pendingUsername = ''
+      this.pendingReason = ''
     },
   },
 })

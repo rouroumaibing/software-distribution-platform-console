@@ -40,17 +40,17 @@ export const authApi = {
 
   // Flow A 入口：password grant。200 = 会话已建；400 reasons[0]=UPDATE_PASSWORD = 强制改密；401 = 凭据无效
   login: (username: string, password: string) =>
-    http.post<Envelope<{ authenticated: boolean }>>('/auth/login', { username, password }),
+    http.post<Envelope<{ authenticated: boolean }>>('/auth/login', { username, password }, { skip401Redirect: true }),
 
   // Flow B 回调：code 交换。200 = 会话已建
   sessionCode: (code: string, state: string) =>
-    http.post<Envelope<{ authenticated: boolean }>>('/auth/session/code', { code, state }),
+    http.post<Envelope<{ authenticated: boolean }>>('/auth/session/code', { code, state }, { skip401Redirect: true }),
 
   // 强制改密：旧密码验证放行 not-fully-set-up + temporary=false + 清 RA + logout-all
   password: (username: string, oldPassword: string, newPassword: string) =>
-    http.post<Envelope<{ changed: boolean; subject: string }>>('/auth/password', { username, oldPassword, newPassword }),
+    http.post<Envelope<{ changed: boolean; subject: string }>>('/auth/password', { username, oldPassword, newPassword }, { skip401Redirect: true }),
 
-  logout: () => http.post('/auth/logout'),
+  logout: () => http.post('/auth/logout', undefined, { skip401Redirect: true }),
 
   // ---- 平台管理：认证设置（realmsettings，需 admin / iam:user:manage）----
   // 切换协议层登录模式。切回 default 时若仍有 enabled 的 IDP → 409 拒绝。

@@ -17,5 +17,7 @@ export interface UserInfo {
 }
 
 export const userinfoApi = {
-  get: () => http.get<Envelope<UserInfo>>('/userinfo').then(unwrapEnvelope),
+  // skip401Redirect：App 启动时用 cookie 探测会话，无会话的 401 是正常结果，
+  // 不能让拦截器把还在 /login 之外的首次加载踢到登录页（路由守卫自己处理）。
+  get: () => http.get<Envelope<UserInfo>>('/userinfo', { skip401Redirect: true }).then(unwrapEnvelope),
 }
