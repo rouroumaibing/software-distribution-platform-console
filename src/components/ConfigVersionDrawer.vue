@@ -11,6 +11,7 @@ import {
   type EnvConfigVersionSummary,
 } from '@/api/envconfig'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const props = defineProps<{
   open: boolean
@@ -41,7 +42,7 @@ async function load() {
   try {
     versions.value = await envConfigApi.listVersions(props.componentId, props.envId)
   } catch (e: any) {
-    showToast('版本列表加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('版本列表加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }
@@ -73,7 +74,7 @@ async function openDetail(v: EnvConfigVersionSummary) {
     detail.value = await envConfigApi.getVersion(props.componentId, props.envId, v.version)
     view.value = 'detail'
   } catch (e: any) {
-    showToast('版本详情加载失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
+    showToast('版本详情加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }
@@ -93,7 +94,7 @@ async function runDiff() {
     diff.value = await envConfigApi.diff(props.componentId, props.envId, diffA.value, diffB.value)
     view.value = 'diff'
   } catch (e: any) {
-    showToast('diff 加载失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
+    showToast('diff 加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }

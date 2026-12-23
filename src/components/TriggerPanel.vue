@@ -8,7 +8,7 @@ import { ref, watch } from 'vue'
 import Modal from './Modal.vue'
 import { triggerApi, type PipelineTrigger, type TriggerSpec, type TriggerType } from '@/api/trigger'
 import { showToast } from '@/utils/toast'
-import { readErrorAxios } from '@/utils/pipeline'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const props = defineProps<{ open: boolean; pipelineId: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -51,7 +51,7 @@ async function load() {
     const res = await triggerApi.list(props.pipelineId, { page: 1, pageSize: 100 })
     items.value = res.items
   } catch (e) {
-    showToast('触发器列表加载失败：' + readErrorAxios(e).message, 'error')
+    showToast('触发器列表加载失败：' + apiErrorMessage(e), 'error')
   } finally {
     loading.value = false
   }
@@ -79,7 +79,7 @@ async function previewCron() {
     const res = await triggerApi.cronPreview(props.pipelineId, cronExpr.value.trim())
     cronNext.value = res.next
   } catch (e) {
-    cronErr.value = readErrorAxios(e).message
+    cronErr.value = apiErrorMessage(e)
   }
 }
 
@@ -109,7 +109,7 @@ async function submitCreate() {
     resetForm()
     await load()
   } catch (e) {
-    showToast('创建失败：' + readErrorAxios(e).message, 'error')
+    showToast('创建失败：' + apiErrorMessage(e), 'error')
   } finally {
     saving.value = false
   }
@@ -124,7 +124,7 @@ async function toggle(trig: PipelineTrigger) {
     })
     await load()
   } catch (e) {
-    showToast('启停失败：' + readErrorAxios(e).message, 'error')
+    showToast('启停失败：' + apiErrorMessage(e), 'error')
   }
 }
 
@@ -133,7 +133,7 @@ async function rotate(trig: PipelineTrigger) {
     revealedToken.value = await triggerApi.rotate(props.pipelineId, trig.id)
     await load()
   } catch (e) {
-    showToast('轮换失败：' + readErrorAxios(e).message, 'error')
+    showToast('轮换失败：' + apiErrorMessage(e), 'error')
   }
 }
 
@@ -144,7 +144,7 @@ async function remove(trig: PipelineTrigger) {
     showToast('触发器已删除', 'info')
     await load()
   } catch (e) {
-    showToast('删除失败：' + readErrorAxios(e).message, 'error')
+    showToast('删除失败：' + apiErrorMessage(e), 'error')
   }
 }
 

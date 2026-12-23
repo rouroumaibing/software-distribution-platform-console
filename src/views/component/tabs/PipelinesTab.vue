@@ -17,12 +17,12 @@ import {
   isDeleteConfirmed,
   pickLatestRuns,
   readDeleteVerdict,
-  readErrorAxios,
   runPhaseClass,
   runPhaseLabel,
   type DeleteVerdict,
   type RunLike,
 } from '@/utils/pipeline'
+import { readError } from '@/utils/httpError'
 
 const props = defineProps<{ componentId: string }>()
 const router = useRouter()
@@ -138,7 +138,7 @@ async function submitCreate() {
     // §6.1 C1：新建保存后**直接进编辑器**
     router.push(`/pipelines/${created.id}`)
   } catch (e: unknown) {
-    const { message } = readErrorAxios(e)
+    const { message } = readError(e)
     showToast('创建失败：' + message, 'error')
   } finally {
     creating.value = false
@@ -180,7 +180,7 @@ async function submitDelete() {
     closeDelete()
     await load()
   } catch (e: unknown) {
-    const { status, body } = readErrorAxios(e)
+    const { status, body } = readError(e)
     const v = readDeleteVerdict(status, body)
     if (v.blocked) {
       // 关掉强确认弹窗，改开「无法删除」弹窗（reasons 逐条来自后端）

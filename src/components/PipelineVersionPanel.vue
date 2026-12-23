@@ -20,12 +20,12 @@ import {
   diffRows,
   identicalMark,
   isNoopRollback,
-  readErrorAxios,
   rollbackWarning,
   summarizeDiff,
   versionLabel,
   versionOrigin,
 } from '@/utils/pipeline'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const props = defineProps<{
   open: boolean
@@ -83,7 +83,7 @@ async function load() {
     target.value = newest
     against.value = older
   } catch (e: unknown) {
-    loadError.value = readErrorAxios(e).message
+    loadError.value = apiErrorMessage(e)
   } finally {
     loading.value = false
   }
@@ -98,7 +98,7 @@ async function runDiff(from: number | null, to: number | null) {
   try {
     diff.value = await pipelineApi.diffVersions(props.pipelineId, to, from)
   } catch (e: unknown) {
-    showToast('对比失败：' + readErrorAxios(e).message, 'error')
+    showToast('对比失败：' + apiErrorMessage(e), 'error')
   } finally {
     diffing.value = false
   }
@@ -126,7 +126,7 @@ async function togglePreview(v: PipelineVersionSummary) {
     }))
     previewOf.value = v.version
   } catch (e: unknown) {
-    showToast('读取版本失败：' + readErrorAxios(e).message, 'error')
+    showToast('读取版本失败：' + apiErrorMessage(e), 'error')
   }
 }
 
@@ -140,7 +140,7 @@ async function confirmRollback() {
     emit('rolled-back')
     await load()
   } catch (e: unknown) {
-    showToast('回滚失败：' + readErrorAxios(e).message, 'error')
+    showToast('回滚失败：' + apiErrorMessage(e), 'error')
   } finally {
     rolling.value = false
   }

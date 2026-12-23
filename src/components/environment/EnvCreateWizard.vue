@@ -5,6 +5,7 @@
 import { reactive, ref, computed, watch } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import {
   environmentApi,
   ENV_ACCESS_LABEL,
@@ -121,7 +122,7 @@ async function parseKube() {
       showToast('解析通过：已识别 apiserver 与认证方式', 'info')
     }
   } catch (e: any) {
-    showToast('解析失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('解析失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     parsing.value = false
   }
@@ -148,7 +149,7 @@ async function savePastedAsCredential() {
     showToast('凭据已保存（明文不再留存，仅记引用）', 'info')
     pasteRaw.value = ''
   } catch (e: any) {
-    showToast('凭据保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('凭据保存失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 
@@ -247,7 +248,7 @@ async function create() {
     emit('created', env)
     emit('close')
   } catch (e: any) {
-    showToast('创建失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('创建失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     creating.value = false
   }

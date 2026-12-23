@@ -3,6 +3,7 @@
 // agent 不需要凭据；kubeconfig 三选一（引用 / 粘贴 / 手工）；ssh 主机清单 + 凭据引用。
 import { ref, computed, watch } from 'vue'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import type { EnvAccess, EnvAccessConfig } from '@/api/environment'
 import { credentialApi, type KubeParseResult, type CredentialDTO } from '@/api/credential'
 
@@ -49,7 +50,7 @@ async function parseKube() {
     if (parseResult.value.errors.length) showToast('解析发现问题，请查看下方提示', 'error')
     else showToast('解析通过：已识别 apiserver 与认证方式', 'info')
   } catch (e: any) {
-    showToast('解析失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('解析失败：' + (apiErrorMessage(e)), 'error')
   } finally { parsing.value = false }
 }
 
@@ -68,7 +69,7 @@ async function savePastedAsCredential() {
     showToast('凭据已保存（明文不再留存，仅记引用）', 'info')
     pasteRaw.value = ''
   } catch (e: any) {
-    showToast('凭据保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('凭据保存失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 

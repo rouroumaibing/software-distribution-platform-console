@@ -11,7 +11,8 @@ import { artifactApi } from '@/api/artifact'
 import { buildDeclaredRunParams, type ParamDecl } from '@/utils/pipeline'
 import { flattenLeaves } from '@/utils/valuesdoc'
 import { showToast } from '@/utils/toast'
-import { readErrorAxios, readDeleteVerdict } from '@/utils/pipeline'
+import { readDeleteVerdict } from '@/utils/pipeline'
+import { readError } from '@/utils/httpError'
 import { platformApi, inChangeWindow } from '@/api/platform'
 import { ENV_TYPE_LABEL, normalizeEnvType, targetMatchesPipeline, type PipelineEnvType } from '@/utils/task-fields'
 
@@ -209,7 +210,7 @@ async function trigger() {
     emit('triggered', run)
     emit('close')
   } catch (e: unknown) {
-    const { status, body, message } = readErrorAxios(e)
+    const { status, body, message } = readError(e)
     // 带 reasons 的拒绝（409 等）是**策略**拒绝，不是故障：在对话框里留住 reasons，
     // 否则用户只会看到一句 toast，不知道"为什么不能触发、该怎么改"。
     const verdict = readDeleteVerdict(status, body)

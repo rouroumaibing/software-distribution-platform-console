@@ -43,6 +43,7 @@ import {
   type TreeRowLike,
 } from '@/utils/tree'
 import { readDeleteVerdict } from '@/utils/pipeline'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
 const route = useRoute()
@@ -119,10 +120,6 @@ const rowsToRender = computed(() =>
 // ---------------------------------------------------------------------------
 // 加载（懒加载：每次展开都是一次请求，且是唯一来源）
 // ---------------------------------------------------------------------------
-function errText(e: any): string {
-  return e?.response?.data?.error ?? e?.message ?? '未知错误'
-}
-
 function toServiceNode(s: Service): TreeNode {
   return { id: s.id, name: s.name, kind: 'service', state: 'collapsed', children: [], service: s }
 }
@@ -175,7 +172,7 @@ async function toggleNode(node: TreeNode) {
     node.state = 'expanded'
   } catch (e: any) {
     node.state = 'error'
-    node.error = errText(e)
+    node.error = apiErrorMessage(e)
   }
 }
 
@@ -302,7 +299,7 @@ async function runSearch(q: string) {
   } catch (e: any) {
     if (seq !== searchSeq) return
     hits.value = []
-    searchError.value = '搜索失败：' + errText(e)
+    searchError.value = '搜索失败：' + apiErrorMessage(e)
   } finally {
     if (seq === searchSeq) searching.value = false
   }
@@ -421,7 +418,7 @@ async function boot() {
       }
     }
   } catch (e: any) {
-    loadError.value = '加载失败：' + errText(e)
+    loadError.value = '加载失败：' + apiErrorMessage(e)
   } finally {
     loading.value = false
     await measureViewport()
@@ -468,7 +465,7 @@ async function createOrg() {
     orgId.value = ''
     await switchOrg(org.id)
   } catch (e: any) {
-    showToast('创建失败：' + errText(e), 'error')
+    showToast('创建失败：' + apiErrorMessage(e), 'error')
   } finally {
     orgCreating.value = false
   }
@@ -482,7 +479,7 @@ async function openServiceDialog() {
     serviceTreeId.value = tree.id
     serviceDialog.value = true
   } catch (e: any) {
-    showToast('无法获取服务树：' + errText(e), 'error')
+    showToast('无法获取服务树：' + apiErrorMessage(e), 'error')
   }
 }
 
@@ -507,7 +504,7 @@ async function createService() {
     const node = findNode(roots.value, s.id)
     if (node) selectRow(node)
   } catch (e: any) {
-    showToast('创建失败：' + errText(e), 'error')
+    showToast('创建失败：' + apiErrorMessage(e), 'error')
   } finally {
     serviceCreating.value = false
   }
@@ -542,7 +539,7 @@ async function createComponent() {
       if (created) selectRow(created)
     }
   } catch (e: any) {
-    showToast('创建失败：' + errText(e), 'error')
+    showToast('创建失败：' + apiErrorMessage(e), 'error')
   } finally {
     compCreating.value = false
   }
@@ -621,7 +618,7 @@ async function confirmDelete() {
       // 不自动关弹窗（关了就看不到原因了）。
       deleteBlockedReasons.value = verdict.reasons.length ? verdict.reasons : [verdict.message]
     } else {
-      showToast('删除失败：' + errText(e), 'error')
+      showToast('删除失败：' + apiErrorMessage(e), 'error')
       deleteTarget.value = undefined
     }
   } finally {

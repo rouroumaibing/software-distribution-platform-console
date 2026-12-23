@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
 import { userinfoApi, type UserInfo } from '@/api/userinfo'
+import { readError } from '@/utils/httpError'
 
 // BFF 认证模型（AUTH-ARCHITECTURE.md）：浏览器不持 Keycloak token，只持 hub 的
 // httpOnly session cookie。所有认证操作经 hub 的 /api/v1/auth/* 端点。登录页自有
@@ -110,9 +111,9 @@ export const useAuthStore = defineStore('auth', {
         await authApi.login(username, password)
         await this.loadUserinfo()
       } catch (e) {
-        const status = (e as { response?: { status?: number } }).response?.status
+        const { status, body } = readError(e)
         if (status === 400) {
-          const reasons = (e as { response?: { data?: { reasons?: string[] } } }).response?.data?.reasons
+          const reasons = (body as { reasons?: string[] } | undefined)?.reasons
           const reason = reasons?.[0] ?? 'UNKNOWN'
           this.mode = 'updatePassword'
           this.pendingUsername = username

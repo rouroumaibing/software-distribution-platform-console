@@ -8,6 +8,7 @@ import ConfigVersionDrawer from '@/components/ConfigVersionDrawer.vue'
 import { envConfigApi, type EffectiveConfig, type SecretRef } from '@/api/envconfig'
 import { environmentApi, type Environment } from '@/api/environment'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import {
   buildRows, inputOf, rowsToOverrides, validateSecretRef,
   type ScalarKind, type ValueRow, type ValuesDoc,
@@ -76,7 +77,7 @@ async function load() {
     config.value = await envConfigApi.get(props.componentId, envId.value)
     resetInputs(config.value.overrides)
   } catch (e: any) {
-    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }
@@ -123,7 +124,7 @@ async function save(comment?: string) {
     resetInputs(config.value.overrides)
     showToast('配置已保存', 'info')
   } catch (e: any) {
-    showToast('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('保存失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     saving.value = false
   }
@@ -239,7 +240,7 @@ async function onRollback(v: number) {
     dirty.value = true
     showToast(`已载入 v${v} 的覆盖，请核对后保存为新版本`, 'info')
   } catch (e: any) {
-    showToast('载入版本失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('载入版本失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 
@@ -256,7 +257,7 @@ async function removeSecretRef(path: string) {
     resetInputs(config.value.overrides)
     showToast('已移除 secret 引用', 'info')
   } catch (e: any) {
-    showToast('移除失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('移除失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     saving.value = false
   }

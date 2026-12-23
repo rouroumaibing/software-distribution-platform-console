@@ -5,6 +5,7 @@
 import { reactive, ref, computed, watch, onMounted } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import {
   environmentApi,
   parseTestReport,
@@ -85,7 +86,7 @@ async function runTest() {
     showToast('连接测试完成', 'info')
     emit('saved', { ...draft })
   } catch (e: any) {
-    showToast('连接测试失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('连接测试失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     testing.value = false
   }
@@ -114,7 +115,7 @@ async function save() {
     showToast('配置已保存', 'info')
     emit('saved', updated)
   } catch (e: any) {
-    showToast('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('保存失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     saving.value = false
   }
@@ -127,7 +128,7 @@ async function doDelete() {
     showToast('环境已删除', 'info')
     emit('deleted', draft.id)
   } catch (e: any) {
-    showToast('删除失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('删除失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     deleting.value = false
     confirmDelete.value = false

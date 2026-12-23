@@ -328,16 +328,6 @@ export function isDeleteConfirmed(input: string, name: string): boolean {
   return input.trim() !== '' && input.trim() === name.trim()
 }
 
-/** 从 axios 异常里取出 status / body（唯一碰 axios 形状的地方，仍保持无 import）。 */
-export function readErrorAxios(err: unknown): { status?: number; body?: unknown; message: string } {
-  const e = err as { response?: { status?: number; data?: unknown }; message?: string } | undefined
-  return {
-    status: e?.response?.status,
-    body: e?.response?.data,
-    message: e?.message ?? '未知错误',
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 5. 「最近运行」列
 // ---------------------------------------------------------------------------

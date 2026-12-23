@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { http } from '@/api/http'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import { formatExpiryISO } from '@/utils/permission'
 
 /**
@@ -34,7 +35,7 @@ async function load() {
   try {
     rows.value = await http.get<{ data: PAT[] }>('/me/tokens').then((r) => r.data.data)
   } catch (e: any) {
-    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }
@@ -58,7 +59,7 @@ async function create() {
     cExpires.value = ''
     await load()
   } catch (e: any) {
-    showToast('创建失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('创建失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     creating.value = false
   }
@@ -72,7 +73,7 @@ async function doRevoke() {
     revokeTarget.value = null
     await load()
   } catch (e: any) {
-    showToast('吊销失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('吊销失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 

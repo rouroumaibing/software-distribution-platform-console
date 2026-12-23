@@ -8,6 +8,7 @@ import { componentApi, type Component } from '@/api/component'
 import { capabilitiesApi } from '@/api/capabilities'
 import { useAuthStore } from '@/stores/auth'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,7 +37,7 @@ async function load() {
     }
   } catch (e: any) {
     component.value = undefined
-    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }

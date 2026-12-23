@@ -8,6 +8,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import { runApi, streamRunLogs, streamRunProgress, type PipelineRun, type PipelineRunPhase, type TaskRun, type TaskRunAttempt, type TaskRunLog } from '@/api/run'
 import { isRunCancellable, isRunTerminal, isTaskRerunnable } from '@/utils/run'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const route = useRoute()
 const pipelineId = route.params.pipelineId as string
@@ -43,7 +44,7 @@ onMounted(async () => {
   try {
     await refresh()
   } catch (e: any) {
-    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }
@@ -250,7 +251,7 @@ async function redispatch() {
     showToast('已重新投递', 'info')
     await refresh()
   } catch (e: any) {
-    showToast('重新投递失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('重新投递失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 
@@ -275,7 +276,7 @@ async function cancelRun() {
     showToast('已发送取消请求', 'info')
     await refresh()
   } catch (e: any) {
-    showToast('取消失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('取消失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     cancelling.value = false
   }
@@ -290,7 +291,7 @@ async function rerunTask(t: TaskRun) {
     // rerun 端点已把旧代归档到历史表，立即刷新，不等下一次选中变化。
     await loadAttempts()
   } catch (e: any) {
-    showToast('重跑失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('重跑失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 
@@ -312,7 +313,7 @@ async function decide(approved: boolean) {
     approvalModal.value = false
     await refresh()
   } catch (e: any) {
-    showToast('提交失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('提交失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     approving.value = false
   }

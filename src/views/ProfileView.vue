@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { profileApi } from '@/api/profile'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 /**
  * 个人信息：姓名 / 邮箱可改，由 hub 代理写回 Keycloak；用户名 / sub / 平台角色只读。
@@ -50,7 +51,7 @@ async function save() {
     showToast('个人信息已更新', 'info')
   } catch (err: unknown) {
     const e2 = err as { response?: { data?: { error?: string } }; message?: string }
-    showToast('保存失败：' + (e2?.response?.data?.error ?? e2?.message ?? '未知错误'), 'error')
+    showToast('保存失败：' + (apiErrorMessage(e2)), 'error')
   } finally {
     saving.value = false
   }

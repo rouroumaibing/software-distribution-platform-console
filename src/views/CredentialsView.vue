@@ -7,6 +7,7 @@ import Modal from '@/components/Modal.vue'
 import { credentialApi, type CredentialDTO, type CredentialInput, type KubeParseResult } from '@/api/credential'
 import { CREDENTIAL_SCOPE_OPTIONS, CREDENTIAL_TYPE_OPTIONS, credentialScopeLabel, credentialTypeLabel } from '@/utils/credential'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const creds = ref<CredentialDTO[]>([])
 const total = ref(0)
@@ -128,8 +129,7 @@ async function previewKubeconfig() {
 }
 
 function msg(e: unknown): string {
-  const anyE = e as { response?: { data?: { error?: string } }; message?: string }
-  return anyE?.response?.data?.error || anyE?.message || '未知错误'
+  return apiErrorMessage(e)
 }
 
 const scopeText = (c: CredentialDTO) => (c.scope ? `${credentialScopeLabel(c.scope)}${c.scopeId ? ' · ' + c.scopeId.slice(0, 8) : ''}` : '全局')

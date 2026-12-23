@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { runApi, type PipelineRun, type TaskRunLog, type TaskRun } from '@/api/run'
 import { pipelineApi, type Pipeline } from '@/api/pipeline'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -28,7 +29,7 @@ onMounted(async () => {
     runs.value = all.slice(0, 20)
     if (runs.value.length > 0) await selectRun(runs.value[0].id)
   } catch (e: any) {
-    showToast('加载失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('加载失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     loading.value = false
   }

@@ -14,6 +14,7 @@ import {
   type ReleaseConfig,
 } from '@/api/pipeline'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import {
   INTENT_TO_TYPE,
   TASK_INTENTS,
@@ -236,7 +237,7 @@ async function save() {
     emit('saved')
     emit('close')
   } catch (e: any) {
-    showToast('保存失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('保存失败：' + (apiErrorMessage(e)), 'error')
   } finally {
     saving.value = false
   }

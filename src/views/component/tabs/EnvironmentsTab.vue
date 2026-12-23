@@ -4,6 +4,7 @@
 // /environment-groups、/credentials、/environments/:id/test（均已实现）。
 import { onMounted, ref, computed } from 'vue'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import {
   environmentApi,
   environmentGroupApi,
@@ -45,7 +46,7 @@ async function loadAll() {
     credentials.value = c.items
     await loadTargets()
   } catch (err: any) {
-    error.value = '加载环境数据失败：' + (err?.response?.data?.error ?? err?.message ?? '未知错误')
+    error.value = '加载环境数据失败：' + (apiErrorMessage(err))
   } finally {
     loading.value = false
   }
@@ -98,7 +99,7 @@ async function onCreateGroup() {
     groups.value.push(g)
     showToast('分组已创建', 'info')
   } catch (e: any) {
-    showToast('创建分组失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('创建分组失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 
@@ -116,7 +117,7 @@ async function onDeleteGroup(id: string) {
     groups.value = groups.value.filter((x) => x.id !== id)
     showToast('分组已删除', 'info')
   } catch (e: any) {
-    showToast('删除分组失败：' + (e?.response?.data?.error ?? e?.message ?? '未知错误'), 'error')
+    showToast('删除分组失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 </script>

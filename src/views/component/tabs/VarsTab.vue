@@ -17,6 +17,7 @@ import {
   type VariableGroupBinding,
 } from '@/api/variablegroup'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -97,7 +98,7 @@ async function bind(g: VariableGroup) {
     showToast(`已绑定变量组「${g.name}」`, 'info')
     await loadBindings()
   } catch (e: any) {
-    showToast('绑定失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
+    showToast('绑定失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 
@@ -109,7 +110,7 @@ async function unbind(g: VariableGroup) {
     showToast(`已解绑变量组「${g.name}」`, 'info')
     await loadBindings()
   } catch (e: any) {
-    showToast('解绑失败：' + (e?.response?.data?.error ?? e?.message ?? ''), 'error')
+    showToast('解绑失败：' + (apiErrorMessage(e)), 'error')
   }
 }
 

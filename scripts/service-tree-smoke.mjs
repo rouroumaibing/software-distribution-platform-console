@@ -263,7 +263,7 @@ check('懒加载四态在页面里真的被处理（加载中 / 失败 / 成功 
   assert.ok(src.includes("node.state = 'loading'"))
   assert.ok(src.includes("node.state = 'expanded'"))
   assert.ok(src.includes("node.state = 'error'"), '失败必须落到 error 态（不能静默吞）')
-  assert.ok(src.includes('node.error = errText(e)'), '失败原因要挂到节点上，行内可见')
+  assert.ok(src.includes('node.error = apiErrorMessage(e)'), '失败原因要挂到节点上，行内可见（经统一错误文案入口）')
   assert.ok(src.includes('knownCount'), '折叠后要记住子节点数，否则永远显示不出「N 项」')
 })
 

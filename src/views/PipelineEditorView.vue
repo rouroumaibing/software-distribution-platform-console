@@ -36,7 +36,6 @@ import {
   nextExecutionMode,
   objToYaml,
   readDeleteVerdict,
-  readErrorAxios,
   sanitizeParamDecls,
   taskTypeClass,
   taskTypeIcon,
@@ -44,6 +43,7 @@ import {
   type PipelineRequestBody,
   type StageExecutionMode,
 } from '@/utils/pipeline'
+import { apiErrorMessage, readError } from '@/utils/httpError'
 import { ENV_TYPE_LABEL, normalizeEnvType } from '@/utils/task-fields'
 
 const route = useRoute()
@@ -196,7 +196,7 @@ async function removeTask(t: PipelineTaskTemplate) {
     showToast('子任务已删除', 'info')
     await load()
   } catch (e: unknown) {
-    showToast('删除失败：' + readErrorAxios(e).message, 'error')
+    showToast('删除失败：' + apiErrorMessage(e), 'error')
   }
 }
 
@@ -216,7 +216,7 @@ async function addStage() {
     stageName.value = ''
     await load()
   } catch (e: unknown) {
-    showToast('创建失败：' + readErrorAxios(e).message, 'error')
+    showToast('创建失败：' + apiErrorMessage(e), 'error')
   }
 }
 
@@ -226,7 +226,7 @@ async function removeStage(s: PipelineStage) {
     showToast('阶段已删除', 'info')
     await load()
   } catch (e: unknown) {
-    showToast('删除失败：' + readErrorAxios(e).message, 'error')
+    showToast('删除失败：' + apiErrorMessage(e), 'error')
   }
 }
 
@@ -302,7 +302,7 @@ async function commitSave() {
     previewOpen.value = false
     await load()
   } catch (e: unknown) {
-    showToast('保存失败：' + readErrorAxios(e).message, 'error')
+    showToast('保存失败：' + apiErrorMessage(e), 'error')
   } finally {
     saving.value = false
   }
@@ -334,7 +334,7 @@ async function submitDelete() {
     deleteOpen.value = false
     router.push(`/components/${componentId.value ?? ''}?tab=pipelines`)
   } catch (e: unknown) {
-    const { status, body } = readErrorAxios(e)
+    const { status, body } = readError(e)
     const v = readDeleteVerdict(status, body)
     if (v.blocked) {
       deleteOpen.value = false
