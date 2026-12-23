@@ -42,6 +42,7 @@ import {
   type LazyState,
   type TreeRowLike,
 } from '@/utils/tree'
+import { readDeleteVerdict } from '@/utils/pipeline'
 import { showToast } from '@/utils/toast'
 
 const route = useRoute()
@@ -596,14 +597,6 @@ function removeNodeFromTree(node: TreeNode) {
   }
 }
 
-/** 后端 409 拒绝原因：优先读结构化 reasons 列表，回退到 error 文案。 */
-function blockedReasons(e: any): string[] {
-  const reasons = e?.response?.data?.reasons
-  if (Array.isArray(reasons) && reasons.length > 0) return reasons
-  const msg = e?.response?.data?.error ?? errText(e)
-  return msg ? [msg] : ['删除被拒绝']
-}
-
 async function confirmDelete() {
   const node = deleteTarget.value
   if (!node) return
@@ -619,10 +612,14 @@ async function confirmDelete() {
     showToast(`已删除${kindLabel(node.kind)}「${node.name}」`, 'info')
     deleteTarget.value = undefined
   } catch (e: any) {
-    if (e?.response?.status === 409) {
+    // 删除判定只走 readDeleteVerdict 这一份（§7.4「唯一的判定点」）：
+    // 409 或任何带结构化 reasons 的响应都算阻塞，与 readDeleteVerdict 的防御口径一致，
+    // 不再各自只认 status===409（#18）。
+    const verdict = readDeleteVerdict(e?.response?.status, e?.response?.data)
+    if (verdict.blocked) {
       // 活跃运行等硬规则拒绝：把 reasons 留在确认框里，让用户看清为什么不能删，
       // 不自动关弹窗（关了就看不到原因了）。
-      deleteBlockedReasons.value = blockedReasons(e)
+      deleteBlockedReasons.value = verdict.reasons.length ? verdict.reasons : [verdict.message]
     } else {
       showToast('删除失败：' + errText(e), 'error')
       deleteTarget.value = undefined
