@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { checkContract } from './contract-lib.mjs'
+import { ADMIN_SECTIONS } from '../src/views/admin/section.ts'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCS = path.resolve(
@@ -183,6 +184,24 @@ const NAV_PROTO_TO_ROUTE = {
   'admin-clusterperm': 'admin/cluster-permissions', 'admin-credentials': 'admin/credentials',
   'admin-dashboard': 'admin/dashboard', 'admin-settings': 'admin/settings',
 }
+check('左栏管理域条目的文案 / 图标与 ADMIN_SECTIONS 逐字一致（console#19）', () => {
+  // MainLayout 的条目保持字面量形态（契约提取器的读取接口），所以不能派生；
+  // 改了 section.ts 漏改菜单在这里变红，而不是等用户发现菜单名 ≠ 页头名。
+  const itemRe = /path:\s*'(\/admin\/[^']+)',\s*label:\s*'([^']+)',\s*icon:\s*'([^']+)'/g
+  const byPath = new Map(ADMIN_SECTIONS.map((d) => [d.path, d]))
+  let seen = 0
+  let m
+  const at = src.layout.indexOf('const visibleGroups = computed')
+  const slice = src.layout.slice(at, src.layout.indexOf('\n})', at))
+  while ((m = itemRe.exec(slice)) !== null) {
+    const def = byPath.get(m[1])
+    if (!def) continue // /admin/dashboard 不在 ADMIN_SECTIONS（入口聚合页，无页头）
+    seen++
+    assert.equal(m[2], def.title, `${m[1]} 菜单名「${m[2]}」≠ section.ts「${def.title}」`)
+    assert.equal(m[3], def.icon, `${m[1]} 图标「${m[3]}」≠ section.ts「${def.icon}」`)
+  }
+  assert.equal(seen, ADMIN_SECTIONS.length, `左栏管理域条目数 ${seen} ≠ ADMIN_SECTIONS ${ADMIN_SECTIONS.length}`)
+})
 check('原型 NAV_GROUPS 对齐源码（经页面 key→路由映射）', () => {
   const normalized = protoNav.map((g) => ({
     label: g.label,
@@ -194,12 +213,16 @@ check('原型 NAV_GROUPS 对齐源码（经页面 key→路由映射）', () => 
   assert.deepEqual(normalized, srcNav,
     `源码=${JSON.stringify(srcNav)} 原型归一化=${JSON.stringify(normalized)}`)
 })
-check('被收拢的管理域在平台管理台入口页仍可达', () => {
-  for (const p of ['admin/auth', 'admin/credentials', 'admin/cluster-permissions',
-    'admin/settings', 'admin/permission-approvals']) {
-    assert.ok(src.dashboard.includes(`path: '/${p}'`), `入口页缺 ${p}`)
-    assert.ok(src.search.includes(`id: '/${p}'`), `全局搜索缺 ${p}`)
+check('被收拢的管理域在平台管理台入口页与全局搜索仍可达', () => {
+  // 入口卡片与搜索直达项都从 ADMIN_SECTIONS 派生（console#19）：可达 = 两处都接上了派生源，
+  // 且表里有这些域。不再逐路径找字面量——字面量已不存在，找它会把派生当成缺失。
+  const need = ['admin/auth', 'admin/credentials', 'admin/cluster-permissions',
+    'admin/settings', 'admin/permission-approvals']
+  for (const p of need) {
+    assert.ok(ADMIN_SECTIONS.some((d) => d.path === `/${p}`), `ADMIN_SECTIONS 缺 ${p}`)
   }
+  assert.ok(src.dashboard.includes('adminSectionDef('), '入口页未从 ADMIN_SECTIONS 派生')
+  assert.ok(src.search.includes('ADMIN_SECTIONS.map('), '全局搜索未从 ADMIN_SECTIONS 派生')
 })
 check('旧分组标签已从源码与原型清除', () => {
   assert.ok(!src.layout.includes("label: '平台治理'") && !src.layout.includes("label: '交付前置'"),

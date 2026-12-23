@@ -3,21 +3,27 @@
 // 守卫已在 router.beforeEach 施加（非 admin → /forbidden）。本页只做平台级
 // 入口聚合：展示当前平台角色并链接到既有管理子页（权限/接入/凭据/审计/设置/审批）。
 import { useAuthStore } from '@/stores/auth'
+import { adminSectionDef, type AdminSection } from '@/views/admin/section'
 
 const auth = useAuthStore()
 
-// 方案 A 左栏只保留「用户与权限 / 权限审批 / 审计日志 / 接入管理」四项；
-// 被收拢的六个管理域全部在本页保留入口，功能不因导航精简而丢失。
-const sections = [
-  { path: '/admin/permissions', label: '用户与平台权限', desc: '用户 / 用户组 / 组织与平台角色绑定' },
-  { path: '/admin/auth', label: '认证设置', desc: '登录模式与身份提供商' },
-  { path: '/admin/permission-approvals', label: '权限审批', desc: '权限申请待审与历史' },
-  { path: '/admin/targets', label: '接入管理', desc: '目标集群 / 主机 / 凭据 / 集群权限' },
-  { path: '/admin/credentials', label: '凭据管理', desc: '平台级凭据存储' },
-  { path: '/admin/cluster-permissions', label: '集群权限', desc: '集群角色绑定与 kubeconfig 管理' },
-  { path: '/admin/audit', label: '平台审计日志', desc: '平台操作审计' },
-  { path: '/admin/settings', label: '平台设置', desc: '平台全局配置' },
+// 入口卡片从 ADMIN_SECTIONS 派生（页面名与左栏 / 页头同源）；这里只决定卡片顺序与
+// 比页头副标题更短的一句说明。
+const CARD_DESC: Record<AdminSection, string> = {
+  permissions: '用户 / 用户组 / 组织与平台角色绑定',
+  auth: '登录模式与身份提供商',
+  'permission-approvals': '权限申请待审与历史',
+  targets: '目标集群 / 主机 / 凭据 / 集群权限',
+  credentials: '平台级凭据存储',
+  'cluster-permissions': '集群角色绑定与 kubeconfig 管理',
+  audit: '平台操作审计',
+  settings: '平台全局配置',
+}
+const CARD_ORDER: AdminSection[] = [
+  'permissions', 'auth', 'permission-approvals', 'targets',
+  'credentials', 'cluster-permissions', 'audit', 'settings',
 ]
+const sections = CARD_ORDER.map((key) => ({ ...adminSectionDef(key), desc: CARD_DESC[key] }))
 </script>
 
 <template>
@@ -30,7 +36,7 @@ const sections = [
     </header>
     <div class="cards">
       <router-link v-for="s in sections" :key="s.path" :to="s.path" class="card">
-        <span class="ct">{{ s.label }}</span>
+        <span class="ct">{{ s.title }}</span>
         <span class="cd">{{ s.desc }}</span>
       </router-link>
     </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 平台管理薄壳：按 props.section 选中一个管理域视图，页头/切换条由 AdminPageHeader 统一提供。
+// 平台管理薄壳：按 props.section 选中一个管理域视图，页头（标题/副标题）由 AdminPageHeader 统一提供。
 // 各域自行 onMounted 取数与维护状态，路由侧 L1 守卫（/admin/* 需 admin）保持不变。
 import type { AdminSection } from './admin/section'
 import AdminPageHeader from './admin/AdminPageHeader.vue'

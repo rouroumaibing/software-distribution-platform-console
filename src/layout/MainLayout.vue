@@ -17,6 +17,7 @@ import { themeToggleLabel, themeToggleTitle } from '@/utils/theme'
 import { openPalette } from '@/composables/useGlobalSearch'
 import { notificationApi, streamNotifications, type Notification, type NotificationList } from '@/api/notification'
 import { permissionApi } from '@/api/permission'
+import { ADMIN_SECTIONS } from '@/views/admin/section'
 
 const route = useRoute()
 const router = useRouter()
@@ -228,6 +229,9 @@ const visibleGroups = computed<MenuGroup[]>(() => {
   // L1：仅 admin 见平台管理面（dev server 旁路下亦可见，见 auth.ts）。
   // 各组均为固定入口，不随资源或用户行为增长（S5）。
   if (auth.authDisabled || auth.roles.includes('admin')) {
+    // 管理域条目的文案 / 图标须与 ADMIN_SECTIONS（section.ts）逐字一致——
+    // 这里的字面量形态是契约提取器（contract-lib nav_groups）的读取接口，故不写成派生；
+    // 一致性由 prototype-contract-smoke 的对账断言守住。
     g.push({
       label: '权限与审计',
       items: [
@@ -263,12 +267,7 @@ const activePath = computed(() => {
   if (p.startsWith('/admin/')) {
     // 2026-12-10 显性化后每个管理域都是左栏实项：前缀命中即自身，
     // 不再需要方案 A 的收拢归宿映射（auth→permissions 等）。
-    const adminPaths = [
-      '/admin/permission-approvals', '/admin/permissions',
-      '/admin/auth', '/admin/audit', '/admin/targets', '/admin/cluster-permissions',
-      '/admin/credentials', '/admin/dashboard', '/admin/settings',
-    ]
-    const hit = adminPaths.find((path) => p.startsWith(path))
+    const hit = ['/admin/dashboard', ...ADMIN_SECTIONS.map((s) => s.path)].find((path) => p.startsWith(path))
     return hit ?? '/admin/dashboard'
   }
   return '/' + (route.path.split('/')[1] ?? '')

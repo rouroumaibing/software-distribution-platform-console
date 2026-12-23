@@ -137,4 +137,11 @@ router.beforeEach(async (to) => {
   return { path: '/user/login', query: { redirect: to.fullPath } }
 })
 
+// 文档标题跟随路由：meta.title 在此被消费（浏览器标签页 / 历史 / 书签可见）。
+// 无 title 的路由回落到产品名，与 index.html 的 <title> 一致。
+router.afterEach((to) => {
+  const title = to.meta.title as string | undefined
+  document.title = title ? `${title} · SDP` : 'Software Distribution Platform'
+})
+
 export default router
