@@ -6,7 +6,7 @@
 import { computed, onMounted, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { type Environment } from '@/api/environment'
-import { listPaged } from '@/api/crud'
+import { listAllPaged } from '@/api/crud'
 import {
   clusterPermissionApi,
   type ClusterBinding,
@@ -44,10 +44,11 @@ async function load() {
     const [bs, envs] = await Promise.all([
       clusterPermissionApi.list().catch(() => [] as ClusterBinding[]),
       // 环境下拉需全部可选项：默认分页（pageSize=20）会在环境增多后把选项挤出，导致无法新建绑定。
-      listPaged<Environment>('/environments', { page: 1, pageSize: 1000 }).catch(() => ({ items: [] as Environment[] })),
+      // hub 把 pageSize 静默截到 100，所以不能靠一个大 pageSize 拿全量，必须翻页（#15）。
+      listAllPaged<Environment>('/environments').catch(() => [] as Environment[]),
     ])
     bindings.value = bs.map((x) => ({ ...x }))
-    environments.value = envs.items ?? []
+    environments.value = envs
   } finally {
     loading.value = false
   }

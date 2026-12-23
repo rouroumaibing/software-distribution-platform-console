@@ -40,3 +40,23 @@ export function listPaged<T>(path: string, pagination?: Pagination, query?: Reco
     .get<Envelope<PagedData<T>>>(path, { ...cfg, params: { ...(pagination ?? {}), ...(query ?? {}) } })
     .then(unwrapEnvelope)
 }
+
+// hub 的普通列表端点把 pageSize 静默截到 100（common/pagination.go maxPageSize），不报错。
+// 「一次拿全量」的调用方若直接传 pageSize=1000 只会拿到前 100 条且毫无提示（#15）。
+// listAllPaged 以 hub 允许的页大小逐页拉取直到 items 覆盖 total，返回合并后的完整列表。
+// 上限 maxPages 是防失控闸：数据量异常时停止并返回已拉到的部分，而不是无限翻页。
+export async function listAllPaged<T>(
+  path: string,
+  query?: Record<string, unknown>,
+  cfg?: AxiosRequestConfig,
+  maxPages = 50,
+): Promise<T[]> {
+  const pageSize = 100
+  const all: T[] = []
+  for (let page = 1; page <= maxPages; page++) {
+    const data = await listPaged<T>(path, { page, pageSize }, query, cfg)
+    all.push(...data.items)
+    if (data.items.length === 0 || all.length >= data.total) break
+  }
+  return all
+}
