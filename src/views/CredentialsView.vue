@@ -7,6 +7,7 @@ import Modal from '@/components/Modal.vue'
 import { credentialApi, type CredentialDTO, type CredentialInput, type KubeParseResult } from '@/api/credential'
 import { CREDENTIAL_SCOPE_OPTIONS, CREDENTIAL_TYPE_OPTIONS, credentialScopeLabel, credentialTypeLabel } from '@/utils/credential'
 import { showToast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
 import { apiErrorMessage } from '@/utils/httpError'
 
 const creds = ref<CredentialDTO[]>([])
@@ -104,7 +105,7 @@ async function save() {
 }
 
 async function remove(c: CredentialDTO) {
-  if (!window.confirm(`删除凭据「${c.name}」？引用它的目标/环境将失去该凭据。`)) return
+  if (!(await confirm({ title: '删除凭据', message: `删除凭据「${c.name}」？引用它的目标 / 环境将失去该凭据。`, danger: true, confirmLabel: '删除' }))) return
   try {
     await credentialApi.remove(c.id)
     showToast('已删除', 'info')

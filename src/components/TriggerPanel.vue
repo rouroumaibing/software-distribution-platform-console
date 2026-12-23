@@ -8,6 +8,7 @@ import { ref, watch } from 'vue'
 import Modal from './Modal.vue'
 import { triggerApi, type PipelineTrigger, type TriggerSpec, type TriggerType } from '@/api/trigger'
 import { showToast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
 import { apiErrorMessage } from '@/utils/httpError'
 
 const props = defineProps<{ open: boolean; pipelineId: string }>()
@@ -138,7 +139,7 @@ async function rotate(trig: PipelineTrigger) {
 }
 
 async function remove(trig: PipelineTrigger) {
-  if (!window.confirm(`删除触发器「${trig.name}」？`)) return
+  if (!(await confirm({ title: '删除触发器', message: `删除触发器「${trig.name}」？`, danger: true, confirmLabel: '删除' }))) return
   try {
     await triggerApi.remove(props.pipelineId, trig.id)
     showToast('触发器已删除', 'info')

@@ -7,6 +7,7 @@ import Modal from '@/components/Modal.vue'
 import { authApi, type IdentityProvider } from '@/api/auth'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
 
 const authLoginMode = ref<'default' | 'keycloak'>('default')
 const authModeSaving = ref(false)
@@ -107,7 +108,7 @@ async function saveIdp() {
   }
 }
 async function deleteIdp(idp: IdentityProvider) {
-  if (!window.confirm(`删除身份提供商「${idp.alias}」？已通过该 IdP 登录的用户将无法通过此入口登录。`)) return
+  if (!(await confirm({ title: '删除身份提供商', message: `删除身份提供商「${idp.alias}」？已通过该 IdP 登录的用户将无法通过此入口登录。`, danger: true, confirmLabel: '删除' }))) return
   try {
     await authApi.deleteIDP(idp.alias)
     showToast('已删除身份提供商', 'info')

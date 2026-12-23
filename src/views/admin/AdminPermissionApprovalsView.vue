@@ -4,6 +4,7 @@
 import { onMounted, ref } from 'vue'
 import { permissionApi, type PermissionRequest } from '@/api/permission'
 import { showToast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
 
 const pending = ref<PermissionRequest[]>([])
 const decided = ref<PermissionRequest[]>([])
@@ -21,7 +22,7 @@ async function load() {
 }
 
 async function approve(r: PermissionRequest) {
-  if (!window.confirm(`批准 ${r.requester} 的 ${r.requestedRoleKind} 角色申请？`)) return
+  if (!(await confirm({ title: '批准角色申请', message: `批准 ${r.requester} 的 ${r.requestedRoleKind} 角色申请？`, confirmLabel: '批准' }))) return
   try {
     await permissionApi.permissionRequests.approve(r.id)
     showToast('已批准，绑定已生效', 'info')

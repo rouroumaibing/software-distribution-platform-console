@@ -6,6 +6,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import { installPaletteShortcut } from '@/composables/useGlobalSearch'
 import ToastHost from '@/components/ToastHost.vue'
+import ConfirmHost from '@/components/ConfirmHost.vue'
 
 let uninstallShortcut: (() => void) | undefined
 
@@ -22,4 +23,5 @@ onBeforeUnmount(() => {
   <router-view />
   <CommandPalette />
   <ToastHost />
+  <ConfirmHost />
 </template>

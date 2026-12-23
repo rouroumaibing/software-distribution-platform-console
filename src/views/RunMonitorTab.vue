@@ -260,7 +260,9 @@ async function redispatch() {
 //（由 scripts/run-control-smoke.mjs 钉住），与后端 CancelRun 的 switch 对齐。
 const canCancel = computed(() => !!run.value && isRunCancellable(run.value.phase))
 
-// 取消运行：两段式内联确认（不依赖 window.confirm，Electron 内嵌预览下不可靠）。
+// 取消运行：两段式内联确认——按钮原地变为「再次点击确认」，不打断用户对日志的阅读。
+// 全仓其他不可逆操作走 utils/confirm 的弹窗确认（同样不依赖 window.confirm：原生
+// confirm 在 Electron 内嵌预览等宿主下不可靠，且承载不了产品文案与危险样式）。
 const confirmingCancel = ref(false)
 const cancelling = ref(false)
 

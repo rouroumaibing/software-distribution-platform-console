@@ -10,6 +10,7 @@ import {
 } from '@/utils/permission'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
 
 const roles = ref<PlatformRole[]>([])
 const componentRoles = ref<ComponentRole[]>([])
@@ -98,7 +99,7 @@ async function saveRole() {
 }
 async function deleteRole(r: PlatformRole) {
   if (r.isSystem) return
-  if (!window.confirm(`删除平台角色「${r.name}」？被引用的角色会拒绝删除。`)) return
+  if (!(await confirm({ title: '删除平台角色', message: `删除平台角色「${r.name}」？被引用的角色会拒绝删除。`, danger: true, confirmLabel: '删除' }))) return
   try {
     await permissionApi.platformRoles.remove(r.id)
     showToast('已删除角色', 'info')
@@ -158,7 +159,7 @@ async function saveCompRole() {
 }
 async function deleteCompRole(r: ComponentRole) {
   if (r.isSystem) return
-  if (!window.confirm(`删除组件角色「${r.name}」？仍被绑定引用的角色会拒绝删除。`)) return
+  if (!(await confirm({ title: '删除组件角色', message: `删除组件角色「${r.name}」？仍被绑定引用的角色会拒绝删除。`, danger: true, confirmLabel: '删除' }))) return
   try {
     await permissionApi.componentRoles.remove(r.id)
     showToast('已删除组件角色', 'info')

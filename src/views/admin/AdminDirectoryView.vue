@@ -8,6 +8,7 @@ import { isAxiosStatus } from '@/api/http'
 import { copyText } from '@/utils/clipboard'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { confirm } from '@/utils/confirm'
 import { isAllOrgMembership, isDefaultAdminGroup, isDefaultAdminMembership } from '@/utils/permission'
 import { useAdminDirectory } from './useAdminDirectory'
 import { orgApi, orgMembershipApi, type Org, type OrgMembership } from '@/api/org'
@@ -82,7 +83,7 @@ async function saveOrgBinding() {
 }
 async function removeOrgBinding(m: OrgMembership) {
   if (isDefaultAdminMembership(m)) return
-  if (!window.confirm(`移除「${m.orgName}」的归属关系？`)) return
+  if (!(await confirm({ title: '移除归属关系', message: `移除「${m.orgName}」的归属关系？`, danger: true, confirmLabel: '移除' }))) return
   try {
     await orgMembershipApi.unbind(m.id)
     showToast('已移除归属', 'info')
@@ -177,7 +178,7 @@ async function saveUser() {
   }
 }
 async function resetPassword(u: KCUser) {
-  if (!window.confirm(`为用户「${u.username}」重置密码？将生成新的临时口令，旧口令立即失效。`)) return
+  if (!(await confirm({ title: '重置密码', message: `为用户「${u.username}」重置密码？将生成新的临时口令，旧口令立即失效。`, danger: true, confirmLabel: '重置' }))) return
   try {
     const r = await directoryApi.users.resetPassword(u.id)
     pwShow.value = { title: '密码已重置', username: u.username, password: r?.password ?? '' }
@@ -187,7 +188,7 @@ async function resetPassword(u: KCUser) {
 }
 async function toggleUser(u: KCUser) {
   const verb = u.enabled ? '停用' : '启用'
-  if (!window.confirm(`${verb}用户「${u.username}」？`)) return
+  if (!(await confirm({ title: `${verb}用户`, message: `${verb}用户「${u.username}」？`, danger: u.enabled, confirmLabel: verb }))) return
   try {
     await directoryApi.users.update(u.id, { enabled: !u.enabled })
     showToast(`已${verb}`, 'info')
@@ -271,7 +272,7 @@ async function addMember() {
 async function removeMember(u: KCUser) {
   const g = membersGroup.value
   if (!g || isDefaultAdminGroup(g)) return
-  if (!window.confirm(`把「${u.username}」移出「${g.name}」？`)) return
+  if (!(await confirm({ title: '移出用户组', message: `把「${u.username}」移出「${g.name}」？`, danger: true, confirmLabel: '移出' }))) return
   try {
     await directoryApi.groups.removeMember(g.id, u.id)
     await openMembers(g)
