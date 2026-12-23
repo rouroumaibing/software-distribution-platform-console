@@ -302,11 +302,12 @@ check('服务端搜索：防抖 + 丢弃过期响应 + 不吞错', () => {
 })
 
 check('⌘K 浮层：服务端优先、客户端索引兜底，且降级可见', () => {
-  const src = read('../src/composables/useGlobalSearch.ts')
+  // 状态机在 stores/globalSearch.ts（console#20 迁入 Pinia）；composable 只是薄入口。
+  const src = read('../src/stores/globalSearch.ts')
   assert.ok(src.includes('searchApi.query('), '⌘K 应优先走服务端搜索')
   assert.ok(src.includes('buildResourceIndex'), '空查询的"头部视图"与降级仍需要索引')
   assert.ok(src.includes('serverActive'), '必须有"用服务端结果"的判定')
-  assert.ok(/serverQuery === state\.debounced/.test(src), '服务端结果必须只在"属于当前查询词"时使用')
+  assert.ok(/serverQuery\.value === debounced\.value/.test(src), '服务端结果必须只在"属于当前查询词"时使用')
   assert.ok(src.includes('fallbackNotice'), '降级提示必须能被浮层读到')
   const palette = read('../src/components/CommandPalette.vue')
   assert.ok(palette.includes('fallbackNotice'), '降级提示必须在浮层里渲染出来（静默降级会误导）')

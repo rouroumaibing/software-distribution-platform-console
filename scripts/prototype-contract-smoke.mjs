@@ -29,7 +29,7 @@ const src = {
   tabs: read(path.join(REPO, 'src/views/ComponentDetailView.vue')),
   layout: read(path.join(REPO, 'src/layout/MainLayout.vue')),
   dashboard: read(path.join(REPO, 'src/views/AdminDashboardView.vue')),
-  search: read(path.join(REPO, 'src/composables/useGlobalSearch.ts')),
+  search: read(path.join(REPO, 'src/stores/globalSearch.ts')),
   adminTargets: read(path.join(REPO, 'src/views/admin/AdminTargetsView.vue')),
   adminPermissions: read(path.join(REPO, 'src/views/admin/AdminPermissionsView.vue')),
 }

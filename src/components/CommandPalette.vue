@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 全局搜索浮层（⌘K / Ctrl+K）—— CONSOLE-UI-DESIGN.md §5.3（R-7）+ §7.5。
-// 职责只有渲染与键盘事件；状态在 `useGlobalSearch.ts`，纯逻辑在 `utils/search.ts`。
+// 职责只有渲染与键盘事件；状态在 `stores/globalSearch.ts`，纯逻辑在 `utils/search.ts`。
 // 键盘契约（§5.3）：↑↓ 选择、Enter 打开、Esc 关闭；结果上限 20 条。
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -22,7 +22,7 @@ const inputEl = ref<HTMLInputElement>()
 const listEl = ref<HTMLElement>()
 
 /** 结果区已渲染几行 —— 四态下 foot 的计数文案要区分"没在搜"和"搜了没命中"。 */
-const showList = computed(() => status.value === 'ready')
+const showList = computed(() => status === 'ready')
 const hintText = computed(() =>
   state.query.trim() ? `无匹配「${state.query.trim()}」` : '资源索引为空 —— 先建组织 / 服务 / 组件',
 )
