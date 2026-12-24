@@ -21,6 +21,7 @@ import { credentialApi, type CredentialDTO } from '@/api/credential'
 import type { Target } from '@/api/target'
 import CredentialArea from './CredentialArea.vue'
 import ConnectionTest from './ConnectionTest.vue'
+import { ENV_TYPE_LABEL } from '@/constants/labels'
 
 const props = defineProps<{
   env: Environment
@@ -144,7 +145,7 @@ async function doDelete() {
         <span class="badge" :style="{ background: statusMeta.dot + '22', color: statusMeta.dot }">
           <span class="pt" :style="{ background: statusMeta.dot }"></span>{{ statusMeta.label }}
         </span>
-        <span class="badge" :class="draft.type === 'production' ? 'b-fail' : 'b-pend'">{{ draft.type }}</span>
+        <span class="badge" :class="draft.type === 'production' ? 'b-fail' : 'b-pend'">{{ ENV_TYPE_LABEL[draft.type] ?? draft.type }}</span>
       </div>
       <div class="pactions">
         <button class="link-btn" @click="emit('close')">← 返回</button>

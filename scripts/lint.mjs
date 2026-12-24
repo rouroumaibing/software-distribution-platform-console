@@ -1,6 +1,7 @@
 // 零依赖风格门：检查 TypeScript/Vue 源码的机械风格约束（不替代类型检查）。
 // 检查项：无行尾空白、无 tab 缩进、文件以单个换行结尾、无冲突标记残留、
-//        axios 错误形状只在 utils/httpError.ts 里被读取（console#8：错误文案提取只许一个落点）。
+//        axios 错误形状只在 utils/httpError.ts 里被读取（console#8：错误文案提取只许一个落点）、
+//        模板里枚举字段不得裸插值（console#23：status/type/kind 等须走 @/constants/labels 映射，否则中文标签旁渲染英文值）。
 // 用法：node scripts/lint.mjs [目录...]，默认扫 src/ scripts/，rc=0 通过。
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,6 +10,10 @@ const roots = process.argv.slice(2).length ? process.argv.slice(2) : ['src', 'sc
 const exts = ['.ts', '.vue', '.mjs', '.js']
 const ERROR_SHAPE_OWNER = join('src', 'utils', 'httpError.ts')
 const ERROR_SHAPE = /response\??\.data\??\.(error|reasons)/
+// 裸枚举插值：{{ x.status }} / {{ x.type }} 等，中间没有函数调用、可选链取 nature、管道或三元。
+// 只查 <template> 段；`?.` 取子字段（TASK_TYPE_META[t]?.nature）与函数调用（labelOf(...)）视为已映射。
+const RAW_ENUM_FIELD = '(?:status|type|kind|envType|lifecycle|subjectKind|role|scope|access|phase)'
+const RAW_ENUM = new RegExp(`\\{\\{\\s*[\\w.]+\\.${RAW_ENUM_FIELD}\\s*\\}\\}`, 'g')
 const files = []
 function walk(p) {
   let st
@@ -34,6 +39,19 @@ for (const f of files) {
   if (f !== ERROR_SHAPE_OWNER && f.startsWith('src') && ERROR_SHAPE.test(text)) {
     console.error(`${f} reads axios error shape outside ${ERROR_SHAPE_OWNER} (use apiErrorMessage / readError)`)
     bad++
+  }
+  if (f.endsWith('.vue')) {
+    const tpl = text.match(/<template[^>]*>([\s\S]*)<\/template>/)
+    if (tpl) {
+      const offset = text.slice(0, tpl.index).split('\n').length
+      tpl[1].split('\n').forEach((ln, i) => {
+        RAW_ENUM.lastIndex = 0
+        if (RAW_ENUM.test(ln)) {
+          console.error(`${f}:${offset + i} raw enum interpolation \`${ln.trim().slice(0, 60)}\` — map it via @/constants/labels (console#23)`)
+          bad++
+        }
+      })
+    }
   }
 }
 

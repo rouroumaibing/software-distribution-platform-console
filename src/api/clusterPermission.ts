@@ -43,10 +43,12 @@ export interface CreateClusterPermissionResult {
 }
 
 export const clusterPermissionApi = {
-  list(): Promise<ClusterBinding[]> {
+  /** 按环境列出绑定。hub 侧 `environmentId` 必填（k8srbac/handler.go List）——不带即 400；
+   * 响应是裸数组 `{ data: ClusterBinding[] }`，无 items 包裹（console#24 实测）。 */
+  list(environmentId: string): Promise<ClusterBinding[]> {
     return http
-      .get<Envelope<{ items: ClusterBinding[] }>>('/cluster-permissions')
-      .then((r) => r.data.data.items)
+      .get<Envelope<ClusterBinding[]>>('/cluster-permissions', { params: { environmentId } })
+      .then((r) => r.data.data ?? [])
   },
   get(id: string): Promise<ClusterBinding> {
     return http.get<Envelope<ClusterBinding>>(`/cluster-permissions/${id}`).then(unwrapEnvelope)

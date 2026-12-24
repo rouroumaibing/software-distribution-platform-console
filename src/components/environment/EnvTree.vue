@@ -3,7 +3,7 @@
 // 未分组的环境聚合到「未分组」桶。每个环境行带状态点（§7.12.6）。
 import { computed, ref } from 'vue'
 import type { Environment, EnvironmentGroup } from '@/api/environment'
-import { ENV_STATUS_META, ENV_ACCESS_LABEL } from '@/api/environment'
+import { ENV_STATUS_META, ENV_ACCESS_LABEL, ENV_TYPE_LABEL } from '@/constants/labels'
 
 const props = defineProps<{
   groups: EnvironmentGroup[]
@@ -69,7 +69,7 @@ function toggle(groupId: string) {
         >
           <span class="dot" :style="{ background: ENV_STATUS_META[e.status].dot }"></span>
           <span class="ename">{{ e.name }}</span>
-          <span class="etype" :class="e.type === 'production' ? 'b-fail' : 'b-pend'">{{ e.type }}</span>
+          <span class="etype" :class="e.type === 'production' ? 'b-fail' : 'b-pend'">{{ ENV_TYPE_LABEL[e.type] ?? e.type }}</span>
           <span class="eaccess">{{ ENV_ACCESS_LABEL[e.access] }}</span>
         </div>
         <div v-if="g.items.length === 0" class="gempty">空分组</div>
@@ -95,7 +95,7 @@ function toggle(groupId: string) {
         >
           <span class="dot" :style="{ background: ENV_STATUS_META[e.status].dot }"></span>
           <span class="ename">{{ e.name }}</span>
-          <span class="etype" :class="e.type === 'production' ? 'b-fail' : 'b-pend'">{{ e.type }}</span>
+          <span class="etype" :class="e.type === 'production' ? 'b-fail' : 'b-pend'">{{ ENV_TYPE_LABEL[e.type] ?? e.type }}</span>
           <span class="eaccess">{{ ENV_ACCESS_LABEL[e.access] }}</span>
         </div>
         <div v-if="ungrouped.length === 0" class="gempty">暂无环境</div>

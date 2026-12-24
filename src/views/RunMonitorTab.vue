@@ -9,6 +9,7 @@ import { runApi, streamRunLogs, streamRunProgress, type PipelineRun, type Pipeli
 import { isRunCancellable, isRunTerminal, isTaskRerunnable } from '@/utils/run'
 import { showToast } from '@/utils/toast'
 import { apiErrorMessage } from '@/utils/httpError'
+import { TASK_TYPE_META } from '@/constants/labels'
 
 const route = useRoute()
 const pipelineId = route.params.pipelineId as string
@@ -412,7 +413,7 @@ function duration(t: TaskRun) {
               <StatusBadge :phase="selected.phase" />
             </div>
             <div class="kv-list">
-              <div class="row"><span>类型</span><span><span class="chip">{{ selected.type }}</span></span></div>
+              <div class="row"><span>类型</span><span><span class="chip">{{ TASK_TYPE_META[selected.type]?.nature ?? selected.type }}</span></span></div>
               <div class="row"><span>阶段</span><span>{{ selected.stageName }}</span></div>
               <div class="row"><span>耗时</span><span>{{ duration(selected) }}</span></div>
               <div class="row"><span>重试次数</span><span>{{ selected.retryCount }}</span></div>

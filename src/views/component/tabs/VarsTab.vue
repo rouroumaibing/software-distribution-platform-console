@@ -18,6 +18,7 @@ import {
 } from '@/api/variablegroup'
 import { showToast } from '@/utils/toast'
 import { apiErrorMessage } from '@/utils/httpError'
+import { credentialTypeLabel } from '@/constants/labels'
 
 const props = defineProps<{ componentId: string }>()
 
@@ -186,7 +187,7 @@ const envName = (id?: string) => envs.value.find((e) => e.id === id)?.name ?? (i
           <tbody>
             <tr v-for="s in secrets" :key="s.id">
               <td class="mono"><b>{{ s.name }}</b></td>
-              <td>{{ s.type }}</td>
+              <td>{{ credentialTypeLabel(s.type) }}</td>
               <td class="sub">凭据库（{{ s.scope === 'environment' ? envName(s.scopeId) : s.scope }}）</td>
               <td><span class="chip">已设置（不回明文）</span></td>
             </tr>

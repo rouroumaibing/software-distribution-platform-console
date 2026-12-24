@@ -7,6 +7,7 @@ import { computed, onMounted, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { type Environment } from '@/api/environment'
 import { listAllPaged } from '@/api/crud'
+import { SUBJECT_KIND_LABEL, CLUSTER_ROLE_LABEL, CLUSTER_BINDING_STATUS_LABEL } from '@/constants/labels'
 import {
   clusterPermissionApi,
   type ClusterBinding,
@@ -15,10 +16,14 @@ import {
   type CreateClusterPermissionInput,
 } from '@/api/clusterPermission'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const bindings = ref<ClusterBinding[]>([])
 const loading = ref(false)
 const environments = ref<Environment[]>([])
+/** 当前筛选的环境；空 = 尚未选择（无环境时列表为空而非报错）。 */
+const selectedEnvId = ref('')
+const loadError = ref('')
 
 const ROLE_OPTIONS: ClusterRoleName[] = ['admin', 'ops', 'dev', 'readonly', 'custom']
 const SUBJECT_KIND_OPTIONS: ClusterSubjectKind[] = ['user', 'group', 'org']
@@ -40,18 +45,31 @@ const issuedKubeconfig = ref('')
 
 async function load() {
   loading.value = true
+  loadError.value = ''
   try {
-    const [bs, envs] = await Promise.all([
-      clusterPermissionApi.list().catch(() => [] as ClusterBinding[]),
-      // 环境下拉需全部可选项：默认分页（pageSize=20）会在环境增多后把选项挤出，导致无法新建绑定。
-      // hub 把 pageSize 静默截到 100，所以不能靠一个大 pageSize 拿全量，必须翻页（#15）。
-      listAllPaged<Environment>('/environments').catch(() => [] as Environment[]),
-    ])
-    bindings.value = bs.map((x) => ({ ...x }))
+    // 环境下拉需全部可选项：默认分页（pageSize=20）会在环境增多后把选项挤出，导致无法新建绑定。
+    // hub 把 pageSize 静默截到 100，所以不能靠一个大 pageSize 拿全量，必须翻页（#15）。
+    const envs = await listAllPaged<Environment>('/environments')
     environments.value = envs
+    if (!selectedEnvId.value && envs.length) selectedEnvId.value = envs[0].id
+    if (!selectedEnvId.value) {
+      bindings.value = []
+      return
+    }
+    // hub 按环境隔离（ACCESS-CONTROL §7/§8），列表必带 environmentId；错误不再吞成空数组——
+    // 吞掉会把契约错误伪装成「暂无数据」（console#24）。
+    bindings.value = await clusterPermissionApi.list(selectedEnvId.value)
+  } catch (e: unknown) {
+    loadError.value = apiErrorMessage(e)
+    bindings.value = []
   } finally {
     loading.value = false
   }
+}
+
+async function selectEnv(id: string) {
+  selectedEnvId.value = id
+  await load()
 }
 
 onMounted(load)
@@ -137,6 +155,17 @@ function copyKubeconfig() {
       <p class="muted small">仅本次返回明文，请妥善保存；吊销后将轮换 subject 使旧凭据失效。</p>
     </div>
 
+    <div class="env-filter">
+      <label>
+        <span>环境</span>
+        <select :value="selectedEnvId" @change="selectEnv(($event.target as HTMLSelectElement).value)">
+          <option v-if="!environments.length" value="" disabled>暂无环境</option>
+          <option v-for="e in environments" :key="e.id" :value="e.id">{{ e.name }} ({{ e.namespace }})</option>
+        </select>
+      </label>
+      <span v-if="loadError" class="error-text">加载失败：{{ loadError }}</span>
+    </div>
+
     <table class="tbl">
       <thead>
         <tr>
@@ -151,14 +180,16 @@ function copyKubeconfig() {
       </thead>
       <tbody>
         <tr v-if="loading && !bindings.length"><td colspan="7" class="muted center">加载中…</td></tr>
-        <tr v-else-if="!bindings.length"><td colspan="7" class="muted center">暂无集群权限</td></tr>
+        <tr v-else-if="loadError"><td colspan="7" class="error-text center">加载失败：{{ loadError }}</td></tr>
+        <tr v-else-if="!selectedEnvId"><td colspan="7" class="muted center">暂无环境——请先在组件下创建环境</td></tr>
+        <tr v-else-if="!bindings.length"><td colspan="7" class="muted center">该环境暂无集群权限</td></tr>
         <tr v-for="b in bindings" :key="b.id">
           <td>{{ envName(b.environmentId) }}</td>
           <td>{{ b.subjectName }}</td>
-          <td>{{ b.subjectKind }}</td>
-          <td>{{ b.role }}</td>
+          <td>{{ SUBJECT_KIND_LABEL[b.subjectKind] ?? b.subjectKind }}</td>
+          <td>{{ CLUSTER_ROLE_LABEL[b.role] ?? b.role }}</td>
           <td>{{ b.clusterScoped ? '集群级' : b.namespace }}</td>
-          <td>{{ b.status }}</td>
+          <td>{{ CLUSTER_BINDING_STATUS_LABEL[b.status] ?? b.status }}</td>
           <td class="actions">
             <button class="btn small" @click="revoke(b)" :disabled="b.status === 'revoked'">吊销</button>
             <button class="btn small danger" @click="remove(b)">删除</button>
@@ -179,7 +210,7 @@ function copyKubeconfig() {
         <label>
           <span>主体类型</span>
           <select v-model="form.subjectKind">
-            <option v-for="k in SUBJECT_KIND_OPTIONS" :key="k" :value="k">{{ k }}</option>
+            <option v-for="k in SUBJECT_KIND_OPTIONS" :key="k" :value="k">{{ SUBJECT_KIND_LABEL[k] ?? k }}</option>
           </select>
         </label>
         <label>
@@ -193,7 +224,7 @@ function copyKubeconfig() {
         <label>
           <span>角色</span>
           <select v-model="form.role">
-            <option v-for="r in ROLE_OPTIONS" :key="r" :value="r">{{ r }}</option>
+            <option v-for="r in ROLE_OPTIONS" :key="r" :value="r">{{ CLUSTER_ROLE_LABEL[r] ?? r }}</option>
           </select>
         </label>
         <label class="row">
@@ -234,6 +265,10 @@ function copyKubeconfig() {
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .page-head h1 { margin: 0; font-size: 20px; }
 .page-head .muted { flex: 1; }
+.env-filter { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.env-filter label { display: inline-flex; align-items: center; gap: 8px; }
+.env-filter .error-text { color: #b3261e; font-size: 13px; }
+.error-text.center { text-align: center; }
 .tbl { width: 100%; border-collapse: collapse; }
 .tbl th, .tbl td { padding: 8px 10px; border-bottom: 1px solid var(--border, #e5e7eb); text-align: left; font-size: 13px; }
 .tbl th { color: var(--text-muted, #6b7280); font-weight: 600; }
