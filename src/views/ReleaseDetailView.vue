@@ -9,6 +9,7 @@ import HighRiskConfirm from '@/components/HighRiskConfirm.vue'
 import { runApi, streamReleaseSnapshots, type PipelineRun, type TaskRun } from '@/api/run'
 import { releaseApi, type RolloutRun } from '@/api/release'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const route = useRoute()
 const runId = route.params.id as string
@@ -120,7 +121,7 @@ async function doControl(action: 'pause' | 'promote' | 'rollback', audit?: { rea
     showToast(`已下发${ACTION_LABEL[action]}指令到 ${task.taskName}`, 'info')
     await pollOnce()
   } catch (e) {
-    showToast(e instanceof Error ? e.message : `${ACTION_LABEL[action]}指令下发失败`, 'error')
+    showToast(`${ACTION_LABEL[action]}指令下发失败：${apiErrorMessage(e)}`, 'error')
   } finally {
     controlling.value = false
   }

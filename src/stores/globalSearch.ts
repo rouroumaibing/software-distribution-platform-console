@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { searchApi } from '@/api/search'
 import { buildResourceIndex } from '@/composables/useResourceMap'
+import { apiErrorMessage } from '@/utils/httpError'
 import { ADMIN_SECTIONS } from '@/views/admin/section'
 import {
   SEARCH_DEBOUNCE_MS,
@@ -138,7 +139,7 @@ export const useGlobalSearchStore = defineStore('globalSearch', () => {
         indexError.value = ''
       })
       .catch((e: unknown) => {
-        indexError.value = e instanceof Error ? e.message : String(e)
+        indexError.value = apiErrorMessage(e)
         indexPromise = undefined // 允许重试
       })
     return indexPromise
@@ -154,7 +155,7 @@ export const useGlobalSearchStore = defineStore('globalSearch', () => {
       serverError.value = ''
     } catch (e: unknown) {
       if (seq !== serverSeq) return
-      serverError.value = e instanceof Error ? e.message : String(e)
+      serverError.value = apiErrorMessage(e)
       serverHits.value = []
       serverQuery.value = ''
       // 降级必须有东西可搜：确保客户端索引在跑（失败时上面会记 indexError）。

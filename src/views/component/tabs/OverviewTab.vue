@@ -9,6 +9,7 @@ import { artifactApi, type Artifact } from '@/api/artifact'
 import { environmentApi } from '@/api/environment'
 import { componentApi, dependencyApi, type Component, type ComponentDependency } from '@/api/component'
 import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 
 // ---- §6.1 服务树治理（生命周期 / 标签 / 依赖图） ---------------------------
 const comp = ref<Component | null>(null)
@@ -64,7 +65,7 @@ async function addDependency() {
     showToast('依赖已声明', 'info')
     await loadGovernance()
   } catch (e) {
-    showToast('依赖被拒绝：' + (e instanceof Error ? e.message : '已存在或成环'), 'error')
+    showToast('依赖被拒绝：' + apiErrorMessage(e), 'error')
   }
 }
 

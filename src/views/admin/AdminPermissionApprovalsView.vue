@@ -5,6 +5,7 @@ import { onMounted, ref } from 'vue'
 import { permissionApi, type PermissionRequest } from '@/api/permission'
 import { showToast } from '@/utils/toast'
 import { confirm } from '@/utils/confirm'
+import { apiErrorMessage } from '@/utils/httpError'
 
 const pending = ref<PermissionRequest[]>([])
 const decided = ref<PermissionRequest[]>([])
@@ -28,7 +29,7 @@ async function approve(r: PermissionRequest) {
     showToast('已批准，绑定已生效', 'info')
     await load()
   } catch (e) {
-    showToast(`批准失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    showToast(`批准失败：${apiErrorMessage(e)}`, 'error')
   }
 }
 
@@ -40,7 +41,7 @@ async function reject(r: PermissionRequest) {
     showToast('已驳回', 'info')
     await load()
   } catch (e) {
-    showToast(`驳回失败：${e instanceof Error ? e.message : String(e)}`, 'error')
+    showToast(`驳回失败：${apiErrorMessage(e)}`, 'error')
   }
 }
 

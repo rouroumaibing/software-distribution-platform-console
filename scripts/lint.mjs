@@ -14,6 +14,9 @@ const ERROR_SHAPE = /response\??\.data\??\.(error|reasons)/
 // 只查 <template> 段；`?.` 取子字段（TASK_TYPE_META[t]?.nature）与函数调用（labelOf(...)）视为已映射。
 const RAW_ENUM_FIELD = '(?:status|type|kind|envType|lifecycle|subjectKind|role|scope|access|phase)'
 const RAW_ENUM = new RegExp(`\\{\\{\\s*[\\w.]+\\.${RAW_ENUM_FIELD}\\s*\\}\\}`, 'g')
+// 直读 Error.message（console#25）：axios 异常的 .message 是原生英文，用户看不到 hub 中文 reasons。
+// 白名单：httpError.ts（唯一允许触碰原始形状的地方）；valuesio.ts 的 YAML 解析错误不是 axios 异常。
+const RAW_ERR_MESSAGE_OWNER = new Set([ERROR_SHAPE_OWNER, join('src', 'utils', 'valuesio.ts')])
 const files = []
 function walk(p) {
   let st
@@ -52,6 +55,10 @@ for (const f of files) {
         }
       })
     }
+  }
+  if (!RAW_ERR_MESSAGE_OWNER.has(f) && f.startsWith('src') && /instanceof Error \? \w+\.message/.test(text)) {
+    console.error(`${f} reads Error.message directly (use apiErrorMessage, console#25)`)
+    bad++
   }
 }
 
