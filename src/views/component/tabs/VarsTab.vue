@@ -78,8 +78,15 @@ onMounted(async () => {
   }
 })
 
+// 两处列表都不再静默吞错：绑定关系 / 变量组加载失败时 UI 会显示为「未绑定任何组」，
+// 与「真的没有绑定」不可区分，用户可能据此误以为变量未注入（console#31 P1）。
 async function loadBindings() {
-  bindings.value = await variableGroupApi.listBindings(props.componentId).catch(() => [])
+  try {
+    bindings.value = await variableGroupApi.listBindings(props.componentId)
+  } catch (e) {
+    bindings.value = []
+    showToast('绑定关系加载失败：' + apiErrorMessage(e), 'error')
+  }
 }
 
 async function loadGroups() {
@@ -87,7 +94,12 @@ async function loadGroups() {
     groups.value = []
     return
   }
-  groups.value = await variableGroupApi.listByOrg(orgId.value).catch(() => [])
+  try {
+    groups.value = await variableGroupApi.listByOrg(orgId.value)
+  } catch (e) {
+    groups.value = []
+    showToast('变量组加载失败：' + apiErrorMessage(e), 'error')
+  }
 }
 
 const boundIds = computed(() => new Set(bindings.value.map((b) => b.groupId)))

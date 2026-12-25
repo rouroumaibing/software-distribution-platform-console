@@ -21,14 +21,22 @@ const depsDown = ref<(ComponentDependency & { name?: string })[]>([])
 const siblingOptions = ref<Component[]>([])
 const newDependsOn = ref('')
 
+// 依赖图降级提示（console#31 P3）：上下游两路并发失败时只提示一次，避免双 toast。
+let depToastShown = false
+function depLoadFailed(e: unknown) {
+  if (depToastShown) return
+  depToastShown = true
+  showToast('依赖关系加载失败：' + apiErrorMessage(e), 'error')
+}
+
 async function loadGovernance() {
   try {
     comp.value = await componentApi.get(props.componentId)
     govTags.value = comp.value.tags ?? ''
     govLifecycle.value = comp.value.lifecycle ?? 'active'
     const [up, down] = await Promise.all([
-      dependencyApi.list(props.componentId, 'upstream').catch(() => []),
-      dependencyApi.list(props.componentId, 'downstream').catch(() => []),
+      dependencyApi.list(props.componentId, 'upstream').catch((e) => { depLoadFailed(e); return [] }),
+      dependencyApi.list(props.componentId, 'downstream').catch((e) => { depLoadFailed(e); return [] }),
     ])
     depsUp.value = up
     depsDown.value = down
@@ -105,7 +113,15 @@ onMounted(async () => {
     artifacts.value = arts.items
     envCount.value = envs.items.length
 
-    recentRuns.value = (await listRecentRunsByComponent(props.componentId, pls.items, 5).catch(() => [])).slice(0, 8)
+    // 最近运行是成功率 KPI 的唯一数据源：失败若静默成 []，succRate 会显示「—」，
+    // 与「尚无运行」不可区分（console#31 P2）。改为显式提示后保留空态。
+    let runs: PipelineRun[] = []
+    try {
+      runs = await listRecentRunsByComponent(props.componentId, pls.items, 5)
+    } catch (e) {
+      showToast('最近运行加载失败：' + apiErrorMessage(e), 'error')
+    }
+    recentRuns.value = runs.slice(0, 8)
   } finally {
     loading.value = false
   }

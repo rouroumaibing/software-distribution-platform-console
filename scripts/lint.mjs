@@ -19,6 +19,11 @@ const RAW_ENUM = new RegExp(`\\{\\{\\s*[\\w.]+\\.${RAW_ENUM_FIELD}\\s*\\}\\}`, '
 const RAW_ERR_MESSAGE_OWNER = new Set([ERROR_SHAPE_OWNER, join('src', 'utils', 'valuesio.ts')])
 // 直读 Error.message 的两种形态：三元 `instanceof Error ? x.message` 与类型断言 `(x as Error).message`。
 const RAW_ERR_MESSAGE = /instanceof Error \? \w+\.message|\(\s*\w+\s+as Error\s*\)\.message/
+// 吞错并伪装成空列表（console#31）：`.catch(() => [])` 让接口报错与「真的没有数据」在 UI 上
+// 不可区分（审批人漏待办、成功率显示「—」、变量组显示「未绑定」）。要求改为 try/catch +
+// showToast + 显式赋空数组。`.catch(() => ({ items: [] }))` / `.catch(() => null)` 是有意降级
+// （如 VarsTab 的 envConfig），暂不纳入。
+const SWALLOW_TO_EMPTY = /\.catch\(\s*\(\s*\)\s*=>\s*\[\s*\]\s*\)/
 const files = []
 function walk(p) {
   let st
@@ -63,6 +68,13 @@ for (const f of files) {
   if (!RAW_ERR_MESSAGE_OWNER.has(f) && f.startsWith('src') && RAW_ERR_MESSAGE.test(text)) {
     console.error(`${f} reads Error.message directly (use apiErrorMessage, console#25)`)
     bad++
+  }
+  if (f.startsWith('src') && SWALLOW_TO_EMPTY.test(text)) {
+    const hits = lines.map((ln, i) => (SWALLOW_TO_EMPTY.test(ln) ? i + 1 : 0)).filter(Boolean)
+    for (const n of hits) {
+      console.error(`${f}:${n} swallows error into empty list \`.catch(() => [])\` — use try/catch + showToast (console#31)`)
+    }
+    bad += hits.length
   }
 }
 

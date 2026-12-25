@@ -23,6 +23,8 @@ import PaginationBar from '@/components/PaginationBar.vue'
 import { runApi, type PipelineRun } from '@/api/run'
 import { releaseApi, type RolloutRun } from '@/api/release'
 import { approvalApi, parseAssignees, type CenterApproval, type CenterView } from '@/api/approval'
+import { showToast } from '@/utils/toast'
+import { apiErrorMessage } from '@/utils/httpError'
 import {
   buildResourceIndex,
   emptyResourceIndex,
@@ -151,7 +153,14 @@ async function load() {
 
     if (view.value === 'approvals') {
       // 审批中心（ui-12 §5.1）：GET /approvals 三视图，主体=登录态由后端解析。
-      const items = await approvalApi.center(approvalSubView.value).catch(() => [])
+      // 失败不得伪装成「没有待审批」：审批人会据此漏掉待办，流水线卡在
+      // WaitingApproval，而 UI 上与「真的没有待办」完全一样（console#31 P1）。
+      let items: Awaited<ReturnType<typeof approvalApi.center>> = []
+      try {
+        items = await approvalApi.center(approvalSubView.value)
+      } catch (e) {
+        if (t === token) showToast('审批中心加载失败：' + apiErrorMessage(e), 'error')
+      }
       if (t !== token) return
       approvalRows.value = items
       total.value = items.length

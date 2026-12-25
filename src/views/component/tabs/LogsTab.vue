@@ -35,7 +35,14 @@ async function selectRun(runId: string) {
   selectedTask.value = ''
   const run = runs.value.find((r) => r.id === runId)
   if (run && !run.tasks) {
-    run.tasks = await runApi.listTasks(runId).catch(() => [])
+    // 任务列表拉取失败时不能静默显示「无任务」：用户会以为运行没有产生任务，
+    // 而实际上可能是接口报错（console#31 P2）。保留空数组让日志区仍可展示。
+    try {
+      run.tasks = await runApi.listTasks(runId)
+    } catch (e) {
+      run.tasks = []
+      showToast('任务列表加载失败：' + apiErrorMessage(e), 'error')
+    }
   }
   await loadLogs()
 }
