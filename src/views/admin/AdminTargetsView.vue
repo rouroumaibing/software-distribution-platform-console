@@ -10,6 +10,7 @@ import { targetApi, type Target, type TargetAccessMode } from '@/api/target'
 import { credentialApi, type KubeParseResult } from '@/api/credential'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { buildTargetCredential, CREDENTIAL_TYPES_FOR_ACCESS_MODE, validateTargetCredential } from '@/utils/targetCredential'
 
 const targets = ref<Target[]>([])
 const loading = ref(true)
@@ -34,17 +35,22 @@ type TargetForm = {
   kubeconfig: string
   /** 已有凭据的 id（用户选择复用而非粘贴新 kubeconfig 时）。 */
   credentialId: string
+  /** 主机目标的 SSH 凭据形态：私钥或密码。 */
+  sshAuthType: 'ssh-key' | 'ssh-password'
+  /** SSH 私钥全文或密码；登记时先创建凭据再引用。 */
+  sshValue: string
 }
 const targetForm = reactive<TargetForm>({
   name: '', vendor: '', region: '', envType: 'kubernetes', accessMode: 'kubeconfig', kubeconfig: '', credentialId: '',
+  sshAuthType: 'ssh-password', sshValue: '',
 })
-/** 当前用户可选的已有 kubeconfig 凭据（登记时复用，避免重复粘贴）。 */
+/** 当前目标类型可复用的已有凭据：k8s → kubeconfig，主机 → ssh-key / ssh-password。 */
 const existingCreds = ref<{ id: string; name: string }[]>([])
 const kubeParse = ref<KubeParseResult | null>(null)
 const kubeParseErr = ref('')
 
 function openRegisterTarget() {
-  Object.assign(targetForm, { name: '', vendor: '', region: '', envType: 'kubernetes', accessMode: 'kubeconfig', kubeconfig: '', credentialId: '' })
+  Object.assign(targetForm, { name: '', vendor: '', region: '', envType: 'kubernetes', accessMode: 'kubeconfig', kubeconfig: '', credentialId: '', sshAuthType: 'ssh-password', sshValue: '' })
   kubeParse.value = null
   kubeParseErr.value = ''
   targetModal.value = true
@@ -52,15 +58,22 @@ function openRegisterTarget() {
 }
 async function loadExistingCreds() {
   try {
-    // hub /credentials 不按 type 过滤，本地筛 kubeconfig 类型。
+    // hub /credentials 不按 type 过滤，本地按当前接入方式筛可用类型
+    // （允许集合与 hub 侧 validateCredentialType 一致）。
     const c = await credentialApi.list({ page: 1, pageSize: 200 })
-    existingCreds.value = c.items.filter((x) => x.type === 'kubeconfig').map((x) => ({ id: x.id, name: x.name }))
+    const allowed = CREDENTIAL_TYPES_FOR_ACCESS_MODE[targetForm.accessMode]
+    existingCreds.value = c.items.filter((x) => allowed.includes(x.type)).map((x) => ({ id: x.id, name: x.name }))
   } catch {
     existingCreds.value = []
   }
 }
-/** 目标类型切换时接入方式跟着走：k8s 目标用 kubeconfig，主机用 ssh。 */
-watch(() => targetForm.envType, (t) => { targetForm.accessMode = t === 'vm' ? 'ssh' : 'kubeconfig' })
+/** 目标类型切换时接入方式跟着走：k8s 目标用 kubeconfig，主机用 ssh。
+ *  可复用凭据集合随接入方式变，已选的凭据 id 对新类型可能无效，一并清掉。 */
+watch(() => targetForm.envType, (t) => {
+  targetForm.accessMode = t === 'vm' ? 'ssh' : 'kubeconfig'
+  targetForm.credentialId = ''
+  void loadExistingCreds()
+})
 async function previewKubeconfig() {
   if (targetForm.envType !== 'kubernetes' || !targetForm.kubeconfig.trim()) return
   kubeParseErr.value = ''
@@ -76,21 +89,18 @@ async function previewKubeconfig() {
 async function saveTarget() {
   if (!targetForm.name.trim()) { showToast('请填写目标名称', 'error'); return }
   if (!targetForm.vendor.trim() || !targetForm.region.trim()) { showToast('请填写厂商与区域', 'error'); return }
-  if (targetForm.envType === 'kubernetes' && !targetForm.credentialId && !targetForm.kubeconfig.trim()) {
-    showToast('请粘贴 kubeconfig 或选择一个已有凭据', 'error'); return
-  }
+  // 凭据校验按 accessMode 判（validateTargetCredential），不按 envType：校验条件
+  // 与提交字段必须同源，否则会出现「某个分支校验被跳过、提交却带空值」的缝。
+  const credErr = validateTargetCredential(targetForm)
+  if (credErr) { showToast(credErr, 'error'); return }
   targetSaving.value = true
   try {
     // 先凭据后目标：hub validateAccessMode 要求 credentialRef 非空，
-    // 且 exec 连接器按 credentialRef 取解密凭据。粘贴了新 kubeconfig 就
-    // 新建凭据，否则复用用户选中的已有凭据。
-    let credentialRef = targetForm.credentialId
-    if (!credentialRef) {
-      const cred = await credentialApi.create({
-        name: `${targetForm.name.trim()}-kubeconfig`, type: 'kubeconfig', value: targetForm.kubeconfig,
-      })
-      credentialRef = cred.id
-    }
+    // 且 exec 连接器按 credentialRef 取解密凭据。粘贴了新内容就新建凭据
+    // （type 与 accessMode 对应，hub validateCredentialType 拒绝错配），
+    // 否则复用用户选中的已有凭据。
+    const newCred = buildTargetCredential(targetForm.name, targetForm)
+    const credentialRef = newCred ? (await credentialApi.create(newCred)).id : targetForm.credentialId
     await targetApi.create({
       name: targetForm.name.trim(), vendor: targetForm.vendor.trim(),
       region: targetForm.region.trim(), envType: targetForm.envType,
@@ -170,6 +180,25 @@ onMounted(() => { void loadTargets() })
             <div><span>默认命名空间</span><code>{{ kubeParse.defaultNamespace || '—' }}</code></div>
           </div>
           <p v-if="kubeParseErr" class="parse-err">{{ kubeParseErr }}</p>
+        </div>
+        <div class="field" v-else>
+          <label>接入凭据（SSH）</label>
+          <div class="seg" style="margin-bottom: 8px">
+            <label :class="{ active: !targetForm.credentialId }"><input type="radio" value="" v-model="targetForm.credentialId" /> 填写新凭据</label>
+            <label :class="{ active: !!targetForm.credentialId }"><input type="radio" :value="existingCreds[0]?.id || ''" v-model="targetForm.credentialId" :disabled="!existingCreds.length" /> 复用已有凭据</label>
+          </div>
+          <select v-if="targetForm.credentialId" v-model="targetForm.credentialId" class="input">
+            <option v-for="c in existingCreds" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+          <template v-else>
+            <div class="seg" style="margin-bottom: 8px">
+              <label :class="{ active: targetForm.sshAuthType === 'ssh-password' }"><input type="radio" value="ssh-password" v-model="targetForm.sshAuthType" /> 密码</label>
+              <label :class="{ active: targetForm.sshAuthType === 'ssh-key' }"><input type="radio" value="ssh-key" v-model="targetForm.sshAuthType" /> 私钥</label>
+            </div>
+            <textarea v-if="targetForm.sshAuthType === 'ssh-key'" v-model="targetForm.sshValue" class="input" rows="5" placeholder="粘贴 SSH 私钥全文（OpenSSH / PEM 格式）"></textarea>
+            <input v-else v-model="targetForm.sshValue" class="input" type="password" placeholder="SSH 登录密码" autocomplete="new-password" />
+            <p class="hint">登记时按所选形态创建 ssh-key / ssh-password 类型凭据并以 credentialRef 关联；内容只进凭据库（hub 侧 AES-GCM 加密），不进目标行。</p>
+          </template>
         </div>
       <template #foot>
         <button class="btn btn-pearl" @click="targetModal = false">取消</button>
