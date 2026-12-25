@@ -175,7 +175,8 @@ const PLATFORM_ACTION_LABELS: Record<string, string> = {
   'console:settings:view': '查看',
   'org:org:manage': '管理组织',
   'iam:user:manage': '管理用户与角色',
-  'ops:ops:manage': '平台运维操作',
+  // ops:ops:manage 的消费方 = hub guard_tables.go 三条 targets 写路由（agent-op 自升级审批已退役）。
+  'ops:ops:manage': '接入目标管理',
   'environment:environment:create': '接入环境',
 }
 
