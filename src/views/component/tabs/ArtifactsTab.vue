@@ -25,7 +25,7 @@ async function download(a: Artifact) {
   try {
     await artifactApi.download(a.id)
   } catch (e) {
-    showToast(`下载失败：${(e as Error).message}`, 'error')
+    showToast(`下载失败：${apiErrorMessage(e)}`, 'error')
   }
 }
 

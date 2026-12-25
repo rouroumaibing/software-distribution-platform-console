@@ -17,6 +17,8 @@ const RAW_ENUM = new RegExp(`\\{\\{\\s*[\\w.]+\\.${RAW_ENUM_FIELD}\\s*\\}\\}`, '
 // 直读 Error.message（console#25）：axios 异常的 .message 是原生英文，用户看不到 hub 中文 reasons。
 // 白名单：httpError.ts（唯一允许触碰原始形状的地方）；valuesio.ts 的 YAML 解析错误不是 axios 异常。
 const RAW_ERR_MESSAGE_OWNER = new Set([ERROR_SHAPE_OWNER, join('src', 'utils', 'valuesio.ts')])
+// 直读 Error.message 的两种形态：三元 `instanceof Error ? x.message` 与类型断言 `(x as Error).message`。
+const RAW_ERR_MESSAGE = /instanceof Error \? \w+\.message|\(\s*\w+\s+as Error\s*\)\.message/
 const files = []
 function walk(p) {
   let st
@@ -56,7 +58,9 @@ for (const f of files) {
       })
     }
   }
-  if (!RAW_ERR_MESSAGE_OWNER.has(f) && f.startsWith('src') && /instanceof Error \? \w+\.message/.test(text)) {
+  // 两种直读形态都拦：`e instanceof Error ? e.message : …` 与 `(e as Error).message`。
+  // 后者是 console#30 发现的绕过点——首版正则只覆盖前者。
+  if (!RAW_ERR_MESSAGE_OWNER.has(f) && f.startsWith('src') && RAW_ERR_MESSAGE.test(text)) {
     console.error(`${f} reads Error.message directly (use apiErrorMessage, console#25)`)
     bad++
   }

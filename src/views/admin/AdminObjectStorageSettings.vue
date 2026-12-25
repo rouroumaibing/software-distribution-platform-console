@@ -8,6 +8,7 @@ import {
   type ObjectStorageConfig,
   type ObjectStorageView,
 } from '@/api/platform'
+import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
 
 const PRESETS = [
@@ -90,7 +91,7 @@ async function testConnection() {
     await platformApi.testObjectStorage(payload())
     showToast('连接校验通过', 'info')
   } catch (e) {
-    showToast(`连接校验失败：${(e as Error).message}`, 'error')
+    showToast(`连接校验失败：${apiErrorMessage(e)}`, 'error')
   } finally {
     testing.value = false
   }
@@ -107,7 +108,7 @@ async function save() {
     form.sessionToken = ''
     showToast('对象存储配置已保存并生效', 'info')
   } catch (e) {
-    showToast(`保存失败：${(e as Error).message}`, 'error')
+    showToast(`保存失败：${apiErrorMessage(e)}`, 'error')
   } finally {
     saving.value = false
   }
