@@ -74,6 +74,11 @@ watch(() => targetForm.envType, (t) => {
   targetForm.credentialId = ''
   void loadExistingCreds()
 })
+// 密码 ↔ 私钥切换时清空已输入的材料：两种形态互不通用，保留会让 PEM 原文
+// 以密码身份提交（或反过来），而校验按 accessMode 只看「非空」拦不住。
+watch(() => targetForm.sshAuthType, () => {
+  targetForm.sshValue = ''
+})
 async function previewKubeconfig() {
   if (targetForm.envType !== 'kubernetes' || !targetForm.kubeconfig.trim()) return
   kubeParseErr.value = ''

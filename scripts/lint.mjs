@@ -23,7 +23,8 @@ const RAW_ERR_MESSAGE = /instanceof Error \? \w+\.message|\(\s*\w+\s+as Error\s*
 // 不可区分（审批人漏待办、成功率显示「—」、变量组显示「未绑定」）。要求改为 try/catch +
 // showToast + 显式赋空数组。`.catch(() => ({ items: [] }))` / `.catch(() => null)` 是有意降级
 // （如 VarsTab 的 envConfig），暂不纳入。
-const SWALLOW_TO_EMPTY = /\.catch\(\s*\(\s*\)\s*=>\s*\[\s*\]\s*\)/
+// 三种等价写法都拦：`.catch(() => [])`、`.catch(() => ([]))`、`.catch(() => { return [] })`。
+const SWALLOW_TO_EMPTY = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\(\s*\[\s*\]\s*\)|\[\s*\]|\{\s*return\s+\[\s*\]\s*\})\s*\)/
 const files = []
 function walk(p) {
   let st
