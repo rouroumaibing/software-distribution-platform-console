@@ -250,13 +250,43 @@ check('ui-12 记录审批视图已落地', () => {
   assert.ok(ui12.includes('第三视图「审批」'), 'ui-12 缺审批视图记录')
 })
 
-// ---- 契约 7（2026-12-17 重写）：接入管理已摘除 agent 通道动作 ----
+// ---- 契约 7（2026-12-17 重写；2026-12-25 补原型侧断言）：接入管理已摘除 agent 通道动作 ----
 check('接入管理源码不再含 runner 安装/升级/操作记录/心跳聚合', () => {
   for (const dead of ['enrollToken', 'joinBundle', 'agentOpApi', 'upgradeRunner',
     'agent-ops', 'fmtHeartbeat', 'opsRunners', 'hasNewerRunnerVersion']) {
     assert.ok(!src.adminTargets.includes(dead), `接入管理源码仍残留 agent 符号 ${dead}`)
   }
   assert.ok(src.adminTargets.includes('targetApi.create'), '接入管理应保留目标登记能力')
+})
+check('原型不再渲染 Runner 页签 / agent-ops 台账 / agent 通道 option（docs#6 根因：此前契约只扫源码不扫原型）', () => {
+  // 只匹配代码符号，不匹配自然语言（原型头部 :42 的「同步删除」声明合法含这些词）。
+  // 精确片段而非子串：避免误伤同类前缀符号。
+  const deadProto = [
+    "tab==='runner'",            // 接入管理 Runner 页签
+    'pageAgentOps',              // agent-ops 操作台账页
+    'data-nav="agent-ops"',      // 台账入口
+    'agentAccessBody',           // 环境接入 agent 分支
+    'PLATFORM_RUNNER_VERSION',   // runner 升级期望态
+    'protoHasNewerVersion',      // runner 版本比较
+    /\bconst RUNNERS\b/,         // Runner 舰队 mock
+    /openRunner(Inst|Upgrade|Detail)/, // runner 安装/升级/详情弹窗
+    /data-act="runner-(inst|upgrade|detail)"/, // 动作分发
+    /id="rt-mode"/,              // 注册表单接入通道下拉（agent option 宿主）
+    /value="agent"/,             // agent option
+    /mode:\s*'agent'/,           // mock 目标 agent 模式
+    /access:\s*'agent'/,         // mock 环境 agent 通道
+    /access\s*===\s*'agent'/,    // agent 分支谓词
+    /\/targets\/:id\/(enroll-token|join-bundle|upgrade|install)/, // 已退役端点（路径形态；头部退役声明中的裸词不算）
+  ]
+  for (const dead of deadProto) {
+    const hit = typeof dead === 'string' ? proto.includes(dead) : dead.test(proto)
+    assert.ok(!hit, `原型仍残留 agent/runner 符号 ${String(dead)}`)
+  }
+  // 正向锚：删完之后原型仍应保留的接入管理骨架
+  assert.ok(proto.includes("['k8s','K8s 集群'"), '原型接入管理应保留 K8s 集群页签')
+  assert.ok(proto.includes("['creds','凭据'"), '原型接入管理应保留凭据页签')
+  assert.ok(proto.includes("['clusterperm','集群权限'"), '原型接入管理应保留集群权限页签')
+  assert.ok(/mode:\s*'kubeconfig'/.test(proto), '原型 K8s mock 目标应为 kubeconfig 通道')
 })
 
 // ---- 契约 9：用户与权限页 5 Tab（源码 / 原型 / 设计文档三方一致）----
