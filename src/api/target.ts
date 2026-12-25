@@ -12,7 +12,8 @@ export interface Target {
 }
 
 // 2026-12-17 S5：runner 出站回连通道退役，enroll-token / join-bundle 端点已删；
-// agentVersion / agentOs / agentArch / lastHeartbeatAt 等列仅 hub 侧历史表保留，console 不再消费。
+// 原 agentVersion / agentOs / agentArch / lastHeartbeatAt 列已随 hub#102 物理删除
+// （2026-12-25），console 与 hub 均不再有这些字段。
 export const targetApi = {
   ...createCrud<Target>('/targets'),
 }
