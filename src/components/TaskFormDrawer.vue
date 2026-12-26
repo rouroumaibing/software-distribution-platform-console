@@ -358,7 +358,10 @@ async function save() {
     </label>
     <!-- task Job 资源配额：四项全空 = 不下发，目标集群按执行器默认值（chart execJob.taskResources）兜底 -->
     <template v-if="visible('resources')">
-      <div class="sec">资源配额 <span class="sec-note">留空 = 使用平台默认值</span></div>
+      <div class="sec">资源配额 <span class="sec-note">四项全空 = 全部使用平台默认值</span></div>
+      <div class="hint" style="margin-bottom: 8px">
+        request 与 limit 各自整体生效：填了任一 request 就以你填的为准，未填的另一项 request 不会再补默认值（limit 同理）。要保留某项默认值请一并填写。
+      </div>
       <div class="two">
         <div class="field">
           <label>CPU 申请（request）</label>
