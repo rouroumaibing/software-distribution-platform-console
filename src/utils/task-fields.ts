@@ -35,13 +35,14 @@ export type TaskField =
   | 'produces'
   | 'consumes'
   | 'privileged'
+  | 'resources'
   | 'releaseConfig'
   | 'approvalConfig'
 
 /**
  * 按环境作用域可见的字段清单。
  *
- * VM 隐藏：image / privileged / releaseConfig（含 chart、values、manifest 与金丝雀
+ * VM 隐藏：image / privileged / resources / releaseConfig（含 chart、values、manifest 与金丝雀
  * 灰度控件 rolloutConfig —— 后者目前未在表单暴露，故不在清单内，但保存时随
  * releaseConfig 一并被 hub 拒绝）。
  * VM 保留：命令 / 脚本 / 超时 / 重试 / 产出消费 / 审批 —— 全部在 shell 语义下成立。
@@ -57,6 +58,7 @@ export const TASK_FIELDS_BY_ENV: Record<PipelineEnvType, ReadonlySet<TaskField>>
     'produces',
     'consumes',
     'privileged',
+    'resources',
     'releaseConfig',
     'approvalConfig',
   ]),
@@ -90,6 +92,7 @@ export function stripMaskedTaskFields(
   if (!fieldVisible(envType, 'image')) {
     delete out.image
     delete out.privileged
+    delete out.resources
     delete out.releaseConfig
     delete out.rolloutConfig
   }

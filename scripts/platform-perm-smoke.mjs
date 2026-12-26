@@ -292,6 +292,7 @@ const uiFiles = [
   '../src/views/admin/AdminAuthView.vue',
   '../src/views/admin/AdminTargetsView.vue',
   '../src/views/admin/AdminDirectoryView.vue',
+  '../src/views/admin/AdminExecCapacitySettings.vue',
   '../src/views/admin/AdminObjectStorageSettings.vue',
   '../src/views/admin/AdminPermissionApprovalsView.vue',
   '../src/views/admin/AdminSettingsView.vue',

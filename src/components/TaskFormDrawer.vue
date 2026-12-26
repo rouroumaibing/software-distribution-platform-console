@@ -12,6 +12,7 @@ import {
   pipelineApi,
   type PipelineTaskTemplate,
   type ReleaseConfig,
+  type TaskResources,
 } from '@/api/pipeline'
 import { showToast } from '@/utils/toast'
 import { apiErrorMessage } from '@/utils/httpError'
@@ -64,6 +65,11 @@ const form = reactive({
   commandLine: '', // 空格分隔，提交时拆成 command + args
   scriptPath: '',
   privileged: false, // G-4：特权模式（dind/cind 构建镜像）
+  // task Job 资源配额（仅 kubernetes 作用域；四项全空 = 不下发，由执行器默认值兜底）
+  cpuRequest: '',
+  memoryRequest: '',
+  cpuLimit: '',
+  memoryLimit: '',
   timeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
   maxRetries: 0,
   produces: '',
@@ -92,6 +98,10 @@ watch(
     form.commandLine = [...(t?.command ?? []), ...(t?.args ?? [])].join(' ')
     form.scriptPath = t?.scriptPath ?? ''
     form.privileged = t?.privileged ?? false
+    form.cpuRequest = t?.resources?.requests?.cpu ?? ''
+    form.memoryRequest = t?.resources?.requests?.memory ?? ''
+    form.cpuLimit = t?.resources?.limits?.cpu ?? ''
+    form.memoryLimit = t?.resources?.limits?.memory ?? ''
     // 0 是 hub 的列默认值（未设置），与「用户显式填 0」不可区分，按默认值回填。
     form.timeoutSeconds = t?.timeoutSeconds || DEFAULT_TIMEOUT_SECONDS
     form.maxRetries = Number((t?.retryPolicy?.maxRetries as number) ?? 0)
@@ -162,6 +172,24 @@ function splitCsv(s: string): string[] {
     .filter(Boolean)
 }
 
+/**
+ * 把四个资源输入组装成 TaskResources；四项全空返回 undefined（不下发键，执行器默认值兜底）。
+ * 只组装用户填了的项，不把空串写成 "cpu": ""（k8s Quantity 解析会失败）。
+ */
+function collectResources(): TaskResources | undefined {
+  const requests: { cpu?: string; memory?: string } = {}
+  const limits: { cpu?: string; memory?: string } = {}
+  if (form.cpuRequest.trim()) requests.cpu = form.cpuRequest.trim()
+  if (form.memoryRequest.trim()) requests.memory = form.memoryRequest.trim()
+  if (form.cpuLimit.trim()) limits.cpu = form.cpuLimit.trim()
+  if (form.memoryLimit.trim()) limits.memory = form.memoryLimit.trim()
+  if (!Object.keys(requests).length && !Object.keys(limits).length) return undefined
+  return {
+    requests: Object.keys(requests).length ? requests : undefined,
+    limits: Object.keys(limits).length ? limits : undefined,
+  }
+}
+
 async function save() {
   if (!form.name.trim()) {
     showToast('请填写子任务名称', 'error')
@@ -196,6 +224,7 @@ async function save() {
     }
     payload.releaseConfig = rc
     payload.image = form.image.trim() || undefined
+    payload.resources = collectResources()
     // 切到 Release 时清掉 approvalConfig，避免两组配置并存于一行（后端按 type 取用，
     // 但留着会让人误以为两者都生效）。
     payload.approvalConfig = undefined
@@ -217,6 +246,7 @@ async function save() {
     payload.args = parts.slice(1)
     payload.scriptPath = form.scriptPath.trim() || undefined
     payload.privileged = form.privileged || undefined
+    payload.resources = collectResources()
     payload.produces = splitCsv(form.produces)
     payload.consumes = splitCsv(form.consumes)
     payload.retryPolicy = { maxRetries: Number(form.maxRetries) || 0 }
@@ -326,6 +356,30 @@ async function save() {
       <input v-model="form.privileged" type="checkbox" />
       <span>特权模式（docker in docker / containerd in containerd 构建镜像需要）</span>
     </label>
+    <!-- task Job 资源配额：四项全空 = 不下发，目标集群按执行器默认值（chart execJob.taskResources）兜底 -->
+    <template v-if="visible('resources')">
+      <div class="sec">资源配额 <span class="sec-note">留空 = 使用平台默认值</span></div>
+      <div class="two">
+        <div class="field">
+          <label>CPU 申请（request）</label>
+          <input v-model="form.cpuRequest" class="input mono" placeholder="如 500m" />
+        </div>
+        <div class="field">
+          <label>内存申请（request）</label>
+          <input v-model="form.memoryRequest" class="input mono" placeholder="如 512Mi" />
+        </div>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label>CPU 上限（limit）</label>
+          <input v-model="form.cpuLimit" class="input mono" placeholder="如 2" />
+        </div>
+        <div class="field">
+          <label>内存上限（limit）</label>
+          <input v-model="form.memoryLimit" class="input mono" placeholder="如 2Gi" />
+        </div>
+      </div>
+    </template>
     <details class="hint" style="margin-bottom: 16px">
       <summary style="cursor: pointer">{{ isVM ? '脚本路径（可选，ssh 到目标机后执行）' : '脚本逃生通道（可选）' }}</summary>
       <div class="field" style="margin-top: 10px">

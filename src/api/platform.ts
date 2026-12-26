@@ -31,11 +31,20 @@ export interface ObjectStorageView extends ObjectStorageConfig {
   revision: string
 }
 
+/** 执行容量：底座集群同时运行的 exec Job 上限（hub#106）。未保存过时 GET 返回部署默认值。 */
+export interface ExecCapacity {
+  maxConcurrentJobs: number
+}
+
 export const platformApi = {
   getChangeWindow: () =>
     http.get<Envelope<ChangeWindow>>('/platform/settings/change-window').then(unwrapEnvelope),
   updateChangeWindow: (cw: ChangeWindow) =>
     http.put<Envelope<ChangeWindow>>('/platform/settings/change-window', cw).then(unwrapEnvelope),
+  getExecCapacity: () =>
+    http.get<Envelope<ExecCapacity>>('/platform/settings/exec-capacity').then(unwrapEnvelope),
+  updateExecCapacity: (c: ExecCapacity) =>
+    http.put<Envelope<ExecCapacity>>('/platform/settings/exec-capacity', c).then(unwrapEnvelope),
   getObjectStorage: () =>
     http.get<Envelope<ObjectStorageView | null>>('/platform/settings/object-storage').then(unwrapEnvelope),
   saveObjectStorage: (cfg: ObjectStorageConfig) =>

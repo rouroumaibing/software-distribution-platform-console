@@ -73,6 +73,12 @@ export interface ApprovalConfig {
   description?: string
 }
 
+/** 容器资源请求 / 上限（镜像 runner 的 corev1.ResourceRequirements）。 */
+export interface TaskResources {
+  requests?: { cpu?: string; memory?: string }
+  limits?: { cpu?: string; memory?: string }
+}
+
 export interface PipelineTaskTemplate {
   id: string
   stageId: string
@@ -90,6 +96,8 @@ export interface PipelineTaskTemplate {
   consumes?: string[]
   // G-4：特权模式（dind/cind 构建镜像需要），opt-in
   privileged?: boolean
+  /** 任务容器资源（k8s quantity 字符串）。留空 = 使用平台默认值。 */
+  resources?: TaskResources
   // Release 类型配置
   releaseConfig?: ReleaseConfig
   // Approval 类型配置

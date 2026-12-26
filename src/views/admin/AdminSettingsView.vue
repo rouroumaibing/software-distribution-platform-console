@@ -3,6 +3,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { platformApi, type ChangeWindow } from '@/api/platform'
 import { showToast } from '@/utils/toast'
+import AdminExecCapacitySettings from './AdminExecCapacitySettings.vue'
 import AdminObjectStorageSettings from './AdminObjectStorageSettings.vue'
 
 const WEEKDAY_OPTS = [
@@ -83,6 +84,8 @@ onMounted(() => {
       {{ cwSaving ? '保存中…' : '保存变更窗口' }}
     </button>
   </div>
+
+  <AdminExecCapacitySettings style="margin-top: 20px" />
 
   <AdminObjectStorageSettings style="margin-top: 20px" />
 </template>
