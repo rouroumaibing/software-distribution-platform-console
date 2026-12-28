@@ -241,7 +241,7 @@ check('待我审批筛选的 URL 契约不变（phase=WaitingApproval 深链保�
 check('WaitingApproval 时自动下推 assignee=me（静态断言）', () => {
   const shell = readFileSync(new URL('../src/views/RunCenterShell.vue', import.meta.url), 'utf8').replace(/\s+/g, ' ')
   assert.ok(
-    shell.includes("assignee: phase.value === 'WaitingApproval' ? 'me' : undefined"),
+    shell.includes("assignee: (phase.value === 'WaitingApproval' ? 'me' : undefined)"),
     'RunCenterShell 未下推 assignee=me —— 待我审批会退化成所有人的 WaitingApproval',
   )
   const api = readFileSync(new URL('../src/api/run.ts', import.meta.url), 'utf8').replace(/\s+/g, ' ')

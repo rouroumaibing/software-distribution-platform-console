@@ -95,7 +95,8 @@ check('searchHitKey 语义唯一', () => {
   eq(searchHitKey({ kind: 'component', id: 'x' }), 'component:x')
 })
 check('isSearchKind 只认已知类型', () => {
-  for (const k of ['component', 'pipeline', 'service', 'nav']) eq(isSearchKind(k), true)
+  for (const k of ['component', 'pipeline', 'service']) eq(isSearchKind(k), true)
+  eq(isSearchKind('nav'), false)
   eq(isSearchKind('target'), false)
   eq(isSearchKind(''), false)
 })
@@ -104,14 +105,13 @@ check('hitFromDto：未知 type / 空 id 拒绝，合法透传', () => {
   eq(hitFromDto({ type: 'component', id: '', name: 'n', path: 'p' }), undefined)
   eq(hitFromDto({ type: 'component', id: '', name: 'n', path: 'p' }), undefined)
   eq(hitFromDto(undefined), undefined)
-  const hit = hitFromDto({ type: 'nav', id: '/orgs', name: 'n', path: 'p', keyword: 'k' })
+  const hit = hitFromDto({ type: 'service', id: '/orgs', name: 'n', path: 'p', keyword: 'k' })
   eq(hit.keyword, 'k')
-  eq(hit.kind, 'nav')
+  eq(hit.kind, 'service')
 })
-check('searchHitRoute：四类各有落点', () => {
+check('searchHitRoute：三类各有落点', () => {
   eq(searchHitRoute({ kind: 'component', id: 'c1' }).path, '/components/c1')
   eq(searchHitRoute({ kind: 'pipeline', id: 'p1' }).path, '/pipelines/p1')
-  eq(searchHitRoute({ kind: 'nav', id: '/settings' }).path, '/settings')
   const svc = searchHitRoute({ kind: 'service', id: 's1', path: 'acme' })
   eq(svc.path, '/service-tree')
   eq(svc.query.node, 's1')

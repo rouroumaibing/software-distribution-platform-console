@@ -20,16 +20,11 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
-import { runApi, type PipelineRun } from '@/api/run'
+import { runApi, type PipelineRun, type RunComponentFacet } from '@/api/run'
 import { releaseApi, type RolloutRun } from '@/api/release'
 import { approvalApi, parseAssignees, type CenterApproval, type CenterView } from '@/api/approval'
 import { showToast } from '@/utils/toast'
 import { apiErrorMessage } from '@/utils/httpError'
-import {
-  buildResourceIndex,
-  emptyResourceIndex,
-  type ResourceIndex,
-} from '@/composables/useResourceMap'
 import {
   canonicalRunQuery,
   DEFAULT_RUN_VIEW,
@@ -57,18 +52,11 @@ const total = ref(0)
 
 const runRows = ref<PipelineRun[]>([]) // 运行视图
 const releaseRows = ref<RolloutRun[]>([]) // 发布视图（RolloutRun 灰度实体）
-const index = ref<ResourceIndex>(emptyResourceIndex())
+const componentFacets = ref<RunComponentFacet[]>([]) // 「组件」下拉：当前筛选下有运行记录的组件
 const loading = ref(true)
 
 const viewLabel = computed(() => getRunView(view.value).label)
 const filters = computed(() => getRunView(view.value).filters)
-
-// ---- 资源索引：全局共用一次（组件名 / 流水线名 / kind 都从这里取）----
-let indexPromise: Promise<ResourceIndex> | undefined
-function ensureIndex(): Promise<ResourceIndex> {
-  indexPromise ??= buildResourceIndex().catch(() => emptyResourceIndex())
-  return indexPromise
-}
 
 // ---- URL → 状态：唯一的写入口，所有交互都只改地址栏，状态由这里派生 ----
 watch(() => route.query, syncRoute, { immediate: true })
@@ -147,10 +135,6 @@ async function load() {
   const t = ++token
   loading.value = true
   try {
-    const idx = await ensureIndex()
-    if (t !== token) return
-    index.value = idx
-
     if (view.value === 'approvals') {
       // 审批中心（ui-12 §5.1）：GET /approvals 三视图，主体=登录态由后端解析。
       // 失败不得伪装成「没有待审批」：审批人会据此漏掉待办，流水线卡在
@@ -184,25 +168,29 @@ async function load() {
     // 「待我审批」下推 assignee=me（N-2 收口）：不再是"所有人的 WaitingApproval"，
     // 而是按审批中心同一身份谓词筛"待我决策"的运行；URL 契约不变（身份由登录态解析，
     // 不进 URL）。hub 旧版不识别该参数时静默忽略 → 退化为旧语义（发布说明标注版本前置）。
-    const p = await runApi.listAll({
-      page: page.value,
-      pageSize: PAGE_SIZE,
+    const filter = {
       phase: phase.value || undefined,
       createdAfter: timeToCreatedAfter(time.value),
-      componentId: componentId.value || undefined,
       triggeredBy: triggeredBy.value || undefined,
-      assignee: phase.value === 'WaitingApproval' ? 'me' : undefined,
-    })
+      assignee: (phase.value === 'WaitingApproval' ? 'me' : undefined) as 'me' | undefined,
+    }
+    // 组件下拉与列表同源同范围（hub 忽略 componentId），并行拉取。
+    const [p, facets] = await Promise.all([
+      runApi.listAll({ page: page.value, pageSize: PAGE_SIZE, ...filter, componentId: componentId.value || undefined }),
+      runApi.facets(filter).catch(() => ({ items: [] as RunComponentFacet[], total: 0 })),
+    ])
     if (t !== token) return
     runRows.value = p.items
     total.value = p.total
+    componentFacets.value = facets.items
   } finally {
     if (t === token) loading.value = false
   }
 }
 
 // ---- 展示辅助 ----
-const ref_ = (r: PipelineRun) => index.value.byPipelineId.get(r.pipelineId)
+// hub 对已软删的归属环返回零 UUID / 空名；此时组件列退化为流水线 id 片段。
+const ZERO_UUID = '00000000-0000-0000-0000-000000000000'
 
 // 审批中心子视图（待我审批/我发起的/已处理）。组件自持不进 URL：
 // 三张子表同源同权，深链进审批中心默认「待我审批」即可定位工作。
@@ -296,7 +284,7 @@ function openComponent(componentId: string) {
         <span style="width: 1px; height: 16px; background: var(--hairline); margin: 0 6px"></span>
         <select class="select" :value="componentId" @change="setComponent(($event.target as HTMLSelectElement).value)">
           <option value="">全部组件</option>
-          <option v-for="c in index.components" :key="c.componentId" :value="c.componentId">
+          <option v-for="c in componentFacets" :key="c.componentId" :value="c.componentId">
             {{ c.componentName }}
           </option>
         </select>
@@ -373,10 +361,10 @@ function openComponent(componentId: string) {
           <tr tabindex="0" v-for="r in runRows" :key="r.id" style="cursor: pointer" @click="openRun(r)" @keydown.enter="openRun(r)">
             <td><StatusBadge :phase="r.phase" /></td>
             <td>
-              <a href="#" v-if="ref_(r)" @click.prevent.stop="openComponent(ref_(r)!.componentId)">{{ ref_(r)!.componentName }}</a>
+              <a href="#" v-if="r.componentId && r.componentId !== ZERO_UUID" @click.prevent.stop="openComponent(r.componentId)">{{ r.componentName || '—' }}</a>
               <span v-else class="mono">{{ r.pipelineId.slice(0, 8) }}</span>
             </td>
-            <td>{{ ref_(r)?.pipelineName ?? r.pipelineId.slice(0, 8) }}</td>
+            <td>{{ r.pipelineName || r.pipelineId.slice(0, 8) }}</td>
             <td>{{ r.triggeredBy || '—' }}</td>
             <td class="mono">{{ fmtTime(r.startTime) }}</td>
             <td class="mono">{{ fmtDuration(r) }}</td>

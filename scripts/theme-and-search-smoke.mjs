@@ -1,8 +1,8 @@
-// 双主题（C-02）+ 全局搜索（C-01）契约冒烟。
+// 双主题（C-02）+ 搜索纯函数（服务树页内搜索消费）契约冒烟。
 // 跑法：pnpm test:theme-search（或 node scripts/theme-and-search-smoke.mjs）。
 //
 // 与 scripts/runcenter-url-smoke.mjs 同一手法：直接 import 源码 .ts（Node ≥22.18
-// 原生类型剥离）—— 测的是出厂代码本身，不是复制品；涉及 DOM 的部分（浮层渲染、
+// 原生类型剥离）—— 测的是出厂代码本身，不是复制品；涉及 DOM 的部分（
 // localStorage 读写）不在这里测，用**静态断言**覆盖源码里的关键不变量，防止回归。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -19,10 +19,6 @@ import {
   themeToggleLabel,
 } from '../src/utils/theme.ts'
 import {
-  SEARCH_DEBOUNCE_MS,
-  SEARCH_KIND_LABEL,
-  SEARCH_LIMIT,
-  isPaletteShortcut,
   matchHits,
   moveIndex,
   scoreHit,
@@ -180,7 +176,7 @@ check('PermissionsTab 不再引用未定义的令牌（--border/--primary/--mute
 })
 
 // ===========================================================================
-// 二、全局搜索（§5.3 / §7.5）
+// 二、搜索纯函数（utils/search.ts，服务树页内搜索消费）
 // ===========================================================================
 
 const HITS = [
@@ -190,39 +186,6 @@ const HITS = [
   { kind: 'component', id: 'c3', name: 'svc-web', path: 'platform-eng / svc-b' },
   { kind: 'pipeline', id: 'p1', name: '生产发布', path: 'comp-api · release' },
 ]
-
-check('上限与防抖是 §5.3 定下的常量', () => {
-  assert.equal(SEARCH_LIMIT, 20)
-  assert.equal(SEARCH_DEBOUNCE_MS, 200)
-})
-
-check('类型标签固定（组件/流水线/Service/页面）', () => {
-  assert.deepEqual(SEARCH_KIND_LABEL, { component: '组件', pipeline: '流水线', service: 'Service', nav: '页面' })
-})
-
-check('nav 直达：id 即路由 path，scoreHit 按名称命中', () => {
-  const nav = { kind: 'nav', id: '/runs', name: '运行中心', path: '页面' }
-  assert.deepEqual(searchHitRoute(nav), { path: '/runs' })
-  assert.ok(scoreHit(nav, '运行') >= 0, '按页面名可命中')
-  assert.ok(scoreHit(nav, '页面') >= 0, '按类型标签「页面」可命中')
-  assert.equal(scoreHit(nav, '凭据'), -1, '不相关词不命中')
-})
-
-check('快捷键：⌘K 与 Ctrl+K 都行，单独 k 不行', () => {
-  assert.equal(isPaletteShortcut({ metaKey: true, key: 'k' }), true)
-  assert.equal(isPaletteShortcut({ ctrlKey: true, key: 'K' }), true, '大小写不敏感')
-  assert.equal(isPaletteShortcut({ metaKey: true, ctrlKey: true, key: 'k' }), true)
-  assert.equal(isPaletteShortcut({ key: 'k' }), false, '裸 k 不该唤起浮层')
-  assert.equal(isPaletteShortcut({ metaKey: true, key: 'j' }), false)
-  assert.equal(isPaletteShortcut({}), false)
-})
-
-check('空查询返回索引前 20 条（浮层打开即可键盘浏览）', () => {
-  const many = Array.from({ length: 25 }, (_, i) => ({ kind: 'component', id: `x${i}`, name: `n${i}`, path: 'p' }))
-  assert.equal(matchHits(many, '').length, SEARCH_LIMIT)
-  assert.deepEqual(matchHits(HITS, '').map((h) => h.id), ['s1', 'c1', 'c2', 'c3', 'p1'])
-  assert.equal(matchHits(many, '   ').length, SEARCH_LIMIT, '纯空白按空查询处理')
-})
 
 check('大小写不敏感，且 path / 类型名 / keyword 都能命中', () => {
   assert.deepEqual(matchHits(HITS, 'COMP-WEB').map((h) => h.id).includes('c1'), true)
@@ -249,7 +212,7 @@ check('同分项保持索引原序（排序结果可重复）', () => {
   assert.deepEqual(again, ['s1', 'c1', 'c2', 'c3'], '两次调用结果必须一致')
 })
 
-check('不命中返回空数组（浮层据此进"空态"）', () => {
+check('不命中返回空数组（页面据此进"空态"）', () => {
   assert.deepEqual(matchHits(HITS, 'zzzz-no-such'), [])
   assert.equal(scoreHit(HITS[0], 'zzzz'), -1)
 })

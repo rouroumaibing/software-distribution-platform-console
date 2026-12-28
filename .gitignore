@@ -35,3 +35,6 @@ output/
 # 浏览器会话驻留脚本临时 profile，不落 evidence/。
 /evidence/*
 !/evidence/baseline/
+
+# ===== 本地一次性验证脚本（生成物，不入库）=====
+/tmp/

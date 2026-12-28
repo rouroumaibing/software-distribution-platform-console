@@ -1,13 +1,13 @@
-// 全局搜索（⌘K）的**纯逻辑**：命中打分、排序、截断、键盘索引移动、快捷键判定。
+// 搜索的**纯逻辑**：命中打分、排序、截断、键盘索引移动。消费方是服务树页内搜索
+// （`ServiceTreeView.vue`，经服务端 `GET /search` + 本地打分）。
 // 本文件**刻意零 import**，原因有二：
-//   1) `scripts/search-smoke.mjs` 用 node 原生类型剥离直接 import 它（与 `constants/runCenter.ts`
+//   1) `scripts/*-smoke.mjs` 用 node 原生类型剥离直接 import 它（与 `constants/runCenter.ts`
 //      同一手法：测出厂代码本身，不是复制品）—— 一旦引入 `@/` 别名就跨不过去；
-//   2) 索引构建（要打 API）与浮层渲染（要 DOM）都是副作用，属于组合层/组件层的事。
-// 设计依据：CONSOLE-UI-DESIGN.md §5.3 全局搜索（R-7）/ §7.5 全局搜索浮层。
+//   2) 请求与渲染都是副作用，属于 api 层 / 组件层的事。
+// 设计依据：CONSOLE-UI-DESIGN.md §7.5 服务树页搜索。
 
-// 'nav' = 平台级页面直达（console P2：⌘K 非组件直达）。nav 命中的 id 就是路由 path，
-// 只存在于客户端静态池（NAV_HITS，见 useGlobalSearch），服务端 /search 永远不会返回它。
-export type SearchKind = 'component' | 'pipeline' | 'service' | 'nav'
+/** 命中类型 = 服务端 `GET /search` 的 type 枚举（hub search/models.Hit）。 */
+export type SearchKind = 'component' | 'pipeline' | 'service'
 
 /** 结果行 = 类型标签 + 名称 + 所属路径（§5.3）。`keyword` 只参与匹配、不展示。 */
 export interface SearchHit {
@@ -36,7 +36,6 @@ export const SEARCH_KIND_LABEL: Record<SearchKind, string> = {
   component: '组件',
   pipeline: '流水线',
   service: 'Service',
-  nav: '页面',
 }
 
 /** 稳定身份：同名不同 id 的两条结果必须能区分（列表 key 与去重都靠它）。 */
@@ -53,7 +52,7 @@ export interface SearchHitDto {
   keyword?: string
 }
 
-const SEARCH_KINDS: readonly SearchKind[] = ['component', 'pipeline', 'service', 'nav']
+const SEARCH_KINDS: readonly SearchKind[] = ['component', 'pipeline', 'service']
 
 export function isSearchKind(v: string): v is SearchKind {
   return (SEARCH_KINDS as readonly string[]).includes(v)
@@ -85,9 +84,6 @@ export function searchHitRoute(hit: SearchHit): SearchRoute {
       return { path: `/components/${hit.id}` }
     case 'pipeline':
       return { path: `/pipelines/${hit.id}` }
-    case 'nav':
-      // nav 的 id 就是目标路由 path（客户端静态池构造时即保证），直接跳。
-      return { path: hit.id }
     case 'service': {
       // `org` 是**定位提示**，不是权威数据：服务树在 R-8 之后是懒加载的，只给 id
       // 的话页面得逐个组织把服务列表拉一遍才找得到该服务（N 次请求）。服务命中的
@@ -121,8 +117,8 @@ export function scoreHit(hit: SearchHit, rawQuery: string): number {
 }
 
 /**
- * 过滤 + 排序 + 截断。**空查询返回索引前 `limit` 条**（与原型一致：浮层打开即可见
- * 一份可键盘浏览的全量视图，而不是一堵"请输入关键词"的空墙）。
+ * 过滤 + 排序 + 截断。**空查询返回索引前 `limit` 条**（下拉打开即可见
+ * 一份可键盘浏览的视图，而不是一堵"请输入关键词"的空墙）。
  * 排序对同分项保持索引原序（显式带 `index` 兜底 `sort`，不依赖引擎稳定性）。
  */
 export function matchHits(hits: readonly SearchHit[], rawQuery: string, limit = SEARCH_LIMIT): SearchHit[] {
@@ -145,10 +141,4 @@ export function moveIndex(current: number, delta: number, total: number): number
   if (next < 0) return 0
   if (next > total - 1) return total - 1
   return next
-}
-
-/** ⌘K（macOS）/ Ctrl+K（其他平台）唤起浮层（§5.3）。 */
-export function isPaletteShortcut(e: { metaKey?: boolean; ctrlKey?: boolean; key?: string }): boolean {
-  const key = (e.key ?? '').toLowerCase()
-  return (!!e.metaKey || !!e.ctrlKey) && key === 'k'
 }

@@ -32,7 +32,7 @@ function check(name, fn) {
 // ---- 轴 1：视口宽度（窄屏不得破版）----
 check('布局壳自身带窄屏 media query（≤768px 收紧顶栏/内容区）', () => {
   assert.ok(layout.includes('@media (max-width: 768px)'), 'MainLayout 缺少窄屏断点')
-  assert.ok(layout.includes('.search .stext'), '搜索文案应可独立隐藏（.stext 包裹）')
+  assert.ok(layout.includes('.topbar { padding: 0 var(--sp-4)'), '窄屏断点应收紧顶栏内边距')
 })
 check('rail 具备 matchMedia 窄屏自动折叠', () => {
   assert.ok(layout.includes("matchMedia('(max-width: 1024px)')"), '缺少 rail 折叠断点监听')

@@ -301,30 +301,15 @@ check('服务端搜索：防抖 + 丢弃过期响应 + 不吞错', () => {
   assert.ok(src.includes('hit-path'), '搜索结果行缺少所属路径')
 })
 
-check('⌘K 浮层：服务端优先、客户端索引兜底，且降级可见', () => {
-  // 状态机在 stores/globalSearch.ts（console#20 迁入 Pinia）；composable 只是薄入口。
-  const src = read('../src/stores/globalSearch.ts')
-  assert.ok(src.includes('searchApi.query('), '⌘K 应优先走服务端搜索')
-  assert.ok(src.includes('buildResourceIndex'), '空查询的"头部视图"与降级仍需要索引')
-  assert.ok(src.includes('serverActive'), '必须有"用服务端结果"的判定')
-  assert.ok(/serverQuery\.value === debounced\.value/.test(src), '服务端结果必须只在"属于当前查询词"时使用')
-  assert.ok(src.includes('fallbackNotice'), '降级提示必须能被浮层读到')
-  const palette = read('../src/components/CommandPalette.vue')
-  assert.ok(palette.includes('fallbackNotice'), '降级提示必须在浮层里渲染出来（静默降级会误导）')
-})
-
 check('api 层只做请求与翻译，翻译函数在 utils（可被 node 直接测）', () => {
   const api = read('../src/api/search.ts')
   assert.ok(api.includes('hitFromDto'), 'api 层应复用 utils/search 的纯翻译函数')
   assert.ok(!api.includes('include(') || !api.includes('SEARCH_KINDS'), '类型白名单只应有一处定义')
 })
 
-check('搜索类型标签与后端模型取值一致（service/component/pipeline；nav 仅客户端）', () => {
-  const keys = Object.keys(SEARCH_KIND_LABEL).sort()
-  assert.deepEqual(keys, ['component', 'nav', 'pipeline', 'service'])
-  // 服务端 GET /search 只会返回这三种（hub search/models.Hit 的 type 枚举）；
-  // nav 是客户端静态页面的直达池专属，永远不会出现在服务端命中里。
-  assert.deepEqual(keys.filter((k) => k !== 'nav'), ['component', 'pipeline', 'service'])
+check('搜索类型标签与后端模型取值一致（service/component/pipeline）', () => {
+  // 与服务端 GET /search 的 type 枚举（hub search/models.Hit）一一对应，无客户端专属类型。
+  assert.deepEqual(Object.keys(SEARCH_KIND_LABEL).sort(), ['component', 'pipeline', 'service'])
 })
 
 // ===========================================================================

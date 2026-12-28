@@ -14,7 +14,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { toggleGlass, toggleTheme, useTheme } from '@/composables/useTheme'
 import { themeToggleLabel, themeToggleTitle } from '@/utils/theme'
-import { openPalette } from '@/composables/useGlobalSearch'
 import { notificationApi, streamNotifications, type Notification, type NotificationList } from '@/api/notification'
 import { permissionApi } from '@/api/permission'
 import { ADMIN_SECTIONS } from '@/views/admin/section'
@@ -190,7 +189,6 @@ const ICON = {
   arrowup: '<path d="M12 20V4m-6 6l6-6 6 6"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><line x1="7" y1="7.5" x2="7" y2="7.5"/><line x1="7" y1="16.5" x2="7" y2="16.5"/>',
-  search: '<circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="5" y1="5" x2="7" y2="7"/><line x1="17" y1="17" x2="19" y2="19"/><line x1="5" y1="19" x2="7" y2="17"/><line x1="17" y1="7" x2="19" y2="5"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   chevrons: '<polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/>',
@@ -343,11 +341,6 @@ async function logout() {
     <div class="main">
       <header class="topbar">
         <div class="tb-right">
-          <button class="search lg-rim lg-btn" title="全局搜索（⌘K）" @click="openPalette()">
-            <span class="si" v-html="`<svg viewBox='0 0 24 24'>${ICON.search}</svg>`"></span>
-            <span class="stext">搜索组件 / 流水线…</span>
-            <span class="kbd">⌘K</span>
-          </button>
           <button class="tbtn lg-rim lg-btn" :title="themeToggleTitle(theme.theme)" @click="toggleTheme()">
             <span
               class="si"
@@ -521,21 +514,6 @@ async function logout() {
    顶栏本身已是 Z2 毛玻璃，控件内不再叠第二层 backdrop-filter（禁玻璃叠玻璃）。
    前景走 --glass-ctl-fg：亮底静止用次级色，暗底升到一级色，保证亮棱与文字同时可辨。 */
 .topbar .lg-btn { backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--glass-ctl-fg); }
-.search {
-  display: flex; align-items: center; gap: var(--sp-2);
-  background: var(--glass-ctl-bg);
-  border: 1px solid transparent; border-radius: 999px;
-  padding: var(--sp-2) var(--sp-3);
-  color: var(--glass-ctl-fg); font-size: 13px; min-width: 210px; cursor: pointer;
-  font-family: var(--font);
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-.search:hover { color: var(--text); }
-.search .kbd {
-  margin-left: auto; font-family: var(--mono); font-size: 11px;
-  border: 1px solid var(--glass-card-border); border-radius: 5px; padding: 1px var(--sp-1);
-  color: var(--glass-ctl-fg);
-}
 .tbtn {
   border: 1px solid transparent;
   border-radius: 999px; padding: var(--sp-2) var(--sp-3);
@@ -656,8 +634,6 @@ async function logout() {
    收紧顶栏与内容区内边距；rail 的自动折叠由脚本侧 matchMedia(≤1024px) 驱动。 */
 @media (max-width: 768px) {
   .topbar { padding: 0 var(--sp-4); gap: var(--sp-2); }
-  .search { min-width: 0; padding: var(--sp-2); }
-  .search .stext, .search .kbd { display: none; }
   .content { padding: var(--sp-4); }
 }
 /* 降低透明度（系统偏好与用户开关）的壳层回退规则统一在 tokens.css 的全局层：

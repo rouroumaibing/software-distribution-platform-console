@@ -29,7 +29,6 @@ const src = {
   tabs: read(path.join(REPO, 'src/views/ComponentDetailView.vue')),
   layout: read(path.join(REPO, 'src/layout/MainLayout.vue')),
   dashboard: read(path.join(REPO, 'src/views/AdminDashboardView.vue')),
-  search: read(path.join(REPO, 'src/stores/globalSearch.ts')),
   adminTargets: read(path.join(REPO, 'src/views/admin/AdminTargetsView.vue')),
   adminPermissions: read(path.join(REPO, 'src/views/admin/AdminPermissionsView.vue')),
 }
@@ -213,8 +212,8 @@ check('原型 NAV_GROUPS 对齐源码（经页面 key→路由映射）', () => 
   assert.deepEqual(normalized, srcNav,
     `源码=${JSON.stringify(srcNav)} 原型归一化=${JSON.stringify(normalized)}`)
 })
-check('被收拢的管理域在平台管理台入口页与全局搜索仍可达', () => {
-  // 入口卡片与搜索直达项都从 ADMIN_SECTIONS 派生（console#19）：可达 = 两处都接上了派生源，
+check('被收拢的管理域在平台管理台入口页可达', () => {
+  // 入口卡片从 ADMIN_SECTIONS 派生（console#19）：可达 = 入口页接上了派生源，
   // 且表里有这些域。不再逐路径找字面量——字面量已不存在，找它会把派生当成缺失。
   const need = ['admin/auth', 'admin/credentials', 'admin/cluster-permissions',
     'admin/settings', 'admin/permission-approvals']
@@ -222,7 +221,6 @@ check('被收拢的管理域在平台管理台入口页与全局搜索仍可达'
     assert.ok(ADMIN_SECTIONS.some((d) => d.path === `/${p}`), `ADMIN_SECTIONS 缺 ${p}`)
   }
   assert.ok(src.dashboard.includes('adminSectionDef('), '入口页未从 ADMIN_SECTIONS 派生')
-  assert.ok(src.search.includes('ADMIN_SECTIONS.map('), '全局搜索未从 ADMIN_SECTIONS 派生')
 })
 check('旧分组标签已从源码与原型清除', () => {
   assert.ok(!src.layout.includes("label: '平台治理'") && !src.layout.includes("label: '交付前置'"),

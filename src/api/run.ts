@@ -33,6 +33,25 @@ export interface PipelineRun {
   completionTime?: string
   message?: string
   createdAt: string
+  // 服务端 JOIN 的归属名（hub `GET /runs` 行形态）：运行中心直接用行内字段渲染，
+  // 不再另拉全局资源索引。归属链任一环已软删时 name 为空串、id 为零 UUID。
+  pipelineName?: string
+  componentId?: string
+  componentName?: string
+  componentKey?: string
+  serviceId?: string
+  serviceName?: string
+  orgName?: string
+}
+
+/** 运行中心「组件」下拉的一行：当前筛选条件下有运行记录的组件。 */
+export interface RunComponentFacet {
+  componentId: string
+  componentName: string
+  serviceId: string
+  serviceName: string
+  orgId: string
+  orgName: string
 }
 
 export interface TaskRun {
@@ -144,6 +163,13 @@ export const runApi = {
     p?: Pagination & { phase?: string; componentId?: string; createdAfter?: string; triggeredBy?: string; assignee?: 'me' },
     cfg?: { skip403Redirect?: boolean },
   ) => listPaged<PipelineRun>('/runs', p, undefined, cfg),
+
+  /** 组件下拉：与 listAll 同一过滤参数（componentId 由 hub 忽略），返回去重的组件集。 */
+  facets: async (p?: Pagination & { phase?: string; createdAfter?: string; triggeredBy?: string; assignee?: 'me' }) => {
+    type FacetEnvelope = Envelope<{ items: RunComponentFacet[]; total: number }>
+    const r = await http.get<FacetEnvelope>('/runs/facets', { params: p })
+    return unwrapEnvelope(r)
+  },
 
   listTasks: (runId: string) =>
     http.get<Envelope<TaskRun[]>>(`/runs/${runId}/tasks`).then(unwrapEnvelope),
