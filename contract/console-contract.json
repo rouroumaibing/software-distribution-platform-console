@@ -87,56 +87,11 @@
       ]
     },
     {
-      "label": "权限与审计",
-      "items": [
-        {
-          "route": "admin/permissions",
-          "label": "用户与权限",
-          "icon": "shield"
-        },
-        {
-          "route": "admin/permission-approvals",
-          "label": "权限审批",
-          "icon": "check"
-        },
-        {
-          "route": "admin/auth",
-          "label": "认证设置",
-          "icon": "key"
-        },
-        {
-          "route": "admin/audit",
-          "label": "审计日志",
-          "icon": "list"
-        }
-      ]
-    },
-    {
-      "label": "接入与环境",
-      "items": [
-        {
-          "route": "admin/targets",
-          "label": "接入管理",
-          "icon": "cloud"
-        },
-        {
-          "route": "admin/cluster-permissions",
-          "label": "集群权限",
-          "icon": "server"
-        },
-        {
-          "route": "admin/credentials",
-          "label": "凭据管理",
-          "icon": "lock"
-        }
-      ]
-    },
-    {
-      "label": "平台运维",
+      "label": "平台管理",
       "items": [
         {
           "route": "admin/dashboard",
-          "label": "平台管理台",
+          "label": "平台管理",
           "icon": "grid"
         },
         {

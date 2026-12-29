@@ -15,7 +15,6 @@ import { useAuthStore } from '@/stores/auth'
 import { toggleGlass, toggleTheme, useTheme } from '@/composables/useTheme'
 import { themeToggleLabel, themeToggleTitle } from '@/utils/theme'
 import { notificationApi, streamNotifications, type Notification, type NotificationList } from '@/api/notification'
-import { permissionApi } from '@/api/permission'
 import { ADMIN_SECTIONS } from '@/views/admin/section'
 
 const route = useRoute()
@@ -92,11 +91,8 @@ function applyNotifications(resp: NotificationList) {
 function startNotifPolling() {
   loadNotifCursor()
   void loadNotifications()
-  // 待审批角标与通知同周期刷新：此前只在挂载时拉一次，审批动作发生后
-  // 角标就停在旧值，与旁边实时刷新的通知角标形成不一致的观感。
   notifTimer = setInterval(() => {
     void loadNotifications()
-    void loadPermApprovalCount()
   }, 30_000)
   // 通知 SSE：变化推送为主，30s 轮询降级为兜底（SSE 失败静默）。
   notifStream = streamNotifications({
@@ -161,19 +157,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointermove', trackGlassPointer)
 })
 
-// 权限审批待办角标（仅平台管理员可见/可查）；与通知铃铛的运行审批待办严格分区。
-const permApprovalPending = ref(0)
-async function loadPermApprovalCount() {
-  if (!(auth.authDisabled || auth.roles.includes('admin'))) return
-  try {
-    const rows = await permissionApi.permissionRequests.list('Pending')
-    permApprovalPending.value = rows.length
-  } catch {
-    permApprovalPending.value = 0
-  }
-}
-void loadPermApprovalCount()
-
 // 图标是**本地常量**的 SVG 片段（不含任何用户输入），故可安全用 v-html 注入；
 // 路径照抄原型 CONSOLE-UI-prototype.html 的 ICON 表，线宽/圆角由 CSS 统一控制。
 const ICON = {
@@ -208,11 +191,10 @@ interface MenuGroup {
 }
 
 // 菜单由 userinfo 驱动（ACCESS-CONTROL §6：L1 → 平台级菜单树；L2 → 组织作用域菜单）。
-// 左栏 4 组 12 项（2026-12-17 摘除 runner 升级审批后，由 13 项降为 12 项）：
-// 工作台(总览/服务树/运行中心) · 权限与审计(用户与权限/权限审批/认证设置/审计日志) ·
-// 接入与环境(接入管理/集群权限/凭据管理) · 平台运维(平台管理台/平台设置)。
+// 左栏 2 组 5 项（D-14：管理域从左栏收拢进「平台管理」入口页，由入口卡片进入）：
+// 工作台(总览/服务树/运行中心) · 平台管理(平台管理/平台设置)。
 // 平台管理面按 admin 条件渲染；资源树与"最近访问"
-// 不进左栏（S5 不变量：条目数与资源规模解耦——12 是固定功能入口数，不是随资源增长的上限）。
+// 不进左栏（S5 不变量：条目数与资源规模解耦——5 是固定功能入口数，不是随资源增长的上限）。
 const visibleGroups = computed<MenuGroup[]>(() => {
   const g: MenuGroup[] = [
     {
@@ -227,30 +209,13 @@ const visibleGroups = computed<MenuGroup[]>(() => {
   // L1：仅 admin 见平台管理面（dev server 旁路下亦可见，见 auth.ts）。
   // 各组均为固定入口，不随资源或用户行为增长（S5）。
   if (auth.authDisabled || auth.roles.includes('admin')) {
-    // 管理域条目的文案 / 图标须与 ADMIN_SECTIONS（section.ts）逐字一致——
+    // 「平台设置」的文案 / 图标须与 ADMIN_SECTIONS（section.ts）逐字一致——
     // 这里的字面量形态是契约提取器（contract-lib nav_groups）的读取接口，故不写成派生；
     // 一致性由 prototype-contract-smoke 的对账断言守住。
     g.push({
-      label: '权限与审计',
+      label: '平台管理',
       items: [
-        { path: '/admin/permissions', label: '用户与权限', icon: 'shield' },
-        { path: '/admin/permission-approvals', label: '权限审批', icon: 'check', badge: permApprovalPending.value || undefined },
-        { path: '/admin/auth', label: '认证设置', icon: 'key' },
-        { path: '/admin/audit', label: '审计日志', icon: 'list' },
-      ],
-    })
-    g.push({
-      label: '接入与环境',
-      items: [
-        { path: '/admin/targets', label: '接入管理', icon: 'cloud' },
-        { path: '/admin/cluster-permissions', label: '集群权限', icon: 'server' },
-        { path: '/admin/credentials', label: '凭据管理', icon: 'lock' },
-      ],
-    })
-    g.push({
-      label: '平台运维',
-      items: [
-        { path: '/admin/dashboard', label: '平台管理台', icon: 'grid' },
+        { path: '/admin/dashboard', label: '平台管理', icon: 'grid' },
         { path: '/admin/settings', label: '平台设置', icon: 'gear' },
       ],
     })

@@ -166,11 +166,9 @@ const srcNav = navGroupsFromSrc(src.layout)
 const protoNav = navGroupsFromProto(proto)
 const NAV_CANON = [
   { label: '工作台', paths: ['dashboard', 'service-tree', 'runs'] },
-  { label: '权限与审计', paths: ['admin/permissions', 'admin/permission-approvals', 'admin/auth', 'admin/audit'] },
-  { label: '接入与环境', paths: ['admin/targets', 'admin/cluster-permissions', 'admin/credentials'] },
-  { label: '平台运维', paths: ['admin/dashboard', 'admin/settings'] },
+  { label: '平台管理', paths: ['admin/dashboard', 'admin/settings'] },
 ]
-check('源码左栏为 4 组 12 项（2026-12-17 摘除 runner 升级审批）', () => {
+check('源码左栏为 2 组 5 项（D-14：管理域收拢进「平台管理」入口页）', () => {
   assert.deepEqual(srcNav, NAV_CANON, `源码分组=${JSON.stringify(srcNav)}`)
 })
 // 原型的 id 是 SPA 内部页面 key，与源码路由 path 分属两个命名空间；
@@ -199,7 +197,9 @@ check('左栏管理域条目的文案 / 图标与 ADMIN_SECTIONS 逐字一致（
     assert.equal(m[2], def.title, `${m[1]} 菜单名「${m[2]}」≠ section.ts「${def.title}」`)
     assert.equal(m[3], def.icon, `${m[1]} 图标「${m[3]}」≠ section.ts「${def.icon}」`)
   }
-  assert.equal(seen, ADMIN_SECTIONS.length, `左栏管理域条目数 ${seen} ≠ ADMIN_SECTIONS ${ADMIN_SECTIONS.length}`)
+  // D-14 后左栏只剩「平台设置」一条 ADMIN_SECTIONS 条目（其余管理域从入口卡片进入），
+  // 对账口径随之从「全部 8 条」收为「出现在左栏的那 1 条」——不是放宽，是分母变了。
+  assert.equal(seen, 1, `左栏 ADMIN_SECTIONS 条目数 ${seen} ≠ 1（D-14 后仅 platform settings 留在左栏）`)
 })
 check('原型 NAV_GROUPS 对齐源码（经页面 key→路由映射）', () => {
   const normalized = protoNav.map((g) => ({
@@ -223,10 +223,11 @@ check('被收拢的管理域在平台管理台入口页可达', () => {
   assert.ok(src.dashboard.includes('adminSectionDef('), '入口页未从 ADMIN_SECTIONS 派生')
 })
 check('旧分组标签已从源码与原型清除', () => {
-  assert.ok(!src.layout.includes("label: '平台治理'") && !src.layout.includes("label: '交付前置'"),
-    '源码仍残留旧分组 label')
-  assert.ok(!proto.includes("label:'平台治理'") && !proto.includes("label:'交付前置'"),
-    '原型仍残留旧分组 label')
+  const retired = ['平台治理', '交付前置', '权限与审计', '接入与环境', '平台运维']
+  for (const g of retired) {
+    assert.ok(!src.layout.includes(`label: '${g}'`), `源码仍残留旧分组 label「${g}」`)
+    assert.ok(!proto.includes(`label:'${g}'`), `原型仍残留旧分组 label「${g}」`)
+  }
 })
 
 // ---- 契约 5：三方权威声明各自就位且不自相矛盾 ----

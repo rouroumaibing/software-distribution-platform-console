@@ -15,6 +15,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const layout = readFileSync(path.join(REPO, 'src/layout/MainLayout.vue'), 'utf8')
 const tokens = readFileSync(path.join(REPO, 'src/styles/tokens.css'), 'utf8')
 const router = readFileSync(path.join(REPO, 'src/router/index.ts'), 'utf8')
+const adminDashboard = readFileSync(path.join(REPO, 'src/views/AdminDashboardView.vue'), 'utf8')
 
 let pass = 0
 const cases = []
@@ -61,12 +62,17 @@ check('浮层按钮带 ARIA 状态', () => {
 })
 
 // ---- 轴 3：数据新鲜度（角标不长期停留旧值）----
-check('待审批角标与通知同周期刷新', () => {
+// D-14 后待审批角标从左栏搬到「平台管理」入口页卡片（AdminDashboardView）；
+// 行为约束不变——必须在 30s 周期里刷新，不能只在挂载时拉一次。
+check('待审批角标 30s 周期刷新', () => {
   assert.match(
-    layout,
-    /setInterval\(\(\) => \{\s*void loadNotifications\(\)\s*void loadPermApprovalCount\(\)/,
-    '30s 周期里必须同时刷新通知与待审批角标',
+    adminDashboard,
+    /setInterval\(\(\) => void loadPermApprovalCount\(\), 30_000\)/,
+    '入口页角标必须随 30s 周期刷新，否则审批后角标停在旧值',
   )
+})
+check('待审批角标卸载时清理定时器', () => {
+  assert.match(adminDashboard, /onBeforeUnmount\([\s\S]*clearInterval\(approvalTimer\)/, '定时器必须在卸载时清理')
 })
 
 // ---- 轴 4：语义令牌（待办角标不复用失败色）----
@@ -74,6 +80,9 @@ check('待办角标走独立令牌 --todo-badge-bg', () => {
   assert.ok(tokens.includes('--todo-badge-bg'), 'tokens.css 缺少待办角标令牌')
   assert.ok(!/\.nav-badge\s*\{[^}]*--failed-fg/.test(layout), '导航角标不得用失败色')
   assert.ok(!/\.notif-btn \.badge\s*\{[^}]*--failed-fg/.test(layout), '通知角标不得用失败色')
+  // D-14 后权限审批角标在入口页卡片上：必须实际用 todo 令牌，不得用失败色。
+  assert.match(adminDashboard, /\.badge\s*\{[^}]*var\(--todo-badge-bg\)/, '入口页审批角标须用 --todo-badge-bg')
+  assert.ok(!/\.badge\s*\{[^}]*--failed-fg/.test(adminDashboard), '入口页审批角标不得用失败色')
 })
 
 // ---- 轴 5：路由表秩序（具体路由在 catch-all 之前）----
