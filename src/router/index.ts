@@ -75,7 +75,7 @@ const router = createRouter({
         { path: 'admin/dashboard', component: () => import('@/views/AdminDashboardView.vue'), meta: { title: '平台管理' } },
         { path: 'admin/permissions', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'permissions' }, meta: { title: '用户与平台权限' } },
         { path: 'admin/permission-approvals', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'permission-approvals' }, meta: { title: '权限审批' } },
-        { path: 'admin/targets', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'targets' }, meta: { title: '接入管理' } },
+        // admin/targets 已退役（hub#117）：环境即对接配置，在组件「环境」页配置。
         { path: 'admin/credentials', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'credentials' }, meta: { title: '凭据管理' } },
         { path: 'admin/audit', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'audit' }, meta: { title: '平台审计日志' } },
         { path: 'admin/settings', component: () => import('@/views/PlatformAdminView.vue'), props: { section: 'settings' }, meta: { title: '平台设置' } },
@@ -89,7 +89,8 @@ const router = createRouter({
         { path: 'forbidden', component: () => import('@/views/ErrorView.vue'), props: { kind: 'forbidden' }, meta: { title: '没有访问权限' } },
         // 下钻路由排在 catch-all 之前（Vue Router 4 虽按路径特异性打分、顺序不影
         // 响命中，但具体路由置于 catch-all 之后是脆弱写法，调整时易踩坑）。
-        { path: 'admin/clusters', redirect: '/admin/targets' },
+        // 接入管理已退役（hub#117）：旧链接落到服务树，环境在组件详情里配置。
+        { path: 'admin/clusters', redirect: '/service-tree' },
         // 404：catch-all 放 children 最后；/forbidden 自身不进 catch-all。
         { path: ':pathMatch(.*)*', component: () => import('@/views/ErrorView.vue'), props: { kind: 'not-found' }, meta: { title: '页面不存在' } },
 
@@ -104,7 +105,7 @@ const router = createRouter({
         { path: 'pipelines', redirect: '/service-tree' },
         { path: 'releases', redirect: { path: '/runs', query: { view: 'releases' } } },
         { path: 'artifacts', redirect: '/service-tree' },
-        { path: 'environments', redirect: '/admin/targets' },
+        { path: 'environments', redirect: '/service-tree' },
         { path: 'permissions', redirect: '/admin/permissions' },
         { path: 'logs', redirect: '/service-tree' },
       ],

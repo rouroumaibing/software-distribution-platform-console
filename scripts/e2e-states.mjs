@@ -243,7 +243,7 @@ async function main() {
   activeRule = null
   const vNav = await nav('/dashboard')
   const hiddenStrategy = !vNav.text.includes('平台管理') && !vNav.text.includes('集群权限')
-  const interceptNav = await nav('/admin/targets')
+  const interceptNav = await nav('/admin/credentials')
   const interceptUrl = interceptNav.url
   const interceptStrategy = interceptUrl.includes('/forbidden')
   const s6 = await shot('S06-viewer-strategies')
@@ -252,19 +252,20 @@ async function main() {
     flags: { hiddenStrategy, interceptStrategy },
   }), { screenshot: s6, probe: { hiddenStrategy, interceptUrl } })
 
-  // S07 权限判定顺序：viewer 打开接入管理页被守卫拦（不发 /targets）；admin 打开同页发 /targets。
+  // S07 权限判定顺序：viewer 打开凭据管理页被守卫拦（不发 /credentials）；admin 打开同页发 /credentials。
+  // 探针页从接入管理（已随 hub#117 退役）换成凭据管理：两者都是 admin 守卫页，判定链路相同。
   // 断言绑定该页实际消费的端点，不绑定 /ops/*（hub#103 后 /ops/ 下已无业务端点）。
   activeRule = null
   apiLog.length = 0
-  const v7 = await nav('/admin/targets')
-  const viewerOpsCalls = apiLog.filter((a) => /\/api\/v1\/targets/.test(a.path)).length
+  const v7 = await nav('/admin/credentials')
+  const viewerOpsCalls = apiLog.filter((a) => /\/api\/v1\/credentials/.test(a.path)).length
   const viewerForbidden = v7.url.includes('/forbidden')
   const noListRequestForbidden = viewerOpsCalls === 0 && viewerForbidden
-  // 切回 admin 会话，打开接入管理页（会调 /targets）。
+  // 切回 admin 会话，打开凭据管理页（会调 /credentials）。
   await send('Network.setCookie', { name: 'sdp_sess', value: cookie.slice(cookie.indexOf('=') + 1), domain: new URL(BASE).hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' })
   apiLog.length = 0
-  const a7 = await nav('/admin/targets')
-  const adminOpsCalls = apiLog.filter((a) => /\/api\/v1\/targets/.test(a.path)).length
+  const a7 = await nav('/admin/credentials')
+  const adminOpsCalls = apiLog.filter((a) => /\/api\/v1\/credentials/.test(a.path)).length
   const listRequestAllowed = adminOpsCalls > 0
   await suite.run('UI-S07', '权限判定顺序', () => ({
     url: a7.url, text: a7.text, apiCalls: apiLog.slice(),

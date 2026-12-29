@@ -713,13 +713,14 @@ check('触发对话框：按声明渲染表单 + 必填缺失就地阻断', () =
   assert.ok(src.includes('declNames.value.has'), '自由注入行未与声明去重')
 })
 
-check('触发对话框：多目标扇出走 targetIds（N1 一次扇出多环境）', () => {
+check('触发对话框：多环境扇出走 environmentIds（N1 一次扇出多环境；hub#117 环境路径）', () => {
   const src = read('../src/components/TriggerRunDialog.vue')
-  assert.ok(src.includes('selectedTargets'), '目标仍是单选状态（未改多选）')
-  assert.ok(src.includes('targetIds: selectedTargets.value'), '触发未按 targetIds 扇出')
-  assert.ok(!/targetId:\s*targetId\.value/.test(src), '残留单目标 targetId 触发路径')
+  assert.ok(src.includes('selectedEnvs'), '环境仍是单选状态（未改多选）')
+  assert.ok(src.includes('environmentIds: selectedEnvs.value'), '触发未按 environmentIds 扇出')
+  assert.ok(!/targetIds?:\s*(targetId|selectedTargets)\.value/.test(src), '残留已退役的 target 触发路径（hub#117）')
+  assert.ok(!src.includes('targetApi'), '触发对话框仍在调 /targets（目标已退役）')
   assert.ok(src.includes('type="checkbox"'), '多选未用 checkbox 呈现')
-  assert.ok(src.includes('selectedTargets.length === 0'), '未勾选任何目标未禁用触发按钮')
+  assert.ok(src.includes('selectedEnvs.length === 0'), '未勾选任何环境未禁用触发按钮')
 })
 
 console.log(cases.join('\n'))

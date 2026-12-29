@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// 触发运行对话框(MOD-4)：选接入目标 + 参数注入(预置所选目标环境的覆盖键,值留空沿用环境配置)。
-import { computed, onMounted, ref, watch } from 'vue'
+// 触发运行对话框(MOD-4)：选部署环境 + 参数注入(预置所选环境的覆盖键,值留空沿用环境配置)。
+// hub#117：环境是部署单元 —— 命名空间由环境行决定，不再在对话框里手填。
+import { computed, ref, watch } from 'vue'
 import Modal from './Modal.vue'
 import { runApi, type PipelineRun, type Param } from '@/api/run'
-import { targetApi, type Target } from '@/api/target'
 import { environmentApi, type Environment } from '@/api/environment'
 import { envConfigApi } from '@/api/envconfig'
 import { pipelineApi } from '@/api/pipeline'
@@ -14,7 +14,7 @@ import { showToast } from '@/utils/toast'
 import { readDeleteVerdict } from '@/utils/pipeline'
 import { readError } from '@/utils/httpError'
 import { platformApi, inChangeWindow } from '@/api/platform'
-import { ENV_TYPE_LABEL, normalizeEnvType, targetMatchesPipeline, type PipelineEnvType } from '@/utils/task-fields'
+import { ENV_TYPE_LABEL, normalizeEnvType, environmentMatchesPipeline, type PipelineEnvType } from '@/utils/task-fields'
 
 const props = defineProps<{
   open: boolean
@@ -23,27 +23,22 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; triggered: [run: PipelineRun] }>()
 
-const targets = ref<Target[]>([])
-// N1 一次扇出多环境：目标改为多选。勾选 ≥1 个即按 targetIds 扇出（hub 每目标
-// 建一条独立 run，targetNamespace/params 对全部 run 生效；目标只需存在，离线
-// 目标由持久派发队列在 Runner 重连后补投）。默认勾选第一个**类型匹配**的
-// 目标，单环境用户行为不变。
-const selectedTargets = ref<string[]>([])
-// console#3：流水线的 envType 决定它能发往哪类 target（kubernetes 流水线 →
-// 集群目标；vm 流水线 → 主机目标）。类型不匹配的目标在列表里禁选并标注原因，
-// 触发前再兜底拦截一次 —— 与 hub Trigger 入口的 assertTargetsMatchEnvType
-// 同一条规则，前端拦在请求前，后端仍是权威。
+const envs = ref<Environment[]>([])
+// N1 一次扇出多环境：环境多选。勾选 ≥1 个即按 environmentIds 扇出（hub 每环境
+// 建一条独立 run，params 对全部 run 生效）。默认勾选第一个**类型匹配**的环境。
+const selectedEnvs = ref<string[]>([])
+// console#3：流水线的 envType 决定它能发往哪类环境（kubernetes 流水线 →
+// kubeconfig 环境；vm 流水线 → ssh 环境）。类型不匹配的环境禁选并标注原因。
 const pipelineEnv = ref<PipelineEnvType>('kubernetes')
-function targetMatches(c: Target): boolean {
-  return targetMatchesPipeline(pipelineEnv.value, c)
+function envMatches(e: Environment): boolean {
+  return environmentMatchesPipeline(pipelineEnv.value, e)
 }
 const mismatchedSelected = computed(() =>
-  selectedTargets.value.filter((id) => {
-    const c = targets.value.find((t) => t.id === id)
-    return c ? !targetMatches(c) : false
+  selectedEnvs.value.filter((id) => {
+    const e = envs.value.find((x) => x.id === id)
+    return e ? !envMatches(e) : false
   }),
 )
-const namespace = ref('')
 const params = ref<Param[]>([])
 // 预置行的环境值提示（key → 该环境当前覆盖值）；只做 placeholder，不进请求。
 const envParamHints = ref<Map<string, string>>(new Map())
@@ -64,14 +59,14 @@ const decls = ref<ParamDecl[]>([])
 const declValues = ref<Record<string, string>>({})
 const declNames = computed(() => new Set(decls.value.map((d) => d.name)))
 
-onMounted(async () => {
-  const p = await targetApi.list({ page: 1, pageSize: 100 })
-  targets.value = p.items
-  // 首次打开时 pipeline 可能已先到（watch 与 onMounted 并行）：以当前已知
-  // 的 pipelineEnv 挑第一个匹配目标；pipeline 晚到时由 watch 再纠正选择。
-  const first = p.items.find((c) => targetMatches(c)) ?? p.items[0]
-  if (first) selectedTargets.value = [first.id]
-})
+async function loadEnvs() {
+  if (!props.componentId) {
+    envs.value = []
+    return
+  }
+  const r = await environmentApi.list({ componentId: props.componentId, page: 1, pageSize: 100 })
+  envs.value = r.items ?? []
+}
 
 // 打开时把组件参数管理里的 key 预置为本次运行参数(值可改)。
 watch(
@@ -84,21 +79,22 @@ watch(
     // 声明参数：拉取失败不阻塞触发（退化为纯自由注入）。
     decls.value = []
     declValues.value = {}
+    await loadEnvs()
     try {
       const p = await pipelineApi.get(props.pipelineId)
       decls.value = p.params ?? []
-      // console#3：拿到流水线作用域后，剔除已勾选但类型不匹配的目标；若剔空
-      // 则回落到第一个匹配目标（避免用户面对空选择却不知原因）。
+      // console#3：拿到流水线作用域后，剔除已勾选但类型不匹配的环境；若剔空
+      // 则回落到第一个匹配环境（避免用户面对空选择却不知原因）。
       pipelineEnv.value = normalizeEnvType(p.envType)
-      const kept = selectedTargets.value.filter((id) => {
-        const c = targets.value.find((t) => t.id === id)
-        return c ? targetMatches(c) : true
+      const kept = selectedEnvs.value.filter((id) => {
+        const e = envs.value.find((x) => x.id === id)
+        return e ? envMatches(e) : true
       })
       if (kept.length === 0) {
-        const first = targets.value.find((c) => targetMatches(c))
+        const first = envs.value.find((e) => envMatches(e))
         kept.push(...(first ? [first.id] : []))
       }
-      selectedTargets.value = kept
+      selectedEnvs.value = kept
       // 初始值**不**预填声明 default：default 只做 placeholder / 下拉首项提示，
       // 未填就不发送，让服务端按「运行输入 > 组件变量 > 变量组 > 声明默认值」解析
       // （预填会把 default 拔高成 run input 最高优先级，压过变量组）。
@@ -110,17 +106,12 @@ watch(
     }
     if (!props.componentId) return
     const componentId = props.componentId
-    // 预置参数行 = 所选目标对应环境的覆盖键（hub EnvironmentParams 同一展平规则）。
+    // 预置参数行 = 所选环境的覆盖键（hub EnvironmentParams 同一展平规则）。
     // 值留空、环境值只做 placeholder：预填会把环境层拔高成 run input（最高优先级），
     // 与声明参数不预填 default 同理；留空 = 让 hub 按环境层解析。
     try {
-      const envList = await environmentApi
-        .list({ componentId, page: 1, pageSize: 100 })
-        .catch(() => ({ items: [] as Environment[] }))
-      const envByTarget = new Map<string, Environment>()
-      for (const e of envList.items ?? []) if (e.targetId) envByTarget.set(e.targetId, e)
-      const envsForSelection = selectedTargets.value
-        .map((id) => envByTarget.get(id))
+      const envsForSelection = selectedEnvs.value
+        .map((id) => envs.value.find((e) => e.id === id))
         .filter((e): e is Environment => !!e)
       const cfgs = await Promise.all(
         envsForSelection.map((e) => envConfigApi.get(componentId, e.id).catch(() => null)),
@@ -178,24 +169,26 @@ async function trigger() {
     showToast(`必填参数未填写：${missing.join('、')}`, 'error')
     return
   }
-  // console#3 兜底：UI 已禁选不匹配目标，但选择可能早于 pipeline 到达 ——
-
-  // 这里再拦一次，不让不一致的请求打到 hub（hub 仍会以 400 seq 1 拒绝）。
+  if (selectedEnvs.value.length === 0) {
+    showToast('请至少选择一个部署环境', 'error')
+    return
+  }
+  // console#3 兜底：UI 已禁选不匹配环境，但选择可能早于 pipeline 到达 ——
+  // 这里再拦一次，不让不一致的请求打到 hub（hub 仍会以 400 拒绝）。
   if (mismatchedSelected.value.length > 0) {
     const names = mismatchedSelected.value
-      .map((id) => targets.value.find((t) => t.id === id)?.name ?? id)
+      .map((id) => envs.value.find((e) => e.id === id)?.name ?? id)
       .join('、')
-    showToast(`目标类型与流水线不匹配：${names}（流水线作用域为「${ENV_TYPE_LABEL[pipelineEnv.value]}」）`, 'error')
+    showToast(`环境接入方式与流水线不匹配：${names}（流水线作用域为「${ENV_TYPE_LABEL[pipelineEnv.value]}」）`, 'error')
     return
   }
   triggering.value = true
   refusal.value = null
   try {
-    // 扇出统一走 targetIds（hub 契约：TargetIDs 优先，TargetID 被忽略）——
-    // 单选即长度为 1 的扇出，与多选共用同一条请求路径。
+    // 扇出统一走 environmentIds（hub 契约：EnvironmentIDs 优先）——
+    // 单选即长度为 1 的扇出，与多选共用同一条请求路径。命名空间由环境行决定。
     const runs = await runApi.trigger(props.pipelineId, {
-      targetIds: selectedTargets.value.length ? selectedTargets.value : undefined,
-      targetNamespace: namespace.value || undefined,
+      environmentIds: selectedEnvs.value,
       params: [...declared, ...params.value.filter((p) => p.name.trim() && p.value.trim() !== '' && !declNames.value.has(p.name.trim()))],
     })
     const run = runs[0]
@@ -204,7 +197,7 @@ async function trigger() {
       return
     }
     showToast(
-      runs.length > 1 ? `已扇出触发 ${runs.length} 条运行（每目标一条）` : `已触发运行 ${run.crName || run.id}`,
+      runs.length > 1 ? `已扇出触发 ${runs.length} 条运行（每环境一条）` : `已触发运行 ${run.crName || run.id}`,
       'info',
     )
     emit('triggered', run)
@@ -228,31 +221,28 @@ async function trigger() {
 <template>
   <Modal :open="open" title="触发运行" :width="560" @close="emit('close')">
     <div class="field">
-      <label>接入目标（可多选，一次扇出多环境）</label>
-      <div v-if="targets.length === 0" class="hint">（无可用目标）</div>
+      <label>部署环境（可多选，一次扇出多环境）</label>
+      <div v-if="envs.length === 0" class="hint">（该组件暂无环境，请先在组件「环境」页配置对接）</div>
       <div v-else class="target-list">
         <label
-          v-for="c in targets"
-          :key="c.id"
+          v-for="e in envs"
+          :key="e.id"
           class="target-row"
-          :class="{ 'is-mismatch': !targetMatches(c) }"
-          :title="targetMatches(c) ? c.id : `类型不匹配：流水线作用域为「${ENV_TYPE_LABEL[pipelineEnv]}」`"
+          :class="{ 'is-mismatch': !envMatches(e) }"
+          :title="envMatches(e) ? `${e.name} · ${e.namespace}` : `接入方式不匹配：流水线作用域为「${ENV_TYPE_LABEL[pipelineEnv]}」`"
         >
-          <input v-model="selectedTargets" type="checkbox" :value="c.id" class="target-check" :disabled="!targetMatches(c)" />
-          <span class="target-name">{{ c.name }}</span>
-          <span v-if="!targetMatches(c)" class="target-env is-mismatch">类型不匹配</span>
-          <span v-else class="target-status" :class="c.status === 'online' ? 'is-online' : 'is-offline'">
-            {{ c.status === 'online' ? '在线' : '离线（重连后补投）' }}
+          <input v-model="selectedEnvs" type="checkbox" :value="e.id" class="target-check" :disabled="!envMatches(e)" />
+          <span class="target-name">{{ e.name }}</span>
+          <span class="target-ns">{{ e.namespace || '—' }}</span>
+          <span v-if="!envMatches(e)" class="target-env is-mismatch">接入方式不匹配</span>
+          <span v-else class="target-status" :class="e.status === 'verified' ? 'is-online' : 'is-offline'">
+            {{ e.status === 'verified' ? '已验证' : e.status === 'failed' ? '验证失败' : '未验证' }}
           </span>
         </label>
       </div>
       <div class="hint">
-        流水线作用域：<b>{{ ENV_TYPE_LABEL[pipelineEnv] }}</b>。每个目标生成一条独立运行；同一版本包发多环境，构建一次、晋级多处。
+        流水线作用域：<b>{{ ENV_TYPE_LABEL[pipelineEnv] }}</b>。每个环境生成一条独立运行；同一版本包发多环境，构建一次、晋级多处。命名空间取自环境配置。
       </div>
-    </div>
-    <div class="field">
-      <label>目标命名空间（可选）</label>
-      <input v-model="namespace" class="input" placeholder="留空使用流水线默认" />
     </div>
     <div v-if="decls.length" class="field">
       <label>声明的运行参数</label>
@@ -294,7 +284,7 @@ async function trigger() {
         <button class="kv-del" @click="params.splice(i, 1)">×</button>
       </div>
       <button class="link-btn" @click="addParam">＋ 添加参数</button>
-      <div class="hint">已预置所选目标环境的覆盖键；留空 = 沿用环境配置（由 hub 按环境层解析），填写则作为运行输入覆盖。</div>
+      <div class="hint">已预置所选环境的覆盖键；留空 = 沿用环境配置（由 hub 按环境层解析），填写则作为运行输入覆盖。</div>
     </div>
     <div v-if="changeWindowBlocked" class="refusal cw-banner">
       <b>变更窗口拦截</b>
@@ -308,7 +298,7 @@ async function trigger() {
     </div>
     <template #foot>
       <button class="btn btn-pearl" @click="emit('close')">取消</button>
-      <button class="btn btn-primary" :disabled="triggering || selectedTargets.length === 0 || changeWindowBlocked" @click="trigger">
+      <button class="btn btn-primary" :disabled="triggering || selectedEnvs.length === 0 || changeWindowBlocked" @click="trigger">
         {{ triggering ? '触发中…' : '▶ 触发' }}
       </button>
     </template>

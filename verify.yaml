@@ -15,5 +15,5 @@ done:
     evidence: "evidence/*/manifest.json"
 hands:
   driver: "scripts/e2e-verify.mjs 自启 Vite+Chrome 经 CDP 驱动真实页面（hands and eyes）；scripts/*.mjs 契约冒烟 import 真实源码作 cheap checks"
-  feature_map: "e2e-verify.mjs 的 FLOW 五页（dashboard/service-tree/runs/admin-targets/forbidden）逐页 DOM+截图+网络证据即 rubric；八套 smoke 为 cheap 层"
+  feature_map: "e2e-verify.mjs 的 FLOW 四页（dashboard/service-tree/runs/forbidden）逐页 DOM+截图+网络证据即 rubric；八套 smoke 为 cheap 层"
 timeout_s: 600

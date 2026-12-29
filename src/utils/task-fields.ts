@@ -8,9 +8,8 @@
 // 触发校验都按它渲染，不在各处散落 v-if。增删字段只改这里。
 
 import type { PipelineTaskTemplate } from '@/api/pipeline'
-import type { Target } from '@/api/target'
 
-/** 与 hub Pipeline.EnvType / Target.EnvType 同一枚举。 */
+/** 与 hub Pipeline.EnvType 同一枚举（环境侧由 access 推导：kubeconfig→kubernetes，ssh→vm）。 */
 export type PipelineEnvType = 'kubernetes' | 'vm'
 
 export const PIPELINE_ENV_TYPES: PipelineEnvType[] = ['kubernetes', 'vm']
@@ -99,10 +98,13 @@ export function stripMaskedTaskFields(
   return out
 }
 
-/** 触发校验：所选 target 的 envType 必须与流水线作用域一致。 */
-export function targetMatchesPipeline(
+/** 触发校验（hub#117 环境路径）：环境的接入方式必须与流水线作用域一致 —
+ *  kubeconfig ↔ kubernetes，ssh ↔ vm。与 hub `assertEnvironmentMatchesPipeline`
+ *  同一条规则，前端拦在请求前，后端仍是权威。 */
+export function environmentMatchesPipeline(
   pipelineEnv: PipelineEnvType,
-  target: Pick<Target, 'envType'>,
+  env: { access: string },
 ): boolean {
-  return normalizeEnvType(target.envType) === pipelineEnv
+  const envKind: PipelineEnvType = env.access === 'ssh' ? 'vm' : 'kubernetes'
+  return envKind === pipelineEnv
 }

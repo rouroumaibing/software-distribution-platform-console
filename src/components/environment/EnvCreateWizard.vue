@@ -1,7 +1,11 @@
 <script setup lang="ts">
 // §7.12.2 新建环境 = 两步向导
-// Step1 基本信息：名称 / 所属分组 / 类型；Step2 接入配置：接入方式三选一 →
+// Step1 基本信息：名称 / 所属分组 / 类型；Step2 对接配置：接入方式二选一 →
 // 只渲染该方式的最小必填项。凭据细节允许创建后再补（不把向导做成凭据表单）。
+//
+// hub#117：环境即对接配置本身。用户不再选「目标」—— 保存时由本向导按环境派生
+// 一个 target 行（名 {componentKey}-{envKey}，厂商/区域 default），hub 侧
+// environments.target_id 暂时仍为 not null（PR-2 删列后这一步随之删除）。
 import { reactive, ref, computed, watch } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { showToast } from '@/utils/toast'
@@ -15,13 +19,13 @@ import {
   type EnvType,
 } from '@/api/environment'
 import { credentialApi, type KubeParseResult } from '@/api/credential'
-import type { Target } from '@/api/target'
 
 const props = defineProps<{
   open: boolean
   componentId: string
+  /** 组件 Key，用于派生 target 名（{componentKey}-{envKey}，全局唯一）。 */
+  componentKey?: string
   groups: EnvironmentGroup[]
-  targets: Target[]
   defaultGroupId?: string
 }>()
 
@@ -39,7 +43,6 @@ const base = reactive({
 
 const access = ref<EnvAccess>('kubeconfig')
 const namespace = ref('')
-const targetId = ref('')
 const kubeSource = ref<'ref' | 'paste' | 'manual'>('ref')
 const kubeCredRef = ref('')
 const kubeServer = ref('')
@@ -72,7 +75,6 @@ watch(
     base.groupId = props.defaultGroupId ?? ''
     access.value = 'kubeconfig'
     namespace.value = ''
-    targetId.value = props.targets[0]?.id ?? ''
     kubeSource.value = 'ref'
     kubeCredRef.value = ''
     kubeServer.value = ''
@@ -153,6 +155,11 @@ async function savePastedAsCredential() {
   }
 }
 
+/**
+ * hub#117：环境即对接配置本身。用户不再选「目标」—— targetId 不传，由 hub
+ * POST /environments 在无 targetId 时按环境字段自动派生 target 行（PR-2 删列后
+ * 这一步整体消失）。
+ */
 function buildPayload(): Record<string, unknown> {
   const ac: Record<string, unknown> = {}
   if (access.value === 'kubeconfig') {
@@ -173,8 +180,7 @@ function buildPayload(): Record<string, unknown> {
     name: base.name.trim(),
     type: base.type,
     groupId: base.groupId || undefined,
-    // targetId 对所有接入方式必填（hub 列 not null）；凭据/凭据引用另走 accessConfig。
-    targetId: targetId.value,
+    // 不传 targetId：hub 按 (component, key, access) 自动派生（hub#117 PR-1）。
     namespace: namespace.value.trim(),
     access: access.value,
     accessConfig: ac,
@@ -197,10 +203,6 @@ function validateStep1(): boolean {
 function validateStep2(): boolean {
   if (!namespace.value.trim()) {
     showToast('命名空间必填', 'error')
-    return false
-  }
-  if (!targetId.value) {
-    showToast('请选择接入目标（集群 / 主机）', 'error')
     return false
   }
   if (access.value === 'kubeconfig' && kubeSource.value === 'manual' && !kubeServer.value.trim()) {
@@ -294,17 +296,7 @@ async function create() {
             @click="access = a"
           >{{ ENV_ACCESS_LABEL[a] }}</button>
         </div>
-      </div>
-
-      <!-- 目标（NOT NULL，所有接入方式都需要先选一个目标/集群/主机） -->
-      <div class="field">
-        <label>目标（集群 / 主机）*</label>
-        <select v-model="targetId" class="select">
-          <option v-for="t in targets" :key="t.id" :value="t.id">
-            {{ t.name }}（{{ t.status === 'online' ? '在线' : '离线' }}）
-          </option>
-        </select>
-        <div class="hint">环境始终锚定到一个目标；接入方式只决定 hub 如何够到它（kubeconfig 直连 / SSH 直连）。</div>
+        <div class="hint">环境即对接配置：选好接入方式并填凭据后，hub 自动登记底层目标，无需先建「接入目标」。</div>
       </div>
 
       <!-- kubeconfig -->

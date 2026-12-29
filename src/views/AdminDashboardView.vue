@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // 平台管理面入口（ACCESS-CONTROL §6，L1：admin）。
 // 守卫已在 router.beforeEach 施加（非 admin → /forbidden）。本页是全部管理域的
-// 唯一左栏入口（D-14）：用户与权限 / 权限审批 / 认证设置 / 审计日志 / 接入管理 /
+// 唯一左栏入口（D-14）：用户与权限 / 权限审批 / 认证设置 / 审计日志 /
 // 集群权限 / 凭据管理 从这里以卡片进入；平台设置另有左栏实项。
+// 「接入管理」已退役（hub#117）：环境即对接配置，在组件「环境」页配置。
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { permissionApi } from '@/api/permission'
@@ -16,14 +17,13 @@ const CARD_DESC: Record<AdminSection, string> = {
   permissions: '用户 / 用户组 / 组织与平台角色绑定',
   auth: '登录模式与身份提供商',
   'permission-approvals': '权限申请待审与历史',
-  targets: '目标集群 / 主机 / 凭据 / 集群权限',
   credentials: '平台级凭据存储',
   'cluster-permissions': '集群角色绑定与 kubeconfig 管理',
   audit: '平台操作审计',
   settings: '平台全局配置',
 }
 const CARD_ORDER: AdminSection[] = [
-  'permissions', 'auth', 'permission-approvals', 'targets',
+  'permissions', 'auth', 'permission-approvals',
   'credentials', 'cluster-permissions', 'audit',
 ]
 const sections = CARD_ORDER.map((key) => ({ ...adminSectionDef(key), desc: CARD_DESC[key] }))

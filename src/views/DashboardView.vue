@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// F2 总览：待办三卡 + KPI + 异常 Runner 提示 + 最近运行(CONSOLE-LAYOUT §3.1)。
+// F2 总览：待办三卡 + KPI + 最近运行(CONSOLE-LAYOUT §3.1)。
 // 三卡契约（ui-04 §79 / 原型 todoCard / plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md
 // §4.3）：数量取真实 total（不写死示意值）；深链指向真实生效的筛选；五态按
 // CONSOLE-FRONTEND-FIVES-STATES —— 加载中 …、403/失败就地重试，不伪装成 0。
+// 「注册目标 / 在线目标」KPI 与目标离线横幅已随 hub#117 退役：目标是 runner 时代的产物，
+// 环境成为唯一对接单元（「活跃环境」卡即其 KPI）。
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { targetApi, type Target } from '@/api/target'
 import { orgApi } from '@/api/org'
 import { catalogApi } from '@/api/catalog'
 import { componentApi } from '@/api/component'
@@ -17,15 +18,12 @@ import { environmentApi } from '@/api/environment'
 import { isAxiosStatus } from '@/api/http'
 
 const router = useRouter()
-const targets = ref<Target[]>([])
 const recentRuns = ref<PipelineRun[]>([])
 const pipelineNameMap = ref<Record<string, string>>({})
 const runCount = ref(0)
 const envCount = ref(0)
 const loading = ref(true)
 const errorState = ref('')
-
-const onlineTargets = () => targets.value.filter((c) => c.status === 'online').length
 
 async function load() {
   errorState.value = ''
@@ -35,9 +33,6 @@ async function load() {
   runCount.value = 0
   envCount.value = 0
   try {
-    const cp = await targetApi.list({ page: 1, pageSize: 100 })
-    targets.value = cp.items
-
     // 沿 Org→Tree→Service→Component→Pipeline 取第一条流水线的最近运行做展示。
     const orgs = await orgApi.list({ page: 1, pageSize: 1 })
     if (orgs.items.length > 0) {
@@ -118,11 +113,7 @@ function duration(r: PipelineRun) {
   <div>
     <div class="page-head">
       <h1 class="title">总览</h1>
-      <div class="sub">跨目标运行态势</div>
-    </div>
-
-    <div v-if="targets.length > 0 && onlineTargets() < targets.length" class="err-box">
-      ⚠ {{ targets.length - onlineTargets() }} 个目标离线，Runner 重连后将自动重放 Pending 任务。
+      <div class="sub">运行态势</div>
     </div>
 
     <div class="todo-grid">
@@ -151,16 +142,6 @@ function duration(r: PipelineRun) {
       <div class="card kpi">
         <div class="label">活跃环境</div>
         <div class="num">{{ loading ? '…' : envCount }}</div>
-      </div>
-      <div class="card kpi">
-        <div class="label">注册目标</div>
-        <div class="num">{{ targets.length }}</div>
-      </div>
-      <div class="card kpi">
-        <div class="label">在线目标</div>
-        <div class="num" :style="{ color: onlineTargets() === targets.length ? 'var(--succeeded-fg)' : 'var(--failed-fg)' }">
-          {{ onlineTargets() }}
-        </div>
       </div>
     </div>
 

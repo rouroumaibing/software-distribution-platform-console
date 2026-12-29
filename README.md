@@ -31,7 +31,7 @@
 
 | 命令 | 覆盖范围 |
 | --- | --- |
-| `pnpm test` | 聚合执行下列 11 个契约套件 |
+| `pnpm test` | 聚合执行 15 个契约套件（下列为其中主要几项） |
 | `pnpm test:runcenter` | 运行中心（RunsTab / 执行模型与异常分支展示） |
 | `pnpm test:prototype-contract` | 原型契约（视图与 docs 仓 IA 原型的结构对齐） |
 | `pnpm test:layout-shell` | 布局外壳 |
@@ -40,7 +40,7 @@
 | `pnpm test:service-tree` | 服务树页交互契约 |
 | `pnpm test:platform-perm` | 平台/组件级权限管理 UI（含 `validateSubjectInput` / `failMsg`（409 `reasons` 优先）等 `utils/permission.ts` 纯函数契约） |
 | `pnpm test:run-control` | 运行控制相位策略（可取消 / 可重跑判定，见 `scripts/run-control-smoke.mjs`） |
-| `pnpm test:target` | 目标（target）相关契约 |
+| `pnpm test:clipboard` | 剪贴板工具 `copyText` 降级行为契约 |
 | `pnpm test:property` | 属性测试（`scripts/property-test.mjs`） |
 | `pnpm test:utils-pure` | `utils/` 纯函数契约 |
 | `pnpm test:e2e` | 端到端验证（`scripts/e2e-verify.mjs`，需运行中的环境，**不在** `pnpm test` 聚合内） |

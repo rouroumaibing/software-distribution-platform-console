@@ -290,7 +290,6 @@ const uiFiles = [
   '../src/views/admin/AdminBindingsView.vue',
   '../src/views/admin/AdminRolesView.vue',
   '../src/views/admin/AdminAuthView.vue',
-  '../src/views/admin/AdminTargetsView.vue',
   '../src/views/admin/AdminDirectoryView.vue',
   '../src/views/admin/AdminExecCapacitySettings.vue',
   '../src/views/admin/AdminObjectStorageSettings.vue',

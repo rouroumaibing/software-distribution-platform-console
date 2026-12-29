@@ -63,22 +63,6 @@
       "diff_metric": 0,
       "baseline_sha256": "c7c52535fb23af9411be7cd1d982f24d3c2af96081ee6b1ff362eacd273957fa",
       "actual_sha256": "c7c52535fb23af9411be7cd1d982f24d3c2af96081ee6b1ff362eacd273957fa"
-    },
-    "admin-targets": {
-      "id": "admin-targets",
-      "path": "/admin/targets",
-      "viewport": {
-        "width": 1440,
-        "height": 900
-      },
-      "sha256": "ecd8600869600add871aa53fa2116a52ff4277d49296121da934de480c1545ce",
-      "stableAt": "document.fonts.ready + 2 rAF + 400ms",
-      "driver": "headless-chrome-cdp",
-      "capturedAt": "2026-11-20T08:53:57.966Z",
-      "confirmedBy": null,
-      "diff_metric": 1,
-      "baseline_sha256": "c24ff288972522c36620132ffe75614b19546a1ae2b442bea0fdd1061a3579f9",
-      "actual_sha256": "9b635b1b6c29d17d466f918379b4819251f0a8512b5c0e249430983154fa95cb"
     }
   },
   "tolerance": 0.02,

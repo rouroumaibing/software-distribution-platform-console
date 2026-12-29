@@ -5,7 +5,6 @@ import type { AdminSection } from './admin/section'
 import AdminPageHeader from './admin/AdminPageHeader.vue'
 import AdminPermissionsView from './admin/AdminPermissionsView.vue'
 import AdminPermissionApprovalsView from './admin/AdminPermissionApprovalsView.vue'
-import AdminTargetsView from './admin/AdminTargetsView.vue'
 import AdminCredentialsView from './admin/AdminCredentialsView.vue'
 import AdminAuditView from './admin/AdminAuditView.vue'
 import AdminSettingsView from './admin/AdminSettingsView.vue'
@@ -19,7 +18,6 @@ const props = defineProps<{ section: AdminSection }>()
     <AdminPageHeader :section="props.section" />
     <AdminPermissionsView v-if="section === 'permissions'" />
     <AdminPermissionApprovalsView v-else-if="section === 'permission-approvals'" />
-    <AdminTargetsView v-else-if="section === 'targets'" />
     <AdminCredentialsView v-else-if="section === 'credentials'" />
     <AdminAuditView v-else-if="section === 'audit'" />
     <AdminSettingsView v-else-if="section === 'settings'" />

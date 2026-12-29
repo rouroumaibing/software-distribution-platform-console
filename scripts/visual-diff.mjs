@@ -31,10 +31,9 @@ const SCENES = [
   { id: 'service-tree', path: '/service-tree' },
   { id: 'run-center-runs', path: '/runs?view=runs' },
   { id: 'run-center-releases', path: '/runs?view=releases' },
-  { id: 'admin-targets', path: '/admin/targets' },
 ]
 // 动态业务数据页面（KPI / 心跳 / 最近运行）字节级 sha 必然漂移；这类场景只记 diff 供人审。
-const VOLATILE = new Set(['dashboard', 'admin-targets'])
+const VOLATILE = new Set(['dashboard'])
 const sha256 = (b) => createHash('sha256').update(b).digest('hex')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const children = []

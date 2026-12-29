@@ -38,15 +38,13 @@ const LOCAL_FLOW = [
   { path: '/dashboard', label: '01-dashboard', expect: '总览' },
   { path: '/service-tree', label: '02-service-tree', expect: '服务树' },
   { path: '/runs', label: '03-run-center', expect: '运行' },
-  { path: '/admin/targets', label: '04-admin-targets', expect: '接入' },
-  { path: '/forbidden', label: '05-forbidden', expect: '权限' },
+  { path: '/forbidden', label: '04-forbidden', expect: '权限' },
 ]
 // 集群模式默认核心页（带登录态）。可由 E2E_CASES 覆盖。
 const CLUSTER_FLOW = [
   { path: '/dashboard', label: 'B01-dashboard', expect: '总览' },
   { path: '/service-tree', label: 'B01-service-tree', expect: '服务树' },
   { path: '/runs', label: 'B01-run-center', expect: '运行' },
-  { path: '/admin/targets', label: 'B01-admin-targets', expect: '接入' },
   { path: '/notifications/settings', label: 'B01-notifications', expect: '' },
   { path: '/me/tokens', label: 'B01-tokens', expect: '' },
   { path: '/admin/permissions', label: 'B01-admin-permissions', expect: '' },

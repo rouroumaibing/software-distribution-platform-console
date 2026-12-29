@@ -18,14 +18,12 @@ import {
   type TestReport,
 } from '@/api/environment'
 import { credentialApi, type CredentialDTO } from '@/api/credential'
-import type { Target } from '@/api/target'
 import CredentialArea from './CredentialArea.vue'
 import ConnectionTest from './ConnectionTest.vue'
 import { ENV_TYPE_LABEL } from '@/constants/labels'
 
 const props = defineProps<{
   env: Environment
-  targets: Target[]
   groups: EnvironmentGroup[]
   credentials: CredentialDTO[]
 }>()
@@ -46,7 +44,6 @@ watch(
   { deep: true },
 )
 
-const targetName = computed(() => props.targets.find((t) => t.id === draft.targetId)?.name ?? '—')
 const statusMeta = computed(() => ENV_STATUS_META[draft.status])
 const saving = ref(false)
 const deleting = ref(false)
@@ -98,17 +95,12 @@ async function save() {
     showToast('名称与命名空间必填', 'error')
     return
   }
-  if (!draft.targetId) {
-    showToast('请选择接入目标', 'error')
-    return
-  }
   saving.value = true
   try {
     const updated = await environmentApi.update(draft.id, {
       name: draft.name,
       type: draft.type,
       groupId: draft.groupId || undefined,
-      targetId: draft.targetId,
       namespace: draft.namespace,
       access: draft.access,
       accessConfig: draft.accessConfig,
@@ -183,7 +175,6 @@ async function doDelete() {
         </div>
       </div>
       <div class="kv-grid">
-        <div><span class="k">目标</span><span class="v mono">{{ targetName }}</span></div>
         <div><span class="k">命名空间</span><input v-model="draft.namespace" class="input mini mono" maxlength="128" /></div>
       </div>
     </div>
@@ -200,7 +191,7 @@ async function doDelete() {
           @click="onAccessChange(a)"
         >{{ ENV_ACCESS_LABEL[a] }}</button>
       </div>
-      <p class="hint">三种方式互斥（一个环境一种主接入方式）。改动关键字段（目标 / 命名空间 / 凭据引用）保存后会回落为「已配置·未验证」并清空上次测试结果。</p>
+      <p class="hint">两种方式互斥（一个环境一种主接入方式）。改动关键字段（命名空间 / 凭据引用）保存后会回落为「已配置·未验证」并清空上次测试结果。</p>
     </div>
 
     <!-- ③ 凭据区 -->

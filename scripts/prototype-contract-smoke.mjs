@@ -11,6 +11,7 @@
 // 菜单布局（2026-12-10 显性化，4 组 13 项）已同步到源码；本契约以源码
 // visibleGroups 为事实源，原型 NAV_GROUPS 与文档声明均须逐字对齐。
 import assert from 'node:assert/strict'
+import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -29,7 +30,6 @@ const src = {
   tabs: read(path.join(REPO, 'src/views/ComponentDetailView.vue')),
   layout: read(path.join(REPO, 'src/layout/MainLayout.vue')),
   dashboard: read(path.join(REPO, 'src/views/AdminDashboardView.vue')),
-  adminTargets: read(path.join(REPO, 'src/views/admin/AdminTargetsView.vue')),
   adminPermissions: read(path.join(REPO, 'src/views/admin/AdminPermissionsView.vue')),
 }
 const proto = read(path.join(DOCS, 'CONSOLE-UI-prototype.html'))
@@ -102,7 +102,7 @@ check('组件详情 Tab key 逐字对齐源码', () => {
 // ---- 契约 4：原型页面集合覆盖源码主路由 ----
 const MAIN_ROUTES = [
   'dashboard', 'service-tree', 'runs', 'admin/dashboard',
-  'admin/permissions', 'admin/permission-approvals', 'admin/targets',
+  'admin/permissions', 'admin/permission-approvals',
   'admin/credentials', 'admin/audit', 'admin/settings',
   'admin/auth', 'admin/cluster-permissions',
 ]
@@ -176,7 +176,7 @@ check('源码左栏为 2 组 5 项（D-14：管理域收拢进「平台管理」
 const NAV_PROTO_TO_ROUTE = {
   dashboard: 'dashboard', catalog: 'service-tree', runs: 'runs',
   'admin-perm': 'admin/permissions', 'admin-approval': 'admin/permission-approvals',
-  'admin-audit': 'admin/audit', 'admin-target': 'admin/targets',
+  'admin-audit': 'admin/audit',
   'admin-auth': 'admin/auth',
   'admin-clusterperm': 'admin/cluster-permissions', 'admin-credentials': 'admin/credentials',
   'admin-dashboard': 'admin/dashboard', 'admin-settings': 'admin/settings',
@@ -259,13 +259,20 @@ check('ui-12 记录审批视图已落地', () => {
   assert.ok(ui12.includes('第三视图「审批」'), 'ui-12 缺审批视图记录')
 })
 
-// ---- 契约 7（2026-12-17 重写；2026-12-25 补原型侧断言）：接入管理已摘除 agent 通道动作 ----
-check('接入管理源码不再含 runner 安装/升级/操作记录/心跳聚合', () => {
-  for (const dead of ['enrollToken', 'joinBundle', 'agentOpApi', 'upgradeRunner',
-    'agent-ops', 'fmtHeartbeat', 'opsRunners', 'hasNewerRunnerVersion']) {
-    assert.ok(!src.adminTargets.includes(dead), `接入管理源码仍残留 agent 符号 ${dead}`)
+// ---- 契约 7（2026-12-17 重写；2026-12-25 补原型侧断言；2026-12-29 随 hub#117 改为退役守卫）：接入管理已退役 ----
+// 目标（targets）是 runner 时代的产物：runner 部署在目标集群里，run 才需要先「选一个装了 runner 的目标」。
+// runner 通道已退役（hub#38），环境成为唯一对接单元（组件 ↔ 环境一一对应，hub#117），接入管理页随之删除。
+check('接入管理页已从源码删除（路由 / 入口卡片 / ADMIN_SECTIONS 均不再引用）', () => {
+  assert.ok(!read(path.join(REPO, 'src/router/index.ts')).includes("path: 'admin/targets'"),
+    '源码仍残留 admin/targets 路由')
+  assert.ok(!ADMIN_SECTIONS.some((d) => d.path === '/admin/targets'), 'ADMIN_SECTIONS 仍残留 targets 条目')
+  assert.ok(!src.dashboard.includes("'targets'"), '入口页仍残留 targets 卡片')
+  // 全仓不再有 targetApi 调用：目标的唯一登记入口已删，任何残留都是死链。
+  const srcFiles = execSync('git ls-files "src/**/*.vue" "src/**/*.ts"', { cwd: REPO, encoding: 'utf8' })
+    .split('\n').filter(Boolean)
+  for (const f of srcFiles) {
+    assert.ok(!read(path.join(REPO, f)).includes('targetApi'), `源码仍残留 targetApi 调用：${f}`)
   }
-  assert.ok(src.adminTargets.includes('targetApi.create'), '接入管理应保留目标登记能力')
 })
 check('原型不再渲染 Runner 页签 / agent-ops 台账 / agent 通道 option（docs#6 根因：此前契约只扫源码不扫原型）', () => {
   // 只匹配代码符号，不匹配自然语言（原型头部 :42 的「同步删除」声明合法含这些词）。
@@ -291,11 +298,6 @@ check('原型不再渲染 Runner 页签 / agent-ops 台账 / agent 通道 option
     const hit = typeof dead === 'string' ? proto.includes(dead) : dead.test(proto)
     assert.ok(!hit, `原型仍残留 agent/runner 符号 ${String(dead)}`)
   }
-  // 正向锚：删完之后原型仍应保留的接入管理骨架
-  assert.ok(proto.includes("['k8s','K8s 集群'"), '原型接入管理应保留 K8s 集群页签')
-  assert.ok(proto.includes("['creds','凭据'"), '原型接入管理应保留凭据页签')
-  assert.ok(proto.includes("['clusterperm','集群权限'"), '原型接入管理应保留集群权限页签')
-  assert.ok(/mode:\s*'kubeconfig'/.test(proto), '原型 K8s mock 目标应为 kubeconfig 通道')
 })
 
 // ---- 契约 9：用户与权限页 5 Tab（源码 / 原型 / 设计文档三方一致）----

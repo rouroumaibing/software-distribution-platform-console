@@ -4,7 +4,6 @@
 export type AdminSection =
   | 'permissions'
   | 'permission-approvals'
-  | 'targets'
   | 'credentials'
   | 'cluster-permissions'
   | 'audit'
@@ -19,7 +18,7 @@ export interface AdminSectionDef {
   /** 页头副标题：一句话说明该域管什么。 */
   sub: string
   /** 左栏图标名（MainLayout 的 svg 表键）。 */
-  icon: 'shield' | 'check' | 'cloud' | 'lock' | 'server' | 'list' | 'gear' | 'key'
+  icon: 'shield' | 'check' | 'lock' | 'server' | 'list' | 'gear' | 'key'
 }
 
 export const ADMIN_SECTIONS: AdminSectionDef[] = [
@@ -36,13 +35,6 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     title: '权限审批',
     sub: '权限申请待审与历史；与运行审批分开管理',
     icon: 'check',
-  },
-  {
-    key: 'targets',
-    path: '/admin/targets',
-    title: '接入管理',
-    sub: '接入目标注册、连接测试与平台运维只读聚合',
-    icon: 'cloud',
   },
   {
     key: 'credentials',

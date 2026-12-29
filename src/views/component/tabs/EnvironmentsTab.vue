@@ -12,7 +12,6 @@ import {
   type EnvironmentGroup,
 } from '@/api/environment'
 import { credentialApi, type CredentialDTO } from '@/api/credential'
-import type { Target } from '@/api/target'
 import EnvTree from '@/components/environment/EnvTree.vue'
 import EnvAccessPanel from '@/components/environment/EnvAccessPanel.vue'
 import EnvCreateWizard from '@/components/environment/EnvCreateWizard.vue'
@@ -21,7 +20,6 @@ const props = defineProps<{ componentId: string }>()
 
 const envs = ref<Environment[]>([])
 const groups = ref<EnvironmentGroup[]>([])
-const targets = ref<Target[]>([])
 const credentials = ref<CredentialDTO[]>([])
 
 const loading = ref(true)
@@ -44,22 +42,10 @@ async function loadAll() {
     envs.value = e.items
     groups.value = g.items
     credentials.value = c.items
-    await loadTargets()
   } catch (err: any) {
     error.value = '加载环境数据失败：' + (apiErrorMessage(err))
   } finally {
     loading.value = false
-  }
-}
-
-async function loadTargets() {
-  try {
-    const r = await (
-      await import('@/api/target')
-    ).targetApi.list({ page: 1, pageSize: 200 })
-    targets.value = r.items
-  } catch {
-    targets.value = []
   }
 }
 
@@ -148,7 +134,6 @@ async function onDeleteGroup(id: string) {
           v-if="selectedEnv"
           :key="selectedEnv.id"
           :env="selectedEnv"
-          :targets="targets"
           :groups="groups"
           :credentials="credentials"
           @saved="onSaved"
@@ -166,7 +151,6 @@ async function onDeleteGroup(id: string) {
       :open="wizardOpen"
       :component-id="componentId"
       :groups="groups"
-      :targets="targets"
       :default-group-id="wizardGroupId"
       @close="wizardOpen = false"
       @created="onCreated"
