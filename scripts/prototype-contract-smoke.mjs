@@ -238,9 +238,19 @@ check('文档 §0 声明代码为事实源、原型非事实源', () => {
 check('原型头部声明权威层级', () => {
   assert.ok(proto.includes('权威层级（CONSOLE-UI-DESIGN §0）'), '原型缺权威层级声明')
 })
-check('原型无「两视图」「恒 5 项」等过期表述', () => {
+check('原型无「两视图」等过期表述', () => {
   assert.ok(!proto.includes('运行中心两视图'), '原型仍写两视图')
-  assert.ok(!proto.includes('左栏条目数恒为 5'), '原型仍写恒 5 项')
+})
+// 条目数声明不再钉死某个数字：D-14 之前这里扫「恒 5」（守 5→7 扩栏），D-14 之后左栏
+// 恰好又是 5 项，固定数字的禁令把正确现状判成了过期表述。改为对账：原型「条目数恒为 N」
+// 的 N 必须等于源码 NAV_CANON 的真实项数，任何一侧改动而另一侧未跟上都变红。
+check('原型左栏条目数声明与源码真源一致', () => {
+  const navCount = NAV_CANON.reduce((n, g) => n + g.paths.length, 0)
+  const declared = [...proto.matchAll(/条目数恒为\s*(\d+)/g)].map((m) => Number(m[1]))
+  assert.ok(declared.length > 0, '原型缺少「条目数恒为 N」声明')
+  for (const n of declared) {
+    assert.equal(n, navCount, `原型声明左栏恒 ${n} 项 ≠ 源码 ${navCount} 项`)
+  }
 })
 
 // ---- 契约 6：文档正文的三视图声明（ui-12 已落地）----
