@@ -3,9 +3,8 @@
 // Step1 基本信息：名称 / 所属分组 / 类型；Step2 对接配置：接入方式二选一 →
 // 只渲染该方式的最小必填项。凭据细节允许创建后再补（不把向导做成凭据表单）。
 //
-// hub#117：环境即对接配置本身。用户不再选「目标」—— 保存时由本向导按环境派生
-// 一个 target 行（名 {componentKey}-{envKey}，厂商/区域 default），hub 侧
-// environments.target_id 暂时仍为 not null（PR-2 删列后这一步随之删除）。
+// hub#117：环境即对接配置本身，也是唯一的对接单元。用户不再选「目标」——
+// 保存时只提交环境字段（含 accessConfig），不派生任何 target 行。
 import { reactive, ref, computed, watch } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { showToast } from '@/utils/toast'
@@ -156,9 +155,8 @@ async function savePastedAsCredential() {
 }
 
 /**
- * hub#117：环境即对接配置本身。用户不再选「目标」—— targetId 不传，由 hub
- * POST /environments 在无 targetId 时按环境字段自动派生 target 行（PR-2 删列后
- * 这一步整体消失）。
+ * hub#117：环境即对接配置本身。用户不再选「目标」—— 请求体只有环境字段，
+ * 接入凭据经 accessConfig 引用（kubeCredRef / sshSecretRef），不传 targetId。
  */
 function buildPayload(): Record<string, unknown> {
   const ac: Record<string, unknown> = {}
@@ -180,7 +178,6 @@ function buildPayload(): Record<string, unknown> {
     name: base.name.trim(),
     type: base.type,
     groupId: base.groupId || undefined,
-    // 不传 targetId：hub 按 (component, key, access) 自动派生（hub#117 PR-1）。
     namespace: namespace.value.trim(),
     access: access.value,
     accessConfig: ac,

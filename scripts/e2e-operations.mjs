@@ -105,12 +105,12 @@ async function main() {
   const cfgVal = 'value-' + Date.now()
   const opEnvKey = 'op-cfg-' + Date.now()
   let opEnvId = ''
-  const opTargetId = (await ui.api('GET', '/targets?page=1&pageSize=100')).data?.data?.items?.[0]?.id
   const opCredId = (await ui.api('GET', '/credentials?page=1&pageSize=100')).data?.data?.items?.[0]?.id
-  if (cid && opTargetId) {
+  if (cid && opCredId) {
+    // hub#117：环境是唯一对接单元，凭据经 accessConfig.kubeCredRef 引用，不再传 targetId。
     const envRes = await ui.api('POST', '/environments', {
       componentId: cid, key: opEnvKey, name: 'OP配置环境', type: 'test',
-      access: 'kubeconfig', targetId: opTargetId, namespace: 'op-cfg',
+      access: 'kubeconfig', namespace: 'op-cfg',
       accessConfig: { kubeSource: 'ref', kubeCredRef: opCredId || '' },
     })
     opEnvId = envRes?.data?.data?.id || envRes?.data?.id || ''
@@ -141,7 +141,7 @@ async function main() {
     backendChanged: cfgAfter.length > 0 && cfgAfter[0].includes(cfgVal),
     uiReflected: envChosen && addOpened && cfgFilled && keyAdded && cfgSaved && cfgText.includes(cfgLeaf) && cfgText.includes('失效'),
     before: { count: cfgBefore }, after: { rows: cfgAfter }, request: cfgReq,
-    probe: { cid, opEnvId, opTargetId, cfgKey, cfgVal, envChosen, addOpened, cfgFilled, keyAdded, cfgSaved, leafShown: cfgText.includes(cfgLeaf), staleBadge: cfgText.includes('失效') },
+    probe: { cid, opEnvId, cfgKey, cfgVal, envChosen, addOpened, cfgFilled, keyAdded, cfgSaved, leafShown: cfgText.includes(cfgLeaf), staleBadge: cfgText.includes('失效') },
   }))
   if (opEnvId) await ui.api('DELETE', `/environments/${opEnvId}`).catch?.(() => {})
   // 清理一次性组件（环境已删；服务是 fixture 的，不动）。

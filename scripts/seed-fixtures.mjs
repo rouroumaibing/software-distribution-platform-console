@@ -57,7 +57,7 @@ async function main() {
   const org = fix.org?.id || psql('select id from orgs limit 1')[0]
   const tree = fix.serviceTree?.id || psql('select id from service_trees limit 1')[0]
   const comp = fix.component?.id || psql('select id from components limit 1')[0]
-  const target = psql('select id from targets order by name limit 1')[0]
+  const env = psql('select id from environments order by created_at limit 1')[0]
   const pipeline = fix.pipeline?.id || psql('select id from pipelines limit 1')[0]
   const stage = fix.stage?.id || psql(`select id from pipeline_stages where pipeline_id='${pipeline}' order by sequence limit 1`)[0]
 
@@ -79,8 +79,8 @@ async function main() {
   const relRunId = fix.releaseRun?.id || UUID()
   const relTaskId = fix.releaseRun?.taskId || UUID()
   if (!psql(`select id from pipeline_runs where id='${relRunId}'`)[0]) {
-    psql(`insert into pipeline_runs (id, pipeline_id, target_id, org_id, cr_name, cr_namespace, params, phase, timeout_seconds, trigger_source, created_at, updated_at)
-          values ('${relRunId}', '${pipeline}', '${target}', '${org}', 'pr-release-e2e', 'sdp-run', '[]'::jsonb, 'Running', 0, 'manual', now(), now())`)
+    psql(`insert into pipeline_runs (id, pipeline_id, environment_id, org_id, cr_name, cr_namespace, params, phase, timeout_seconds, trigger_source, created_at, updated_at)
+          values ('${relRunId}', '${pipeline}', '${env}', '${org}', 'pr-release-e2e', 'sdp-run', '[]'::jsonb, 'Running', 0, 'manual', now(), now())`)
   }
   if (!psql(`select id from task_runs where id='${relTaskId}'`)[0]) {
     psql(`insert into task_runs (id, pipeline_run_id, cr_name, task_name, stage_name, type, phase, created_at, updated_at)
@@ -97,8 +97,8 @@ async function main() {
   const aprRunId = fix.approvalRun?.id || UUID()
   const aprTaskId = UUID()
   if (!psql(`select id from pipeline_runs where id='${aprRunId}'`)[0]) {
-    psql(`insert into pipeline_runs (id, pipeline_id, target_id, org_id, cr_name, cr_namespace, params, phase, timeout_seconds, trigger_source, created_at, updated_at)
-          values ('${aprRunId}', '${pipeline}', '${target}', '${org}', 'pr-approval-e2e', 'sdp-run', '[]'::jsonb, 'WaitingApproval', 0, 'manual', now(), now())`)
+    psql(`insert into pipeline_runs (id, pipeline_id, environment_id, org_id, cr_name, cr_namespace, params, phase, timeout_seconds, trigger_source, created_at, updated_at)
+          values ('${aprRunId}', '${pipeline}', '${env}', '${org}', 'pr-approval-e2e', 'sdp-run', '[]'::jsonb, 'WaitingApproval', 0, 'manual', now(), now())`)
     psql(`insert into task_runs (id, pipeline_run_id, cr_name, task_name, stage_name, type, phase, created_at, updated_at)
           values ('${aprTaskId}', '${aprRunId}', 'pr-approval-e2e', 'gate-approval', '审批', 'Approval', 'WaitingApproval', now(), now())`)
     // requested_by 用非 admin，避免前端 admin 审批命中 hub 自审禁止（B10 需要能真提交）。
@@ -116,8 +116,8 @@ async function main() {
   const failRunId = fix.failedRun?.id || UUID()
   const failTaskId = UUID()
   if (!psql(`select id from pipeline_runs where id='${failRunId}'`)[0]) {
-    psql(`insert into pipeline_runs (id, pipeline_id, target_id, org_id, cr_name, cr_namespace, params, phase, timeout_seconds, trigger_source, message, created_at, updated_at)
-          values ('${failRunId}', '${pipeline}', '${target}', '${org}', 'pr-failed-e2e', 'sdp-run', '[]'::jsonb, 'Failed', 0, 'manual', 'e2e injected failure', now(), now())`)
+    psql(`insert into pipeline_runs (id, pipeline_id, environment_id, org_id, cr_name, cr_namespace, params, phase, timeout_seconds, trigger_source, message, created_at, updated_at)
+          values ('${failRunId}', '${pipeline}', '${env}', '${org}', 'pr-failed-e2e', 'sdp-run', '[]'::jsonb, 'Failed', 0, 'manual', 'e2e injected failure', now(), now())`)
     psql(`insert into task_runs (id, pipeline_run_id, cr_name, task_name, stage_name, type, phase, exit_code, message, created_at, updated_at)
           values ('${failTaskId}', '${failRunId}', 'pr-failed-e2e', 'failing-build', '构建', 'Build', 'Failed', 1, 'e2e injected failure', now(), now())`)
   }

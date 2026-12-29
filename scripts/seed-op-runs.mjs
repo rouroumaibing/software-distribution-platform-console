@@ -29,12 +29,14 @@ pg(`update pipeline_runs set phase='WaitingApproval', completion_time=null where
 pg(`update pipeline_runs set phase='Running', completion_time=null, message='' where id='${cancelRun}'`)
 pg(`update task_runs set phase='Running' where pipeline_run_id='${cancelRun}'`)
 
-// 重投：Failed（有错误信息触发按钮）+ dispatch record（hub redispatch 要求 run 曾有 dispatch）
+// 重投：Failed（有错误信息触发按钮）+ dispatch record（hub redispatch 要求 run 曾有 dispatch）。
+// dispatch 行的 environment_id 须与 run 行一致（hub#117：环境是唯一对接单元）。
 pg(`update pipeline_runs set phase='Failed', message='e2e redispatch fixture' where id='${failedRun}'`)
 const hasDispatch = pg(`select count(*) from dispatch_jobs where pipeline_run_id='${failedRun}'`)
 if (hasDispatch === '0') {
   const src = pg(`select payload from dispatch_jobs where pipeline_run_id='${cancelRun}' limit 1`).split('\n')[0]
-  pg(`insert into dispatch_jobs (id,pipeline_run_id,target_id,payload,state,attempts,created_at,updated_at) values (gen_random_uuid(),'${failedRun}','a5604395-f27c-466a-8104-4676810ea17c','${src.replace(/'/g, "''")}','failed',1,now(),now())`)
+  const env = pg(`select environment_id from pipeline_runs where id='${failedRun}'`).split('\n')[0]
+  pg(`insert into dispatch_jobs (id,pipeline_run_id,environment_id,payload,state,attempts,created_at,updated_at) values (gen_random_uuid(),'${failedRun}','${env}','${src.replace(/'/g, "''")}','failed',1,now(),now())`)
 }
 
 console.log('OP runs seeded:', JSON.stringify({ aprRun, cancelRun, failedRun }))

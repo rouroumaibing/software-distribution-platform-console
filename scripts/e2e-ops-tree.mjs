@@ -58,11 +58,10 @@ async function main() {
     probe: { compKey, compName, svcPicked, compFilled },
   }))
 
-  // ---- OP-15 建环境（两步向导：基本信息 → 接入方式/目标） ----
+  // ---- OP-15 建环境（两步向导：基本信息 → 接入方式；环境即对接单元，无目标选择） ----
   const envKey = 'op-' + slug()
   const envName = 'OP环境' + now
   const envBefore = ui.pg(`select count(*) from environments where component_id='${CID}' and key='${envKey}'`)[0]
-  const targetId = ui.pg(`select id from targets limit 1`)[0]
   await ui.nav(`/components/${CID}/environments`)
   await ui.clickText('＋ 新建环境', 'button')
   await ui.sleep(300)
@@ -70,11 +69,10 @@ async function main() {
   await ui.clickText('下一步', 'button')
   await ui.sleep(400)
   // Step2：默认接入通道 = kubeconfig（hub 只接受 kubeconfig / ssh，agent 已退役）。
-  // 目标下拉独立于接入方式（hub TargetID not null），按 DB 取到的 targetId 选值；凭据来源默认 ref，须选一条 kubeconfig 凭据。
-  const targetPicked = await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>[...x.options].some(o=>o.value===${JSON.stringify(targetId)}));if(!s)return false;s.value=${JSON.stringify(targetId)};s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
+  // 凭据来源默认 ref，须选一条 kubeconfig 凭据（hub#117：不选目标，凭据经 accessConfig.kubeCredRef）。
   const credPicked = await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>{const l=x.closest('.field')?.querySelector('label');return l&&/kubeconfig 凭据/.test(l.textContent||'')});if(!s)return false;const o=[...s.options].find(o=>o.value);if(!o)return false;s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
   const nsFilled = await fillInModal('user-center-prod', 'op-ns-' + slug())
-  const wiz2 = targetPicked && credPicked && nsFilled
+  const wiz2 = credPicked && nsFilled
   await ui.clickText('创建', 'button')
   await ui.sleep(1100)
   const envAfter = ui.pg(`select id,key,name from environments where component_id='${CID}' and key='${envKey}'`)
@@ -82,9 +80,9 @@ async function main() {
   await ui.run('OP-15', '建环境（environments 落库）', () => ({
     requestOk: !!envReq && envReq.status >= 200 && envReq.status < 400,
     backendChanged: envAfter.length > 0 && envAfter[0].includes(envKey),
-    uiReflected: wiz1 && wiz2 && targetPicked,
-    before: { count: envBefore, targetId }, after: { rows: envAfter }, request: envReq,
-    probe: { envKey, envName, wiz1, wiz2, targetPicked, credPicked, envReqBody: envReq?.body },
+    uiReflected: wiz1 && wiz2,
+    before: { count: envBefore }, after: { rows: envAfter }, request: envReq,
+    probe: { envKey, envName, wiz1, wiz2, credPicked, envReqBody: envReq?.body },
   }))
 
   // ---- OP-04 声明依赖（造两个同服务组件，UI 在 overview 声明） ----

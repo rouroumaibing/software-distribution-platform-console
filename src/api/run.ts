@@ -20,7 +20,7 @@ export type TaskRunPhase = 'Pending' | 'Running' | 'Succeeded' | 'Failed' | 'Ski
 export interface PipelineRun {
   id: string
   pipelineId: string
-  targetId: string
+  environmentId: string
   crName: string
   crNamespace: string
   commitSha?: string
@@ -103,14 +103,10 @@ export interface Param {
 
 // 触发运行的请求体(与 hub TriggerRequest 对齐)。
 export interface TriggerRequest {
-  /** 部署到哪个环境（hub#117 首选路径）。命名空间由环境行决定。 */
+  /** 部署到哪个环境（hub#117）。命名空间由环境行决定。 */
   environmentId?: string
-  /** 一次扇出多环境，每环境一条独立 run；设置时忽略 environmentId / targetId(s)。 */
+  /** 一次扇出多环境，每环境一条独立 run；设置时忽略 environmentId。 */
   environmentIds?: string[]
-  /** @deprecated 目标退役中（hub#117），兼容期仍接受；新调用方改用 environmentId。 */
-  targetId?: string
-  /** @deprecated 见 targetId。 */
-  targetIds?: string[] // 多环境扇出,忽略 targetId
   /** 环境路径下忽略（命名空间取环境行）。 */
   targetNamespace?: string
   repoUrl?: string
@@ -150,7 +146,7 @@ export async function listRecentRunsByComponent(
 
 export const runApi = {
   // 触发运行：POST /pipelines/:id/runs 恒返回 PipelineRun[]。
-  // targetIds 扇出时一条请求产出多条 run，取哪一条由调用方决定；API 层不取首元素。
+  // environmentIds 扇出时一条请求产出多条 run，取哪一条由调用方决定；API 层不取首元素。
   trigger: (pipelineId: string, payload: TriggerRequest) =>
     http.post<Envelope<PipelineRun[]>>(`/pipelines/${pipelineId}/runs`, payload).then(unwrapEnvelope),
 

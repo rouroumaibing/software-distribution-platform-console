@@ -14,7 +14,7 @@ async function main() {
   const now = Date.now()
 
   // ---- OP-33 触发运行（A 类：pipeline_runs 新行 + dispatch_jobs 入队） ----
-  const targetId = ui.pg(`select id from targets limit 1`)[0]
+  const envId = ui.pg(`select id from environments limit 1`)[0]
   const runsBefore = Number(ui.pg(`select count(*) from pipeline_runs where pipeline_id='${PID}'`)[0] || 0)
   await ui.nav(`/pipelines/${PID}`)
   await ui.clickText('▶ 触发运行', 'button')
@@ -29,7 +29,7 @@ async function main() {
     backendChanged: runsAfter > runsBefore,
     uiReflected: triggerFilled,
     before: { runs: runsBefore }, after: { runs: runsAfter }, request: trigReq,
-    probe: { targetId, triggerFilled, trigReqBody: trigReq?.body },
+    probe: { envId, triggerFilled, trigReqBody: trigReq?.body },
     asyncObserve: 'phase 推进 + dispatch 消费靠 runner 回流，不在本用例断言',
   }))
 

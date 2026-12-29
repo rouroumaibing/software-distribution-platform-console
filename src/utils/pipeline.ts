@@ -37,7 +37,7 @@ export const TASK_INTENT_LABEL: Record<TaskIntent, string> = {
   approval: '审批',
 }
 
-/** 意图 → 落库 `type`。部署 → Release：发布目标在触发时经 `TriggerRequest.targetId` 选定。 */
+/** 意图 → 落库 `type`。部署 → Release：发布环境在触发时经 `TriggerRequest.environmentId` 选定。 */
 export const INTENT_TO_TYPE: Record<TaskIntent, DerivedTaskType> = {
   build: 'Build',
   test: 'Test',
@@ -58,7 +58,7 @@ export function isTaskIntent(v: unknown): v is TaskIntent {
 export interface TaskDerivationInput {
   /** 发布目标（release target）。填了 → 发布任务。
    *  ⚠️ hub 的 `releaseConfig`（= runner `ReleaseSpec`）**没有任务级"发布目标"字段**
-   *  —— 目标在**触发**时经 `TriggerRequest.targetId` 选定。此字段保留是为了兼容
+   *  —— 环境在**触发**时经 `TriggerRequest.environmentId` 选定。此字段保留是为了兼容
    *  原型措辞与将来可能出现的任务级目标，当前 console 表单不产出它。 */
   releaseTarget?: string
   /** **发布配置已填**（chart / manifest）。填了 → 发布任务。

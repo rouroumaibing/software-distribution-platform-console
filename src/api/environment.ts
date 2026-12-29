@@ -2,7 +2,7 @@ import { http, unwrapEnvelope, type Envelope } from './http'
 import { createCrud, type CrudListOptions } from './crud'
 
 // §7.12 环境对接配置：环境数据与 hub 侧环境模型对齐（access / accessConfig /
-// status / groupId 均为后端新增字段，旧前端只有 targetId/namespace/type）。
+// status / groupId 均为后端新增字段）。
 // 接入方式只有两条活通道（hub validateAccess 只接受 kubeconfig / ssh）；
 // agent 回连通道已随 runner 常驻部署退役。
 export type EnvAccess = 'kubeconfig' | 'ssh'
@@ -40,7 +40,6 @@ export interface Environment {
   componentId: string
   key: string
   name: string
-  targetId: string
   type: EnvType
   namespace: string
   // —— §7.12 新增 ——
