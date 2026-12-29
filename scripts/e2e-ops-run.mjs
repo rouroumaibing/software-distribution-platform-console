@@ -19,7 +19,9 @@ async function main() {
   await ui.nav(`/pipelines/${PID}`)
   await ui.clickText('▶ 触发运行', 'button')
   await ui.sleep(400)
-  const triggerFilled = await ui.evalJs(`(()=>{const s=[...document.querySelectorAll('.modal select')].find(x=>[...x.options].some(opt=>(opt.textContent||'').includes('local-dev')));if(!s)return false;const opt=[...s.options].find(x=>(x.textContent||'').includes('local-dev'));if(!opt)return false;s.value=opt.value;s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
+  // 环境是对话框里的 checkbox 列表（input.target-check），不是 <select>；按值勾选。
+  // 对话框可能已默认勾选唯一环境，此时无需再操作，triggerFilled 仍为 true。
+  const triggerFilled = await ui.evalJs(`(()=>{const c=[...document.querySelectorAll('.modal input.target-check')].find(x=>x.value===${JSON.stringify(envId)});if(!c)return false;if(c.checked)return true;c.click();return c.checked})()`)
   await ui.clickText('▶ 触发', 'button')
   await ui.sleep(1200)
   const runsAfter = Number(ui.pg(`select count(*) from pipeline_runs where pipeline_id='${PID}'`)[0] || 0)

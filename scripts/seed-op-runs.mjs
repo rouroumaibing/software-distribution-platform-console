@@ -10,10 +10,13 @@ import { fileURLToPath } from 'node:url'
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const KUBECONFIG = process.env.KUBECONFIG || path.resolve(REPO, '..', '.kubeconfig')
 const PG_POD = process.env.PG_POD || 'postgres-646f584b8f-lb76k'
+// PG 用户/库名经 PG_USER / PG_DATABASE 适配不同环境（云上 sdp/sdp，本机 kind 为 postgresql/CMDB）。
+const PG_USER = process.env.PG_USER || 'sdp'
+const PG_DATABASE = process.env.PG_DATABASE || 'sdp'
 const FIX = JSON.parse(readFileSync(path.join(REPO, 'evidence', 'e2e-fixtures.json'), 'utf8'))
 
 const pg = (sql) => execFileSync('kubectl', [
-  '-n', 'sdp-workflow', 'exec', PG_POD, '--', 'psql', '-U', 'sdp', '-d', 'sdp', '-t', '-A', '-c', sql,
+  '-n', 'sdp-workflow', 'exec', PG_POD, '--', 'psql', '-U', PG_USER, '-d', PG_DATABASE, '-t', '-A', '-c', sql,
 ], { env: { ...process.env, KUBECONFIG }, encoding: 'utf8' }).trim()
 
 const aprRun = FIX.approvalRun.id

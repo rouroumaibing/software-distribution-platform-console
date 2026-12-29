@@ -16,6 +16,9 @@ const BASE = (process.env.E2E_BASE_URL || 'https://www.sdpworkflow.com:8443').re
 const KUBECONFIG = process.env.KUBECONFIG || path.resolve(REPO, '..', '.kubeconfig')
 const NS = 'sdp-workflow'
 const PG_POD = process.env.PG_POD || 'postgres-646f584b8f-lb76k'
+// PG 用户/库名经 PG_USER / PG_DATABASE 适配不同环境（云上 sdp/sdp，本机 kind 为 postgresql/CMDB）。
+const PG_USER = process.env.PG_USER || 'sdp'
+const PG_DATABASE = process.env.PG_DATABASE || 'sdp'
 const USER = process.env.E2E_USER || 'admin'
 const PASS = requireE2EPass()
 const FIX_PATH = path.join(REPO, 'evidence', 'e2e-fixtures.json')
@@ -34,7 +37,7 @@ const api = async (m, p, body, cookie) => {
 
 const psql = (sql) => {
   const out = execFileSync('kubectl', [
-    '-n', NS, 'exec', PG_POD, '--', 'psql', '-U', 'sdp', '-d', 'sdp', '-t', '-A', '-c', sql,
+    '-n', NS, 'exec', PG_POD, '--', 'psql', '-U', PG_USER, '-d', PG_DATABASE, '-t', '-A', '-c', sql,
   ], { env: { ...process.env, KUBECONFIG }, encoding: 'utf8' })
   return out.trim().split('\n').filter(Boolean)
 }
