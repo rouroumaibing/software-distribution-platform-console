@@ -129,6 +129,19 @@ export async function createOpHarness({ REPO, BASE, OUT, STAMP, CHROME, CDP_PORT
     }
     return false
   }
+  // 等按钮真正可点：Vue 的 :disabled 在数据到达前为 true，对 disabled 按钮调 .click()
+  // 返回 true 但浏览器不派发事件——acted=true 却没请求。OP-38 的「暂停」靠灰度快照
+  // （SSE/3s 轮询）解锁，导航后 600ms 内大概率还是 disabled。
+  const waitEnabled = async (text, tries = 40, gap = 250) => {
+    for (let i = 0; i < tries; i++) {
+      const ok = await evalJs(
+        `(()=>{const e=[...document.querySelectorAll('button')].find(x=>x.offsetParent!==null&&(x.innerText||'').trim()===${JSON.stringify(text)});return !!e&&!e.disabled})()`,
+      )
+      if (ok) return true
+      await sleep(gap)
+    }
+    return false
+  }
 
   // 独立后端核对：hub API（GET，带 admin cookie）—— 与 UI 操作不同的调用路径。
   const api = async (method, p, body) => {
@@ -170,7 +183,7 @@ export async function createOpHarness({ REPO, BASE, OUT, STAMP, CHROME, CDP_PORT
     // 请求，让 probe 里的 apiSnapshot 恒为空数组——观测假象会让根因定位失真。
     const beforeJsErrors = jsErrors.length
     try {
-      const o = await fn({ nav, clickText, clickSel, fill, evalJs, shot, waitText, api, pg, apiLog, sleep }) || {}
+      const o = await fn({ nav, clickText, clickSel, fill, evalJs, shot, waitText, waitEnabled, api, pg, apiLog, sleep }) || {}
       const requestOk = !!o.requestOk
       const backendChanged = !!o.backendChanged
       const uiReflected = o.uiReflected === undefined ? true : !!o.uiReflected
@@ -219,5 +232,5 @@ export async function createOpHarness({ REPO, BASE, OUT, STAMP, CHROME, CDP_PORT
     return manifest
   }
 
-  return { run, finish, say, nav, clickText, clickSel, fill, evalJs, shot, waitText, api, pg, apiLog, sleep, withDialog, cleanup }
+  return { run, finish, say, nav, clickText, clickSel, fill, evalJs, shot, waitText, waitEnabled, api, pg, apiLog, sleep, withDialog, cleanup }
 }

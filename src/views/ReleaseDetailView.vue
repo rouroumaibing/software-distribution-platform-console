@@ -63,12 +63,16 @@ onUnmounted(() => {
 // Release 任务即发布单元。
 const releaseTasks = computed(() => tasks.value.filter((t) => t.type === 'Release'))
 
+// 灰度终态集合——与 hub 唯一定义对齐（runnerapi.IsRolloutTerminal：Healthy / Degraded /
+// Failed / RolledBack）。RollingBack 是过渡态（已决定回退、金丝雀尚未缩到 0），不是终态；
+// 这里多写或少写一个都会让「暂停」按钮在错误的时机可点/不可点。
+const ROLLOUT_TERMINAL = ['Healthy', 'Degraded', 'Failed', 'RolledBack']
+
 // 真实权重：该 run 的灰度快照里「进行中/最新」一行的 currentWeight；快照缺
 // 席（旧 runner / 尚未上报）时退回任务完成数近似（原有行为）。
 const snapshotWeight = computed(() => {
   if (snapshots.value.length === 0) return undefined
-  const terminal = ['Healthy', 'Degraded', 'RollingBack', 'Failed', 'RolledBack']
-  const active = snapshots.value.find((s) => !terminal.includes(s.phase))
+  const active = snapshots.value.find((s) => !ROLLOUT_TERMINAL.includes(s.phase))
   return (active ?? snapshots.value[0]).currentWeight
 })
 
@@ -78,9 +82,20 @@ const approxPercent = computed(() =>
 )
 const percent = computed(() => snapshotWeight.value ?? approxPercent.value)
 
-// 控制目标:第一个尚未终态的 Release 任务(pause/promote/rollback 都打给它)。
+// 控制目标:第一个「仍在发布中」的 Release 任务(pause/promote/rollback 都打给它)。
+// 灰度场景下 Release 任务的 Job 跑完即是 Succeeded，但发布并未结束——进度在
+// rollout_runs 里（Progressing / Paused / RollingBack…）。所以判据是二者之一：
+// 任务 phase 非终态，或该任务的灰度快照尚未进入终态。只看任务 phase 会让
+// 「暂停」在灰度进行中就被禁用，等于 UI 永远发不出 pause。
+const TASK_TERMINAL = ['Succeeded', 'Failed', 'Skipped']
+const activeRolloutTaskIds = computed(
+  () => new Set(snapshots.value.filter((s) => !ROLLOUT_TERMINAL.includes(s.phase)).map((s) => s.taskRunId)),
+)
 const controlTarget = computed(
-  () => releaseTasks.value.find((t) => !['Succeeded', 'Failed', 'Skipped'].includes(t.phase)),
+  () =>
+    releaseTasks.value.find(
+      (t) => !TASK_TERMINAL.includes(t.phase) || activeRolloutTaskIds.value.has(t.id),
+    ),
 )
 
 const ACTION_LABEL: Record<string, string> = { pause: '暂停', promote: '晋升', rollback: '回滚' }
