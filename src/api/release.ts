@@ -8,7 +8,6 @@ export interface RolloutRun {
   taskRunId: string
   // 所属流水线运行：由 hub 在 List 时从 task_runs 回填（gorm:"-" 不落列）。
   pipelineRunId?: string
-  workloadRef: string
   // runner RolloutPhase 全集（ui-12 §4.5：含终态 Failed / RolledBack）。
   phase: 'Progressing' | 'Paused' | 'Healthy' | 'Degraded' | 'RollingBack' | 'Failed' | 'RolledBack' | string
   currentStepIndex: number

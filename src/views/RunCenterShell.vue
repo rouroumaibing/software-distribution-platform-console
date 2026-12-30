@@ -340,10 +340,9 @@ function openComponent(componentId: string) {
       <!-- 发布视图：RolloutRun 灰度实体，与运行视图的 PipelineRun 列表彻底分开 -->
       <div v-else-if="view === 'releases' && releaseRows.length === 0" class="empty">暂无发布记录</div>
       <table v-else-if="view === 'releases'" class="table">
-        <thead><tr><th>工作负载</th><th>灰度状态</th><th>权重</th><th>步骤</th><th>开始时间</th><th></th></tr></thead>
+        <thead><tr><th>灰度状态</th><th>权重</th><th>步骤</th><th>开始时间</th><th></th></tr></thead>
         <tbody>
           <tr tabindex="0" v-for="r in releaseRows" :key="r.id" style="cursor: pointer" @click="openRelease(r)" @keydown.enter="openRelease(r)">
-            <td class="mono">{{ r.workloadRef }}</td>
             <td><StatusBadge :phase="r.phase" /></td>
             <td class="mono">{{ r.currentWeight }}%</td>
             <td class="mono">{{ r.currentStepIndex }}</td>

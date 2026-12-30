@@ -64,12 +64,12 @@ async function main() {
   const pipeline = fix.pipeline?.id || psql('select id from pipelines limit 1')[0]
   const stage = fix.stage?.id || psql(`select id from pipeline_stages where pipeline_id='${pipeline}' order by sequence limit 1`)[0]
 
-  // ---- 1. paused release（API，幂等：按 workloadRef 查重）----
-  let releaseId = psql(`select id from rollout_runs where workload_ref='deploy/gateway-e2e' limit 1`)[0]
+  // ---- 1. paused release（API，幂等：按 task_run_id 查重）----
+  const helloTask = psql(`select id from task_runs where task_name='hello' order by created_at desc limit 1`)[0]
+  let releaseId = psql(`select id from rollout_runs where task_run_id='${helloTask}' limit 1`)[0]
   if (!releaseId) {
-    const helloTask = psql(`select id from task_runs where task_name='hello' order by created_at desc limit 1`)[0]
     const rr = await api('POST', '/releases', {
-      taskRunId: helloTask, workloadRef: 'deploy/gateway-e2e', phase: 'Paused',
+      taskRunId: helloTask, phase: 'Paused',
       currentStepIndex: 0, currentWeight: 20,
     }, cookie)
     if (rr.status !== 201) throw new Error(`造 release 失败 ${rr.status}: ${JSON.stringify(rr.data)}`)
@@ -91,8 +91,8 @@ async function main() {
   }
   const relSnapId = UUID()
   if (!psql(`select id from rollout_runs where id='${relSnapId}'`)[0]) {
-    psql(`insert into rollout_runs (id, task_run_id, workload_ref, phase, current_step_index, current_weight)
-          values ('${relSnapId}', '${relTaskId}', 'deploy/canary-e2e', 'Paused', 0, 20)`)
+    psql(`insert into rollout_runs (id, task_run_id, phase, current_step_index, current_weight)
+          values ('${relSnapId}', '${relTaskId}', 'Paused', 0, 20)`)
   }
   console.log(`release run: ${relRunId} task=${relTaskId}`)
 
