@@ -34,7 +34,7 @@ export const serviceGroupApi = {
       })
       .then(unwrapEnvelope),
 
-  /** 列出服务群下的服务（替代原 /service-trees/:id/services）。 */
+  /** 列出服务群下的服务。 */
   listServices: (id: string) =>
     http
       .get<Envelope<{ items: import('./catalog').Service[]; total: number }>>(
