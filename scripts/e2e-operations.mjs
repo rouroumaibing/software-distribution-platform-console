@@ -98,7 +98,7 @@ async function main() {
   // 「＋ 新增键」只能加 chart 里没有的键（已有键提示直接编辑覆盖列），而 hub 对有 chart 的组件
   // 走 unknown-key 白名单（ERR.05400004）——所以本用例用一个从未 Build（无 chart）的一次性组件，
   // 白名单按设计跳过（首次 Build 前能存配置的前提）。fixture 组件有 chart，不适用。
-  // 组件挂在 fixture 服务下（serviceTreeId 已就绪），避免再造 org / tree。
+  // 组件挂在 fixture 服务下（fixture 服务已归属服务群），避免再造服务群。
   const opCompRes = await ui.api('POST', '/components', { serviceId: FIX.service.id, key: 'op-cfg-comp-' + Date.now(), name: 'OP配置组件', repoUrl: 'https://github.com/e2e/op-cfg.git' })
   const cid = opCompRes?.data?.data?.id || opCompRes?.data?.id || ''
   const cfgKey = 'e2e.op.' + Date.now()
@@ -147,25 +147,24 @@ async function main() {
   // 清理一次性组件（环境已删；服务是 fixture 的，不动）。
   if (cid) await ui.api('DELETE', `/components/${cid}`).catch?.(() => {})
 
-  // OP-01 建组织：orgs + service_trees 双表新增
-  const orgSlug = 'e2e-op-' + Date.now()
-  const orgName = 'E2E OP ' + Date.now()
-  const orgBefore = ui.pg(`select count(*) from orgs where slug='${orgSlug}'`)[0]
+  // OP-01 建服务群：service_groups 单表新增（组织随平台部署已有 default）。
+  // 服务树页弹窗：名称 input（placeholder 含「交易服务群」）+ 所属组织 select（默认选第一个候选）。
+  const groupName = 'E2E Group ' + Date.now()
+  const groupBefore = ui.pg(`select count(*) from service_groups where name='${groupName}'`)[0]
   await ui.nav('/service-tree')
-  await ui.clickText('＋ 创建组织', 'button')
+  await ui.clickText('＋ 创建服务群', 'button')
   await ui.sleep(300)
-  const orgFilled = await ui.evalJs(`(()=>{const ins=[...document.querySelectorAll('.modal input.input, input.input')].filter(x=>x.offsetParent!==null&&(x.placeholder||'').includes('如：平台'));const slug=[...document.querySelectorAll('input.input')].find(x=>x.offsetParent!==null&&(x.placeholder||'').includes('小写字母'));if(!ins[0]||!slug)return false;const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(ins[0],${JSON.stringify(orgName)});ins[0].dispatchEvent(new Event('input',{bubbles:true}));s.call(slug,${JSON.stringify(orgSlug)});slug.dispatchEvent(new Event('input',{bubbles:true}));return true})()`)
-  await ui.clickText('创建', 'button')
+  const groupFilled = await ui.evalJs(`(()=>{const ins=[...document.querySelectorAll('.modal input.input, input.input')].find(x=>x.offsetParent!==null&&(x.placeholder||'').includes('交易服务群'));if(!ins)return false;const sel=[...document.querySelectorAll('.modal select.select')][0];if(!sel||!sel.value)return false;const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(ins,${JSON.stringify(groupName)});ins.dispatchEvent(new Event('input',{bubbles:true}));return true})()`)
+  await ui.clickText('保存', 'button')
   await ui.sleep(1100)
-  const orgAfter = ui.pg(`select id from orgs where slug='${orgSlug}' and deleted_at is null`)
-  const treeAfter = orgAfter.length ? ui.pg(`select id from service_trees where org_id='${orgAfter[0]}'`) : []
-  const orgReq = ui.apiLog.find((a) => a.method === 'POST' && /\/orgs/.test(a.path) && !/service-tree/.test(a.path))
-  await ui.run('OP-01', '建组织（orgs + service_trees 双表落库）', () => ({
-    requestOk: !!orgReq && orgReq.status >= 200 && orgReq.status < 400,
-    backendChanged: orgAfter.length > 0 && treeAfter.length > 0,
-    uiReflected: orgFilled,
-    before: { count: orgBefore }, after: { org: orgAfter, tree: treeAfter },
-    request: orgReq, probe: { orgSlug, orgName, orgAfter, treeAfter },
+  const groupAfter = ui.pg(`select id, org_id from service_groups where name='${groupName}'`)
+  const groupReq = ui.apiLog.find((a) => a.method === 'POST' && /\/service-groups$/.test(a.path))
+  await ui.run('OP-01', '建服务群（service_groups 落库，关联组织）', () => ({
+    requestOk: !!groupReq && groupReq.status >= 200 && groupReq.status < 400,
+    backendChanged: groupAfter.length > 0 && groupAfter[0].split('|')[1].length > 0,
+    uiReflected: groupFilled,
+    before: { count: groupBefore }, after: { rows: groupAfter },
+    request: groupReq, probe: { groupName, groupAfter },
   }))
 
   // OP-19 建平台角色：platform_roles 新增

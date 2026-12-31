@@ -1,4 +1,6 @@
-// 共享变量组（ui-12 §5.3，N-26）：org 级变量组 CRUD + 组件绑定。
+// 共享变量组（ui-12 §5.3，N-26；shared/features/service-group.md §2.4）：
+// 变量组挂在**服务群**下，归属经服务群派生；组件页按当前组件 → 服务 → 服务群
+// 解析所属群。
 import { http, unwrapEnvelope, type Envelope } from './http'
 
 export interface VariableEntry {
@@ -9,7 +11,7 @@ export interface VariableEntry {
 
 export interface VariableGroup {
   id: string
-  orgId: string
+  serviceGroupId: string
   name: string
   description?: string
   variables: VariableEntry[] | string // hub 以 JSON 存储；消费端自行归一
@@ -38,12 +40,19 @@ export function groupEntries(g: VariableGroup): VariableEntry[] {
 }
 
 export const variableGroupApi = {
-  listByOrg: (orgId: string) =>
+  /** 列出服务群下的共享变量组（替代原按组织列）。 */
+  listByServiceGroup: (serviceGroupId: string) =>
     http
-      .get<Envelope<VariableGroup[]>>(`/orgs/${encodeURIComponent(orgId)}/variable-groups`)
+      .get<Envelope<VariableGroup[]>>(`/service-groups/${encodeURIComponent(serviceGroupId)}/variable-groups`)
       .then(unwrapEnvelope),
 
-  create: (body: { orgId: string; name: string; description?: string; variables: VariableEntry[] }) =>
+  /** 解析当前组件所属的服务群 id（组件页据此列变量组）。 */
+  serviceGroupOfComponent: (componentId: string) =>
+    http
+      .get<Envelope<{ serviceGroupId: string }>>(`/components/${encodeURIComponent(componentId)}/service-group`)
+      .then(unwrapEnvelope),
+
+  create: (body: { serviceGroupId: string; name: string; description?: string; variables: VariableEntry[] }) =>
     http.post<Envelope<VariableGroup>>('/variable-groups', body).then(unwrapEnvelope),
 
   update: (id: string, body: { name: string; description?: string; variables: VariableEntry[] }) =>

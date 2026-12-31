@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// 组织管理（服务树顶层实体的生命周期）：列表 / 新建 / 删除。
-// 组织与用户组是不同维度：组织是 L2 业务实体（自动带 1:1 服务树），
-// 用户组是 Keycloak 授权组。组织载体组（/{slug}、/{slug}/admins）由 hub
-// 自动维护，只在「用户与权限 → 组织管理」这里管理组织本体。
+// 组织管理：列表 / 新建 / 删除。组织是 L2 隔离边界 + 管理单元，**不是**服务树
+// 的根——服务树的根是服务群（创建服务群时选择所属组织，一个组织可挂多个服务群，
+// 见 shared/features/service-group.md）。组织与用户组也是不同维度：用户组是
+// Keycloak 授权组。组织载体组（/{slug}、/{slug}/admins）由 hub 自动维护，只在
+// 「用户与权限 → 组织管理」这里管理组织本体。
 import { onMounted, reactive, ref } from 'vue'
 import Modal from '@/components/Modal.vue'
 import { orgApi, type Org } from '@/api/org'
@@ -39,7 +40,7 @@ async function createOrg() {
   creating.value = true
   try {
     const org = await orgApi.create({ name: form.name.trim(), slug: form.slug.trim() })
-    showToast(`组织「${org.name}」已创建（服务树自动生成）`, 'info')
+    showToast(`组织「${org.name}」已创建`, 'info')
     createModal.value = false
     await load()
   } catch (e: any) {
@@ -49,7 +50,7 @@ async function createOrg() {
   }
 }
 
-// ---- 删除组织：确认门 + 不可逆提示（连带服务树与绑定） ----
+// ---- 删除组织：确认门 + 不可逆提示 ----
 const deleteTarget = ref<Org | null>(null)
 const deleteConfirmInput = ref('')
 const deleting = ref(false)
@@ -120,7 +121,7 @@ async function confirmDelete() {
       <div class="field">
         <label>标识（slug）</label>
         <input v-model="form.slug" class="input" type="text" placeholder="如 rnd-center" />
-        <p class="hint">组织载体组（/slug、/slug/admins）由系统自动创建，创建组织即生成 1:1 服务树。</p>
+        <p class="hint">组织载体组（/slug、/slug/admins）由系统自动创建。组织本身不带服务树：到「服务树」页创建服务群并选择所属组织。</p>
       </div>
       <template #foot>
         <button class="btn btn-pearl" @click="createModal = false">取消</button>
@@ -130,7 +131,7 @@ async function confirmDelete() {
 
     <Modal :open="!!deleteTarget" title="删除组织" @close="deleteTarget = null">
       <template v-if="deleteTarget">
-        <p>删除组织 <b>{{ deleteTarget.name }}</b> 会连带删除其服务树、组件与相关绑定，<b>不可恢复</b>。</p>
+        <p>删除组织 <b>{{ deleteTarget.name }}</b> 只软删组织本身（可由运维恢复），<b>不</b>级联删除其下的服务群 / 服务 / 组件；这些资源会失去所属组织，请先把它们迁到别的组织（编辑服务群的「所属组织」）或先行删除。</p>
         <p>确认请输入组织名称「{{ deleteTarget.name }}」：</p>
         <input v-model="deleteConfirmInput" class="input" type="text" />
       </template>

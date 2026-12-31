@@ -9,21 +9,13 @@ export interface Org {
   updatedAt: string
 }
 
-export interface ServiceTree {
-  id: string
-  orgId: string
-  name: string
-  createdAt: string
-}
-
 const crud = createCrud<Org>('/orgs')
 
+// 服务树的根是服务群（api/serviceGroup.ts）；组织只承担
+// 隔离边界 + 管理单元。GET /orgs 由 hub 按调用者可见域过滤：普通用户只见
+// 自己绑定的组织，平台管理员全量。
 export const orgApi = {
   ...crud,
-  getServiceTree: (orgId: string) =>
-    import('./http').then(({ http }) =>
-      http.get<Envelope<ServiceTree>>(`/orgs/${orgId}/service-tree`).then(unwrapEnvelope),
-    ),
 }
 
 // 组织归属关系（ACCESS-CONTROL §3）：主体（user sub / 组路径）↔ 组织的显式

@@ -8,7 +8,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { orgApi } from '@/api/org'
+import { serviceGroupApi } from '@/api/serviceGroup'
 import { catalogApi } from '@/api/catalog'
 import { componentApi } from '@/api/component'
 import { pipelineApi } from '@/api/pipeline'
@@ -33,11 +33,10 @@ async function load() {
   runCount.value = 0
   envCount.value = 0
   try {
-    // 沿 Org→Tree→Service→Component→Pipeline 取第一条流水线的最近运行做展示。
-    const orgs = await orgApi.list({ page: 1, pageSize: 1 })
-    if (orgs.items.length > 0) {
-      const tree = await orgApi.getServiceTree(orgs.items[0].id)
-      const services = await catalogApi.list({ serviceTreeId: tree.id, page: 1, pageSize: 20 })
+    // 沿 Group→Service→Component→Pipeline 取第一个可见服务群的流水线最近运行做展示。
+    const groups = await serviceGroupApi.list()
+    if (groups.length > 0) {
+      const services = await catalogApi.list({ serviceGroupId: groups[0].id, page: 1, pageSize: 20 })
       for (const s of services.items) {
         const comps = await componentApi.list({ serviceId: s.id, page: 1, pageSize: 20 })
         for (const c of comps.items) {

@@ -300,6 +300,39 @@ check('原型不再渲染 Runner 页签 / agent-ops 台账 / agent 通道 option
   }
 })
 
+// ---- 契约 10：服务树顶层 = 服务群（service-group.md §0 / §6.3，源码 / 原型三方一致）----
+// 组织 = 权限隔离边界，服务群 = 服务树的根（资源，经 orgId 归属组织）。
+// 原型只匹配代码符号，不匹配头部第 18) 条变更说明里的自然语言。
+check('服务树顶层是服务群：原型 TREE 根为 service_group 且带 org，不再有 type:\'org\'', () => {
+  const treeBlock = proto.slice(proto.indexOf('const TREE ='), proto.indexOf('const RUNS ='))
+  assert.ok(treeBlock.length > 0, '原型缺 TREE 数据块')
+  assert.ok(!/type:\s*'org'/.test(treeBlock), '原型 TREE 根仍是 org——服务树顶层应为服务群')
+  assert.ok(/type:\s*'service_group'/.test(treeBlock), '原型 TREE 根应为 service_group')
+  assert.ok(/\borg:\s*'/.test(treeBlock), '服务群节点应带 org（所属组织）字段')
+  assert.ok(!/type:\s*'org'/.test(proto), '原型正文仍残留 type:\'org\'（含 showAddNodeDialog 默认类型等代码点）')
+  // 入口与弹窗：创建服务群 + 所属组织下拉 + 两级管理员表。
+  assert.ok(proto.includes('＋ 创建服务群'), '原型服务树页应提供「＋ 创建服务群」入口')
+  assert.ok(!/>＋ 新建 Org</.test(proto), '原型不应再渲染「＋ 新建 Org」按钮')
+  assert.ok(proto.includes('id="ao-org"'), '创建服务群弹窗应有「所属组织」下拉')
+  assert.ok(proto.includes('＋ 添加管理员'), '原型 detail 卡应有「＋ 添加管理员」入口')
+  assert.ok(/function serviceAdminsHtml\(/.test(proto), '原型应有服务群 / 服务管理员表渲染函数')
+})
+
+// ---- 契约 10b：源码侧同一口径（ServiceTreeView 根 = 服务群，无 service-trees 端点残留）----
+check('源码服务树页以服务群为根，且全仓无 service_trees / serviceTreeId 残留', () => {
+  const srcFiles = execSync('git ls-files "src/**/*.vue" "src/**/*.ts"', { cwd: REPO, encoding: 'utf8' })
+    .split('\n').filter(Boolean)
+  for (const f of srcFiles) {
+    const text = read(path.join(REPO, f))
+    assert.ok(!text.includes('serviceTreeId'), `源码仍残留 serviceTreeId：${f}`)
+    assert.ok(!text.includes('getServiceTree'), `源码仍残留 getServiceTree：${f}`)
+    assert.ok(!/\/service-trees\//.test(text), `源码仍残留 /service-trees/ 端点：${f}`)
+  }
+  const view = read(path.join(REPO, 'src/views/ServiceTreeView.vue'))
+  assert.ok(view.includes("kind: 'group'") && view.includes('serviceGroupApi.list()'), 'ServiceTreeView 根节点应来自服务群列表')
+  assert.ok(!/kind:\s*'org'/.test(view), 'ServiceTreeView 不应再有 org 节点类型')
+})
+
 // ---- 契约 9：用户与权限页 5 Tab（源码 / 原型 / 设计文档三方一致）----
 check('用户与权限页 5 Tab 三方口径一致', () => {
   const s = src.adminPermissions

@@ -226,15 +226,15 @@ check('打开行为：组件/流水线/Service 三条路由固定（§5.3）', (
   assert.deepEqual(searchHitRoute({ kind: 'component', id: 'abc', name: '', path: '' }), { path: '/components/abc' })
   assert.deepEqual(searchHitRoute({ kind: 'pipeline', id: 'p9', name: '', path: '' }), { path: '/pipelines/p9' })
   // Service 不是独立详情页，落到服务树并**带 node 深链定位**。
-  // 服务命中的 path 就是所属组织名 → 一并作为定位提示（R-8 懒加载下省掉逐个组织扫描）；
+  // 服务命中的 path 就是所属服务群名 → 一并作为定位提示（R-8 懒加载下省掉逐个服务群扫描）；
   // path 为空时退化成只带 node（`scripts/service-tree-smoke.mjs` 覆盖了两种情形）。
   assert.deepEqual(searchHitRoute({ kind: 'service', id: 's7', name: '', path: '' }), {
     path: '/service-tree',
     query: { node: 's7' },
   })
-  assert.deepEqual(searchHitRoute({ kind: 'service', id: 's7', name: '', path: 'platform-eng' }), {
+  assert.deepEqual(searchHitRoute({ kind: 'service', id: 's7', name: '', path: 'trading' }), {
     path: '/service-tree',
-    query: { node: 's7', org: 'platform-eng' },
+    query: { node: 's7', group: 'trading' },
   })
 })
 

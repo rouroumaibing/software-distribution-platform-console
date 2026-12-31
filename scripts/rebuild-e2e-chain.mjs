@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Rebuild the e2e org → service → component → environment chain on a fresh
-// hub and update evidence/e2e-fixtures.json. Every step goes through the API
+// Rebuild the e2e org → service group → service → component → environment chain on a
+// fresh hub and update evidence/e2e-fixtures.json. Every step goes through the API
 // so component-level RBAC bindings are created by the owner auto-bind path
 // (hub only seeds platform-level bindings at startup — hub#29 lesson).
+// 服务树的根是服务群（shared/features/service-group.md §0）：组织只是隔离边界，
+// 服务 / 组件不携带组织字段：归属经服务群的 orgId 继承。
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -48,20 +50,19 @@ const orgs = unwrapList(await api('GET', '/orgs?pageSize=100'))
 let org = orgs.find((o) => o.slug === 'default') || orgs[0]
 if (!org) org = await api('POST', '/orgs', { slug: 'e2e', name: 'E2E Org' })
 
-// ---- service tree (one per org) + service (component.serviceId must point at a SERVICE) ----
-let tree = await api('GET', `/orgs/${org.id}/service-tree`).catch(() => null)
-if (!tree?.id) tree = await api('POST', `/orgs/${org.id}/service-tree`, { name: 'E2E Tree' })
-const services = unwrapList(await api('GET', `/service-trees/${tree.id}/services`))
+// ---- service group (several per org; reuse the seeded one) + service ----
+const groups = unwrapList(await api('GET', `/service-groups?orgId=${org.id}`))
+let group = groups[0]
+if (!group) group = await api('POST', '/service-groups', { name: 'E2E Group', orgId: org.id })
+const services = unwrapList(await api('GET', `/service-groups/${group.id}/services`))
 let svc = services[0]
-if (!svc) svc = await api('POST', '/services', { name: 'e2e-service', displayName: 'E2E Service', serviceTreeId: tree.id, orgId: org.id })
+if (!svc) svc = await api('POST', '/services', { name: 'e2e-service', key: 'e2e-service', serviceGroupId: group.id })
 
-// ---- component (owner auto-binds component roles on create) ----
+// ---- component (owner auto-binds component roles on create; org inherited from group) ----
 const comps = unwrapList(await api('GET', `/services/${svc.id}/components`))
 let comp = comps.find((c) => c.key === 'pr2-cmp')
 if (!comp) {
-  comp = await api('POST', '/components', {
-    orgId: org.id, serviceId: svc.id, serviceTreeId: tree.id, key: 'pr2-cmp', name: 'PR2 Component',
-  })
+  comp = await api('POST', '/components', { serviceId: svc.id, key: 'pr2-cmp', name: 'PR2 Component' })
 }
 
 // ---- environment (kubeconfig access, kubeCredRef required by exec) ----
@@ -79,9 +80,9 @@ else {
 
 FIX.seededAt = new Date().toISOString()
 FIX.org = { id: org.id, slug: org.slug, name: org.name }
-FIX.serviceTree = { id: tree.id }
+FIX.serviceGroup = { id: group.id, name: group.name }
 FIX.service = { id: svc.id }
 FIX.component = { id: comp.id, key: comp.key, name: comp.name }
 FIX.environment = { id: env.id, key: env.key, name: env.name }
 fs.writeFileSync(FIX_PATH, JSON.stringify(FIX, null, 2) + '\n')
-console.log(JSON.stringify({ org: FIX.org, serviceTree: FIX.serviceTree, service: FIX.service, component: FIX.component, environment: FIX.environment }, null, 2))
+console.log(JSON.stringify({ org: FIX.org, serviceGroup: FIX.serviceGroup, service: FIX.service, component: FIX.component, environment: FIX.environment }, null, 2))

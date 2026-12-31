@@ -105,6 +105,24 @@ export interface ComponentRoleBinding {
   grantedAt: string
 }
 
+// 服务群 / 服务两级管理员授权（shared/features/service-group.md §2.3 / §3.2）。
+// 一张表 `service_role_bindings` 承载两级：resourceType = service_group | service。
+// 主体 / 过期语义与 ComponentRoleBinding 完全一致；role 首版只有 admin。
+export type ServiceBindingResourceType = 'service_group' | 'service'
+
+export interface ServiceRoleBinding {
+  id: string
+  resourceType: ServiceBindingResourceType
+  resourceId: string
+  orgId?: string | null
+  subjectType: 'user' | 'group'
+  subjectId: string
+  role: string
+  grantedBy?: string
+  grantedAt: string
+  expiresAt?: string | null
+}
+
 // GET /permissions/actions 的一行：hub 校验器放行的一个动作 + 它所属 scope。
 export interface ActionVocabularyItem {
   action: string
@@ -198,6 +216,32 @@ export const permissionApi = {
         .post<Envelope<PlatformRoleBinding>>('/platform-role-bindings', payload)
         .then(unwrapEnvelope),
     remove: (id: string) => http.delete(`/platform-role-bindings/${id}`),
+  },
+
+  // 服务群 / 服务管理员授权（service-group.md §3.2）。写端点的守卫在 handler：
+  // 调用方须是该资源的管理员（组织管理员 → 服务群管理员 → 服务管理员），
+  // 否则回退平台级 iam:user:manage；都不满足即 403。
+  serviceRoleBindings: {
+    /** 列出某服务群 / 服务上的管理员授权。 */
+    list: (resourceType: ServiceBindingResourceType, resourceId: string) =>
+      http
+        .get<Envelope<ServiceRoleBinding[]>>(
+          `/${resourceType === 'service_group' ? 'service-groups' : 'services'}/${encodeURIComponent(resourceId)}/role-bindings`,
+        )
+        .then(unwrapEnvelope),
+    /** 授予管理员：body 只有主体 + 可选过期时间（角色固定 admin）。 */
+    create: (
+      resourceType: ServiceBindingResourceType,
+      resourceId: string,
+      payload: { subjectType: 'user' | 'group'; subjectId: string; expiresAt?: string | null },
+    ) =>
+      http
+        .post<Envelope<ServiceRoleBinding>>(
+          `/${resourceType === 'service_group' ? 'service-groups' : 'services'}/${encodeURIComponent(resourceId)}/role-bindings`,
+          payload,
+        )
+        .then(unwrapEnvelope),
+    remove: (id: string) => http.delete(`/service-role-bindings/${encodeURIComponent(id)}`),
   },
 
   // 权限申请审批流（permission_requests）：hub /permission-requests 的读写封装。

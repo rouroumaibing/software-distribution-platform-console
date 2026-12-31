@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // 服务树页（CONSOLE-UI-DESIGN.md §3.2 master-detail + §4.1 R-8 规模化）：
-// 页内树面板 + 右侧详情。层级：Org → Service → Component。
+// 页内树面板 + 右侧详情。层级：**服务群 → Service → Component**（服务树顶层是服务群，
+// 服务群经 orgId 归属组织——shared/features/service-group.md §0 / §6.1）。
 //
 // R-8 落地的四件事：
-//   1) **懒加载** —— 展开才请求：挂载时只拉组织（1 次），选中组织才拉它的服务
-//      （`GET /orgs/:id/services`，附 A N-9 的新端点），展开服务才拉组件
-//      （`GET /services/:id/components`）。改动前是"一次拉全树"：组织 1 次 +
-//      服务列表 1 次 + **每个服务各 1 次**组件列表。
+//   1) **懒加载** —— 展开才请求：挂载时只拉服务群（1 次），展开服务群才拉它的服务
+//      （`GET /service-groups/:id/services`），展开服务才拉组件（`GET /services/:id/components`）。
+//      改动前是"一次拉全树"：根 1 次 + 服务列表 1 次 + **每个服务各 1 次**组件列表。
 //   2) **服务端搜索** —— 输入即查 `GET /search`（附 A N-8），结果行带所属路径，
 //      **不需要展开树**。这是与"在已加载节点里 filter"的本质区别：后者搜不到
 //      还没展开的深层节点。
@@ -14,15 +14,27 @@
 //      见 utils/tree.ts，避免 CSS 与 JS 各写一个高度导致错位）。
 //   4) **独立滚动容器** —— 树面板自身滚动，页面不随树变长（§4.1）。
 //
-// 创建主干（「树 + 节点添加对话框」模式）：无组织 → 创建组织（自动 1:1 服务树）；
-// 选中组织 → 添加服务；选中服务 → 添加组件。
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// 创建主干（「树 + 节点添加对话框」模式）：无服务群 → 创建服务群（选所属组织）；
+// 选中服务群 → 添加服务；选中服务 → 添加组件。服务群下的资源都经服务群继承组织，
+// 创建服务 / 组件无需选组织（§2.6）。
+//
+// 管理员授权（§5.3 / §6.1）：服务群 / 服务详情卡显示管理员列表，可增删；
+// 「＋ 添加管理员 / 编辑 / 删除」入口只对有管理权的节点显示（utils/serviceGroup.canManageNode），
+// 服务端 403 兜底。
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Modal from '@/components/Modal.vue'
+import { useAuthStore } from '@/stores/auth'
 import { orgApi, type Org } from '@/api/org'
+import { serviceGroupApi, type ServiceGroupView } from '@/api/serviceGroup'
 import { catalogApi, type Service } from '@/api/catalog'
 import { componentApi, type Component } from '@/api/component'
 import { searchApi } from '@/api/search'
+import {
+  permissionApi,
+  type ServiceBindingResourceType,
+  type ServiceRoleBinding,
+} from '@/api/permission'
 import {
   SEARCH_DEBOUNCE_MS,
   SEARCH_KIND_LABEL,
@@ -42,12 +54,16 @@ import {
   type LazyState,
   type TreeRowLike,
 } from '@/utils/tree'
+import { canManageNode, expiryLabel, orgOptionsFor } from '@/utils/serviceGroup'
 import { readDeleteVerdict } from '@/utils/pipeline'
 import { apiErrorMessage } from '@/utils/httpError'
 import { showToast } from '@/utils/toast'
+import { formatExpiryISO, subjectLabel, validateSubjectInput, type SubjectType } from '@/utils/permission'
+import { useAdminDirectory } from '@/views/admin/useAdminDirectory'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
 /** 单层拉取上限。超过时行尾显示「已加载 N/M」——不静默截断。 */
 const PAGE = { page: 1, pageSize: 100 }
@@ -55,7 +71,7 @@ const PAGE = { page: 1, pageSize: 100 }
 interface TreeNode extends TreeRowLike {
   id: string
   name: string
-  kind: 'org' | 'service' | 'component'
+  kind: 'group' | 'service' | 'component'
   state: LazyState
   children: TreeNode[]
   /** 折叠后记住的已知子节点数：懒加载下"提前知道 N"的唯一合法来源。 */
@@ -63,16 +79,20 @@ interface TreeNode extends TreeRowLike {
   /** 服务端报告的**总**条数。大于 children.length 说明被 PAGE 上限截断。 */
   total?: number
   error?: string
+  group?: ServiceGroupView
   service?: Service
   component?: Component
 }
 
-const orgs = ref<Org[]>([])
-const orgId = ref('')
+const groups = ref<ServiceGroupView[]>([])
 const roots = ref<TreeNode[]>([])
 const loading = ref(false)
 const loadError = ref('')
 const selected = ref<TreeNode>()
+
+// 「＋ 创建服务群」的组织候选：平台管理员全量，其余只列本人管理的组织（§6.1）。
+const orgs = ref<Org[]>([])
+const orgOptions = computed(() => orgOptionsFor(auth.user ?? { roles: [], orgAdmins: [] }, orgs.value))
 
 // ---- 服务端搜索状态 ----
 const query = ref('')
@@ -86,22 +106,156 @@ const scrollTop = ref(0)
 const viewportHeight = ref(0)
 let resizeObserver: ResizeObserver | undefined
 
-// ---- 创建对话框状态 ----
-const orgDialog = ref(false)
-const orgCreating = ref(false)
-const orgForm = ref({ name: '', slug: '' })
+// ---- 创建 / 编辑对话框状态 ----
+const groupDialog = ref(false)
+const groupSaving = ref(false)
+/** editingGroup 非空 = 编辑态（名称 / 所属组织 / 描述都可改；改组织触发服务端级联 §3.5）。 */
+const editingGroup = ref<TreeNode>()
+const groupForm = reactive({ name: '', orgId: '', description: '' })
 
 const serviceDialog = ref(false)
 const serviceCreating = ref(false)
-const serviceForm = ref({ key: '', name: '', ownerTeam: '', description: '' })
-/** 懒取的服务树 id（只在点「＋ 添加服务」时请求，不进主路径）。 */
-const serviceTreeId = ref('')
+const serviceForm = reactive({ key: '', name: '', ownerTeam: '', description: '' })
 
 const compDialog = ref(false)
 const compCreating = ref(false)
-const compForm = ref({ key: '', name: '', repoUrl: '', defaultBranch: 'main', language: '', description: '' })
+const compForm = reactive({ key: '', name: '', repoUrl: '', defaultBranch: 'main', language: '', description: '' })
 
 const selectedId = computed(() => selected.value?.id ?? '')
+
+// ---------------------------------------------------------------------------
+// 管理员授权（服务群 / 服务两级，§2.3）
+// ---------------------------------------------------------------------------
+const { dirUsers, dirGroups, loadDirectory } = useAdminDirectory()
+const bindings = ref<ServiceRoleBinding[]>([])
+const bindingsLoading = ref(false)
+const adminDialog = ref(false)
+const adminSaving = ref(false)
+const adminForm = reactive({ subjectType: 'user' as SubjectType, subjectValue: '', expiresAt: '' })
+
+/** 当前节点对应的服务群 id（服务群 = 自己；服务 = 所属服务群）。 */
+const selectedGroupId = computed(() => {
+  const n = selected.value
+  if (!n) return undefined
+  if (n.kind === 'group') return n.id
+  return n.service?.serviceGroupId
+})
+
+/** 当前节点所属组织 slug（组织管理员按 slug 匹配 userinfo.orgAdmins）。 */
+const selectedOrgSlug = computed(() => {
+  const gid = selectedGroupId.value
+  const orgId = groups.value.find((g) => g.id === gid)?.orgId
+  return orgs.value.find((o) => o.id === orgId)?.slug
+})
+
+/** 服务节点所属服务群的显示名（详情卡「所属服务群」行）。 */
+const selectedGroupName = computed(() => {
+  const n = selected.value
+  if (!n) return ''
+  return groups.value.find((g) => g.id === selectedGroupId.value)?.name ?? ''
+})
+
+/** 是否显示「＋ 添加管理员 / 编辑 / 删除」等管理入口（纯显示判定，服务端兜底）。 */
+const canManageSelected = computed(() => {
+  const n = selected.value
+  if (!n || n.kind === 'component') return false
+  return canManageNode({
+    viewer: auth.user ?? { roles: [], orgAdmins: [] },
+    subject: auth.user?.subject ?? '',
+    groups: auth.user?.groups ?? [],
+    kind: n.kind,
+    orgSlug: selectedOrgSlug.value,
+    groupId: selectedGroupId.value,
+    serviceId: n.kind === 'service' ? n.id : undefined,
+    bindings: bindings.value,
+  })
+})
+
+/** 管理员候选 = 目录（用户 / 组）∪ 已授权主体；目录不可用时退化为手输。 */
+const adminSubjectOptions = computed(() => {
+  const merged = new Map<string, { subjectId: string; label: string }>()
+  if (adminForm.subjectType === 'user') {
+    for (const u of dirUsers.value) merged.set(u.id, { subjectId: u.id, label: u.username })
+  } else {
+    for (const g of dirGroups.value) merged.set(g.path, { subjectId: g.path, label: g.path })
+  }
+  for (const b of bindings.value) {
+    if (b.subjectType !== adminForm.subjectType) continue
+    if (!merged.has(b.subjectId)) merged.set(b.subjectId, { subjectId: b.subjectId, label: subjectLabel(b) })
+  }
+  return [...merged.values()]
+})
+
+/**
+ * 节点的管理员授权列表。服务节点同时带所属服务群的授权：服务群管理员对该群下
+ * 的服务有管理权（hub IsParentAdmin 同口径），前端显示判定需要看到这些行。
+ */
+async function loadBindingsFor(n: { kind: 'group' | 'service'; id: string }): Promise<ServiceRoleBinding[]> {
+  const own = await permissionApi.serviceRoleBindings.list(n.kind === 'group' ? 'service_group' : 'service', n.id)
+  if (n.kind === 'group') return own
+  const gid = selectedGroupId.value
+  if (!gid) return own
+  const inherited = await permissionApi.serviceRoleBindings.list('service_group', gid)
+  return [...own, ...inherited]
+}
+
+async function loadBindings() {
+  const n = selected.value
+  bindings.value = []
+  if (!n || n.kind === 'component') return
+  bindingsLoading.value = true
+  try {
+    bindings.value = await loadBindingsFor(n as { kind: 'group' | 'service'; id: string })
+  } catch (e) {
+    // 读失败 ≠ 没有管理员：提示但不伪装成空列表（否则用户会以为没人管）。
+    showToast('管理员列表加载失败：' + apiErrorMessage(e), 'error')
+  } finally {
+    bindingsLoading.value = false
+  }
+}
+
+function openAdminDialog() {
+  adminForm.subjectType = 'user'
+  adminForm.subjectValue = ''
+  adminForm.expiresAt = ''
+  adminDialog.value = true
+}
+
+async function addAdmin() {
+  const n = selected.value
+  if (!n || n.kind === 'component') return
+  const invalid = validateSubjectInput(adminForm.subjectType, adminForm.subjectValue)
+  if (invalid) {
+    showToast(invalid, 'error')
+    return
+  }
+  adminSaving.value = true
+  try {
+    const type: ServiceBindingResourceType = n.kind === 'group' ? 'service_group' : 'service'
+    await permissionApi.serviceRoleBindings.create(type, n.id, {
+      subjectType: adminForm.subjectType,
+      subjectId: adminForm.subjectValue.trim(),
+      expiresAt: formatExpiryISO(adminForm.expiresAt),
+    })
+    showToast('已添加管理员', 'info')
+    adminDialog.value = false
+    await loadBindings()
+  } catch (e) {
+    showToast('添加失败：' + apiErrorMessage(e), 'error')
+  } finally {
+    adminSaving.value = false
+  }
+}
+
+async function removeAdmin(b: ServiceRoleBinding) {
+  try {
+    await permissionApi.serviceRoleBindings.remove(b.id)
+    showToast('已移除管理员', 'info')
+    await loadBindings()
+  } catch (e) {
+    showToast('移除失败：' + apiErrorMessage(e), 'error')
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 树渲染：扁平化 → 虚拟窗口
@@ -124,17 +278,14 @@ function toServiceNode(s: Service): TreeNode {
   return { id: s.id, name: s.name, kind: 'service', state: 'collapsed', children: [], service: s }
 }
 
-/** 只拉组织。**不**顺带拉服务/组件 —— 那是展开时才做的事。 */
-async function loadOrgs() {
-  const p = await orgApi.list({ page: 1, pageSize: 100 })
-  orgs.value = p.items
-  roots.value = orgs.value.map((o) => ({
-    id: o.id,
-    name: o.name,
-    kind: 'org' as const,
-    state: 'collapsed' as const,
-    children: [] as TreeNode[],
-  }))
+function toGroupNode(g: ServiceGroupView): TreeNode {
+  return { id: g.id, name: g.name, kind: 'group', state: 'collapsed', children: [], group: g }
+}
+
+/** 只拉服务群。**不**顺带拉服务/组件 —— 那是展开时才做的事。 */
+async function loadGroups() {
+  groups.value = await serviceGroupApi.list()
+  roots.value = groups.value.map(toGroupNode)
 }
 
 /** 展开一个节点（load / retry / collapse 的规则由 utils/tree.expandAction 定）。 */
@@ -153,8 +304,8 @@ async function toggleNode(node: TreeNode) {
   node.state = 'loading'
   node.error = undefined
   try {
-    if (node.kind === 'org') {
-      const page = await catalogApi.list({ ...PAGE, orgId: node.id })
+    if (node.kind === 'group') {
+      const page = await catalogApi.list({ ...PAGE, serviceGroupId: node.id })
       node.children = page.items.map(toServiceNode)
       node.total = page.total
     } else {
@@ -183,8 +334,7 @@ async function toggleNode(node: TreeNode) {
  */
 function selectRow(node: TreeNode) {
   selected.value = node
-  // 组织下拉移除后，点选组织节点即「当前组织」——「＋ 添加服务」依赖 orgId。
-  if (node.kind === 'org') orgId.value = node.id
+  void loadBindings()
   scrollRowIntoView(node)
 }
 
@@ -317,13 +467,13 @@ function openHit(hit: SearchHit) {
   query.value = ''
   resetSearch()
   const sameNode = route.query.node === to.query?.node
-  const sameOrg = (route.query.org ?? '') === (to.query?.org ?? '')
-  if (route.path === to.path && sameNode && sameOrg) void locateFromRoute()
+  const sameGroup = (route.query.group ?? '') === (to.query?.group ?? '')
+  if (route.path === to.path && sameNode && sameGroup) void locateFromRoute()
   else void router.push(to)
 }
 
 // ---------------------------------------------------------------------------
-// 深链定位 ?node=<serviceId>&org=<orgName>
+// 深链定位 ?node=<serviceId>&group=<groupName>
 // ---------------------------------------------------------------------------
 /** 只在**已加载**的分支里深度优先找（懒加载下"没展开"就等于"还不知道"）。 */
 function findNode(nodes: TreeNode[], id: string): TreeNode | undefined {
@@ -335,7 +485,7 @@ function findNode(nodes: TreeNode[], id: string): TreeNode | undefined {
   return undefined
 }
 
-function orgNodeById(id: string): TreeNode | undefined {
+function groupNodeById(id: string): TreeNode | undefined {
   return roots.value.find((n) => n.id === id)
 }
 
@@ -347,14 +497,13 @@ function orgNodeById(id: string): TreeNode | undefined {
  *
  * 三级策略（快 → 慢）：
  *   ① 已加载的树里直接找 —— 页内点击命中时零请求；
- *   ② 组织名提示（`?org=`）→ 直接切到那个组织再找 —— 通常 1 次请求；
- *   ③ 兜底逐个组织扫描 —— M1 组织数少可接受；组织变多时应改为"按 service id
- *      反查所属组织"的服务端端点（已登记为后端缺口）。
+ *   ② 服务群名提示（`?group=`）→ 直接切到那个服务群再找 —— 1 次请求；
+ *   ③ 兜底逐个服务群扫描 —— 服务群数量少时可接受。
  */
 async function locateFromRoute() {
   const id = typeof route.query.node === 'string' ? route.query.node : ''
   if (!id) return
-  const orgHint = typeof route.query.org === 'string' ? route.query.org : ''
+  const groupHint = typeof route.query.group === 'string' ? route.query.group : ''
 
   const current = findNode(roots.value, id)
   if (current) {
@@ -362,10 +511,12 @@ async function locateFromRoute() {
     return
   }
 
-  const hinted = orgHint ? orgs.value.find((o) => o.name === orgHint) : undefined
-  const ordered = hinted ? [hinted, ...orgs.value.filter((o) => o.id !== hinted.id)] : orgs.value
-  for (const o of ordered) {
-    const node = orgNodeById(o.id)
+  const hinted = groupHint ? groups.value.find((g) => g.name === groupHint) : undefined
+  const ordered = hinted
+    ? [hinted, ...groups.value.filter((g) => g.id !== hinted.id)]
+    : groups.value
+  for (const g of ordered) {
+    const node = groupNodeById(g.id)
     if (!node) continue
     const wasExpanded = node.state === 'expanded'
     if (!wasExpanded) await toggleNode(node)
@@ -374,7 +525,7 @@ async function locateFromRoute() {
       selectRow(hit)
       return
     }
-    // 扫过但不是目标的组织折回去：一次定位不该留下"所有组织都展开了"的副作用。
+    // 扫过但不是目标的服务群折回去：一次定位不该留下"所有服务群都展开了"的副作用。
     if (!wasExpanded) node.state = 'collapsed'
   }
 }
@@ -406,15 +557,18 @@ async function boot() {
   loading.value = true
   loadError.value = ''
   try {
-    await loadOrgs()
-    if (orgs.value.length > 0) {
-      const first = orgs.value[0]
-      orgId.value = first.id
-      // 自动展开选中的组织：1 次请求，换来"打开页面就能看见服务"。
-      const node = orgNodeById(first.id)
+    // 组织列表只给「创建 / 编辑服务群」的所属组织下拉用；拉不到不影响树本身。
+    orgApi.list({ page: 1, pageSize: 200 }).then((p) => { orgs.value = p.items }).catch(() => { orgs.value = [] })
+    void loadDirectory()
+    await loadGroups()
+    if (groups.value.length > 0) {
+      const first = groups.value[0]
+      // 自动展开第一个服务群：1 次请求，换来"打开页面就能看见服务"。
+      const node = groupNodeById(first.id)
       if (node) {
         selected.value = node
         await toggleNode(node)
+        void loadBindings()
       }
     }
   } catch (e: any) {
@@ -439,68 +593,100 @@ async function measureViewport() {
   }
 }
 
-async function switchOrg(id: string) {
-  if (!id || id === orgId.value) return
-  orgId.value = id
-  const node = orgNodeById(id)
-  if (!node) return
-  if (node.state !== 'expanded') await toggleNode(node)
-  selectRow(node)
+// ---------------------------------------------------------------------------
+// 服务群创建 / 编辑
+// ---------------------------------------------------------------------------
+function openCreateGroup() {
+  editingGroup.value = undefined
+  groupForm.name = ''
+  groupForm.orgId = orgOptions.value[0]?.id ?? ''
+  groupForm.description = ''
+  groupDialog.value = true
 }
 
-// ---------------------------------------------------------------------------
-// 创建流程
-// ---------------------------------------------------------------------------
-async function createOrg() {
-  if (!orgForm.value.name.trim() || !orgForm.value.slug.trim()) {
-    showToast('组织名称与标识（slug）均必填', 'error')
+function openEditGroup(node: TreeNode) {
+  if (!node.group) return
+  editingGroup.value = node
+  groupForm.name = node.group.name
+  groupForm.orgId = node.group.orgId
+  groupForm.description = node.group.description ?? ''
+  groupDialog.value = true
+}
+
+async function saveGroup() {
+  const name = groupForm.name.trim()
+  if (!name || !groupForm.orgId) {
+    showToast('服务群名称与所属组织必填', 'error')
     return
   }
-  orgCreating.value = true
+  groupSaving.value = true
   try {
-    const org = await orgApi.create({ name: orgForm.value.name.trim(), slug: orgForm.value.slug.trim() })
-    showToast(`组织「${org.name}」已创建（服务树自动生成）`, 'info')
-    orgDialog.value = false
-    await loadOrgs()
-    orgId.value = ''
-    await switchOrg(org.id)
+    if (editingGroup.value?.group) {
+      // 部分更新：只传改动的字段（改 orgId 时 hub 同事务级联冗余 org_id，§3.5）。
+      const cur = editingGroup.value.group
+      const body: { name?: string; orgId?: string; description?: string } = {}
+      if (name !== cur.name) body.name = name
+      if (groupForm.orgId !== cur.orgId) body.orgId = groupForm.orgId
+      const desc = groupForm.description.trim()
+      if (desc !== (cur.description ?? '')) body.description = desc
+      if (Object.keys(body).length === 0) {
+        groupDialog.value = false
+        return
+      }
+      await serviceGroupApi.update(cur.id, body)
+      showToast(`服务群「${name}」已更新`, 'info')
+      groupDialog.value = false
+      await loadGroups()
+      const node = findNode(roots.value, cur.id)
+      if (node) selectRow(node)
+    } else {
+      const g = await serviceGroupApi.create({
+        name,
+        orgId: groupForm.orgId,
+        description: groupForm.description.trim() || undefined,
+      })
+      showToast(`服务群「${g.name}」已创建`, 'info')
+      groupDialog.value = false
+      await loadGroups()
+      const node = findNode(roots.value, g.id)
+      if (node) selectRow(node)
+    }
   } catch (e: any) {
-    showToast('创建失败：' + apiErrorMessage(e), 'error')
+    showToast('保存失败：' + apiErrorMessage(e), 'error')
   } finally {
-    orgCreating.value = false
+    groupSaving.value = false
   }
 }
 
-/** 「＋ 添加服务」需要 serviceTreeId，就地懒取（不进主路径）。 */
-async function openServiceDialog() {
-  if (!orgId.value) return
-  try {
-    const tree = await orgApi.getServiceTree(orgId.value)
-    serviceTreeId.value = tree.id
-    serviceDialog.value = true
-  } catch (e: any) {
-    showToast('无法获取服务树：' + apiErrorMessage(e), 'error')
-  }
+// ---------------------------------------------------------------------------
+// 服务 / 组件创建
+// ---------------------------------------------------------------------------
+function openServiceDialog() {
+  if (selected.value?.kind !== 'group') return
+  serviceDialog.value = true
 }
 
 async function createService() {
-  if (!serviceTreeId.value) return
-  if (!serviceForm.value.key.trim() || !serviceForm.value.name.trim()) {
+  const group = selected.value?.group
+  if (!group) return
+  if (!serviceForm.key.trim() || !serviceForm.name.trim()) {
     showToast('服务 Key 与名称必填', 'error')
     return
   }
   serviceCreating.value = true
   try {
+    // 服务经服务群继承组织，创建时无需选组织（§2.6）。
     const s = await catalogApi.create({
-      serviceTreeId: serviceTreeId.value,
-      key: serviceForm.value.key.trim(),
-      name: serviceForm.value.name.trim(),
-      ownerTeam: serviceForm.value.ownerTeam.trim() || undefined,
-      description: serviceForm.value.description.trim() || undefined,
+      serviceGroupId: group.id,
+      key: serviceForm.key.trim(),
+      name: serviceForm.name.trim(),
+      ownerTeam: serviceForm.ownerTeam.trim() || undefined,
+      description: serviceForm.description.trim() || undefined,
     })
     showToast(`服务「${s.name}」已创建`, 'info')
     serviceDialog.value = false
-    await reloadOrgServices(orgId.value)
+    serviceForm.key = serviceForm.name = serviceForm.ownerTeam = serviceForm.description = ''
+    await reloadGroupServices(group.id)
     const node = findNode(roots.value, s.id)
     if (node) selectRow(node)
   } catch (e: any) {
@@ -513,7 +699,7 @@ async function createService() {
 async function createComponent() {
   const svc = selected.value?.service
   if (!svc) return
-  if (!compForm.value.key.trim() || !compForm.value.name.trim() || !compForm.value.repoUrl.trim()) {
+  if (!compForm.key.trim() || !compForm.name.trim() || !compForm.repoUrl.trim()) {
     showToast('组件 Key、名称与仓库地址必填', 'error')
     return
   }
@@ -521,12 +707,12 @@ async function createComponent() {
   try {
     const c = await componentApi.create({
       serviceId: svc.id,
-      key: compForm.value.key.trim(),
-      name: compForm.value.name.trim(),
-      repoUrl: compForm.value.repoUrl.trim(),
-      defaultBranch: compForm.value.defaultBranch.trim() || 'main',
-      language: compForm.value.language.trim() || undefined,
-      description: compForm.value.description.trim() || undefined,
+      key: compForm.key.trim(),
+      name: compForm.name.trim(),
+      repoUrl: compForm.repoUrl.trim(),
+      defaultBranch: compForm.defaultBranch.trim() || 'main',
+      language: compForm.language.trim() || undefined,
+      description: compForm.description.trim() || undefined,
     })
     showToast(`组件「${c.name}」已创建`, 'info')
     compDialog.value = false
@@ -545,9 +731,9 @@ async function createComponent() {
   }
 }
 
-/** 强制重取某组织的服务列表（创建后刷新，绕过"已展开就跳过"的懒加载短路）。 */
-async function reloadOrgServices(id: string) {
-  const node = orgNodeById(id)
+/** 强制重取某服务群的服务列表（创建后刷新，绕过"已展开就跳过"的懒加载短路）。 */
+async function reloadGroupServices(groupId: string) {
+  const node = groupNodeById(groupId)
   if (!node) return
   node.state = 'collapsed'
   await toggleNode(node)
@@ -559,8 +745,8 @@ function goComponent(c: Component) {
 
 // ---------------------------------------------------------------------------
 // 删除流程（STATUS §2 #13：服务树删除入口 UI）
-// 后端契约（DELETE-CONTRACT §1.3）：活跃运行存在 → 409 + {reasons}，
-// 其余一律级联软删。前端只负责「确认 + 展示拒绝原因」，不自行判定能否删。
+// 服务群删除契约（service-group.md §2.2）：下仍有服务 → 409 + {reasons}，不级联；
+// 服务 / 组件沿用 DELETE-CONTRACT §1.3。前端只负责「确认 + 展示拒绝原因」。
 // ---------------------------------------------------------------------------
 const deleteTarget = ref<TreeNode>()
 const deleteBusy = ref(false)
@@ -574,18 +760,18 @@ function openDelete(node: TreeNode) {
 
 /** 从内存树里移除一个节点（成功删除后调用，避免再打一次全量刷新）。 */
 function removeNodeFromTree(node: TreeNode) {
-  if (node.kind === 'org') {
+  if (node.kind === 'group') {
     roots.value = roots.value.filter((n) => n.id !== node.id)
     return
   }
   if (node.kind === 'service') {
-    const parent = roots.value.find((o) => o.children.some((c) => c.id === node.id))
+    const parent = roots.value.find((g) => g.children.some((c) => c.id === node.id))
     if (parent) parent.children = parent.children.filter((c) => c.id !== node.id)
     return
   }
   // component：找到它所属的服务节点，从 children 里摘掉。
-  for (const o of roots.value) {
-    for (const s of o.children) {
+  for (const g of roots.value) {
+    for (const s of g.children) {
       if (s.children.some((c) => c.id === node.id)) {
         s.children = s.children.filter((c) => c.id !== node.id)
         return
@@ -600,7 +786,7 @@ async function confirmDelete() {
   deleteBusy.value = true
   deleteBlockedReasons.value = []
   try {
-    if (node.kind === 'org') await orgApi.remove(node.id)
+    if (node.kind === 'group') await serviceGroupApi.remove(node.id)
     else if (node.kind === 'service') await catalogApi.remove(node.id)
     else await componentApi.remove(node.id)
 
@@ -610,12 +796,10 @@ async function confirmDelete() {
     deleteTarget.value = undefined
   } catch (e: any) {
     // 删除判定只走 readDeleteVerdict 这一份（§7.4「唯一的判定点」）：
-    // 409 或任何带结构化 reasons 的响应都算阻塞，与 readDeleteVerdict 的防御口径一致，
-    // 不再各自只认 status===409（#18）。
+    // 409 或任何带结构化 reasons 的响应都算阻塞，与 readDeleteVerdict 的防御口径一致。
     const verdict = readDeleteVerdict(e?.response?.status, e?.response?.data)
     if (verdict.blocked) {
-      // 活跃运行等硬规则拒绝：把 reasons 留在确认框里，让用户看清为什么不能删，
-      // 不自动关弹窗（关了就看不到原因了）。
+      // 服务群下仍有服务等硬规则拒绝：把 reasons 留在确认框里，让用户看清为什么不能删。
       deleteBlockedReasons.value = verdict.reasons.length ? verdict.reasons : [verdict.message]
     } else {
       showToast('删除失败：' + apiErrorMessage(e), 'error')
@@ -627,15 +811,20 @@ async function confirmDelete() {
 }
 
 function kindLabel(kind: TreeNode['kind']): string {
-  return kind === 'org' ? '组织' : kind === 'service' ? '服务' : '组件'
+  return kind === 'group' ? '服务群' : kind === 'service' ? '服务' : '组件'
 }
 
-/** 删除确认框是否展示（org 删除走平台守卫，前端无需感知，照常调 remove）。 */
 const showDeleteConfirm = computed(() => deleteTarget.value !== undefined)
 
 // ---------------------------------------------------------------------------
 // 展示辅助
 // ---------------------------------------------------------------------------
+/** 行标签：服务群显示「名称 · 组织名」，与原型的 `label · org` 一致（§6.3）。 */
+function rowLabel(node: TreeNode): string {
+  if (node.kind === 'group' && node.group?.orgName) return `${node.name} · ${node.group.orgName}`
+  return node.name
+}
+
 /** 行首标记：展开态 ▾ / 折叠态 ▸ / 加载中 ⋯ / 失败 ⚠ / 叶子 ◦。 */
 function marker(node: TreeNode): string {
   if (node.kind === 'component') return '◦'
@@ -670,17 +859,17 @@ function rowHint(node: TreeNode): string {
     <div class="page-head">
       <div class="crumb"><b>服务树</b></div>
       <div class="toolbar" style="margin-top: 0">
-        <button v-if="orgs.length > 0" class="btn btn-pearl btn-sm" @click="orgDialog = true">＋ 创建组织</button>
+        <button class="btn btn-pearl btn-sm" @click="openCreateGroup">＋ 创建服务群</button>
       </div>
     </div>
 
-    <!-- 加载中先别画"还没有组织"：否则用户可能在数据到达前就点「创建第一个组织」，
-         随后撞上 slug 唯一冲突。 -->
-    <div v-if="loading && orgs.length === 0" class="card empty" style="padding: 48px 0">加载中…</div>
+    <!-- 加载中先别画"还没有服务群"：否则用户可能在数据到达前就点「创建第一个服务群」，
+         随后撞上同组织重名冲突。 -->
+    <div v-if="loading && groups.length === 0" class="card empty" style="padding: 48px 0">加载中…</div>
 
-    <div v-else-if="orgs.length === 0" class="card empty" style="padding: 48px 0">
-      <p style="margin-bottom: 16px">还没有组织。组织是服务树的根，创建后会自动生成 1:1 的服务树。</p>
-      <button class="btn btn-primary" @click="orgDialog = true">＋ 创建第一个组织</button>
+    <div v-else-if="groups.length === 0" class="card empty" style="padding: 48px 0">
+      <p style="margin-bottom: 16px">还没有服务群。服务群是服务树的根，创建时选择所属组织。</p>
+      <button class="btn btn-primary" @click="openCreateGroup">＋ 创建第一个服务群</button>
     </div>
 
     <div v-else class="md">
@@ -721,7 +910,7 @@ function rowHint(node: TreeNode): string {
               @dblclick="activate(row.node)"
             >
               <span role="button" tabindex="0" class="marker" @click.stop="onMarker(row.node)" @keydown.enter.stop="onMarker(row.node)">{{ marker(row.node) }}</span>
-              <span class="tname">{{ row.node.name }}</span>
+              <span class="tname">{{ rowLabel(row.node) }}</span>
               <span v-if="rowHint(row.node)" class="hint" :class="{ err: row.node.state === 'error' }">
                 {{ rowHint(row.node) }}
               </span>
@@ -734,33 +923,70 @@ function rowHint(node: TreeNode): string {
       <div class="card detail-panel">
         <template v-if="selected">
           <h3 style="font-size: 17px; margin-bottom: 12px">{{ selected.name }} 详情</h3>
-          <template v-if="selected.kind === 'org'">
+          <template v-if="selected.kind === 'group' && selected.group">
             <div class="kv-list">
-              <div class="row"><span>类型</span><span>组织（服务树根）</span></div>
+              <div class="row"><span>类型</span><span>服务群（服务树根）</span></div>
+              <div class="row"><span>所属组织</span><span>{{ selected.group.orgName || '—' }}</span></div>
               <div class="row"><span>ID</span><span class="mono">{{ selected.id }}</span></div>
               <div class="row">
                 <span>服务数</span>
                 <span>{{ selected.state === 'expanded' ? selected.children.length : '展开后可见' }}</span>
               </div>
             </div>
+
+            <!-- 管理员（§6.1）：服务群级授权 -->
+            <h4 class="section-title">管理员</h4>
+            <div v-if="bindingsLoading" class="sub">加载中…</div>
+            <table v-else-if="bindings.length > 0" class="table">
+              <thead><tr><th>类型</th><th>主体</th><th>有效期</th><th></th></tr></thead>
+              <tbody>
+                <tr v-for="b in bindings" :key="b.id">
+                  <td>{{ b.subjectType === 'group' ? '用户组' : '用户' }}</td>
+                  <td class="mono" :title="subjectLabel(b)">{{ subjectLabel(b) }}</td>
+                  <td>{{ expiryLabel(b) }}</td>
+                  <td><a v-if="canManageSelected" href="#" style="color: var(--failed-fg)" @click.prevent="removeAdmin(b)">移除</a></td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-else class="sub">暂无管理员（组织管理员默认可管理）</div>
+
             <div class="toolbar">
+              <button v-if="canManageSelected" class="btn btn-pearl btn-sm" @click="openAdminDialog">＋ 添加管理员</button>
               <button class="btn btn-primary btn-sm" @click="openServiceDialog">＋ 添加服务</button>
-              <button class="btn btn-danger btn-sm" @click="openDelete(selected)">🗑 删除组织</button>
+              <button v-if="canManageSelected" class="btn btn-pearl btn-sm" @click="openEditGroup(selected)">编辑</button>
+              <button v-if="canManageSelected" class="btn btn-danger btn-sm" @click="openDelete(selected)">🗑 删除服务群</button>
             </div>
           </template>
           <template v-else-if="selected.kind === 'service' && selected.service">
             <div class="kv-list">
               <div class="row"><span>Key</span><span class="mono">{{ selected.service.key }}</span></div>
+              <div class="row"><span>所属服务群</span><span>{{ selectedGroupName || '—' }}</span></div>
               <div class="row"><span>负责人团队</span><span>{{ selected.service.ownerTeam || '—' }}</span></div>
               <div class="row"><span>描述</span><span>{{ selected.service.description || '—' }}</span></div>
               <div class="row">
                 <span>组件数</span>
-                <span>{{ selected.state === 'expanded' ? selected.children.length : '展开后可见' }}</span>
-              </div>
+                <span>{{ selected.state === 'expanded' ? selected.children.length : '展开后可见' }}</span></div>
             </div>
+
+            <h4 class="section-title">管理员</h4>
+            <div v-if="bindingsLoading" class="sub">加载中…</div>
+            <table v-else-if="bindings.length > 0" class="table">
+              <thead><tr><th>类型</th><th>主体</th><th>有效期</th><th></th></tr></thead>
+              <tbody>
+                <tr v-for="b in bindings" :key="b.id">
+                  <td>{{ b.subjectType === 'group' ? '用户组' : '用户' }}</td>
+                  <td class="mono" :title="subjectLabel(b)">{{ subjectLabel(b) }}</td>
+                  <td>{{ expiryLabel(b) }}</td>
+                  <td><a v-if="canManageSelected" href="#" style="color: var(--failed-fg)" @click.prevent="removeAdmin(b)">移除</a></td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-else class="sub">暂无管理员（所属服务群 / 组织管理员默认可管理）</div>
+
             <div class="toolbar">
+              <button v-if="canManageSelected" class="btn btn-pearl btn-sm" @click="openAdminDialog">＋ 添加管理员</button>
               <button class="btn btn-primary btn-sm" @click="compDialog = true">＋ 添加组件</button>
-              <button class="btn btn-danger btn-sm" @click="openDelete(selected)">🗑 删除服务</button>
+              <button v-if="canManageSelected" class="btn btn-danger btn-sm" @click="openDelete(selected)">🗑 删除服务</button>
             </div>
           </template>
           <template v-else-if="selected.kind === 'component' && selected.component">
@@ -779,27 +1005,82 @@ function rowHint(node: TreeNode): string {
       </div>
     </div>
 
-    <!-- 创建组织 -->
-    <Modal :open="orgDialog" title="创建组织" @close="orgDialog = false">
+    <!-- 创建 / 编辑服务群 -->
+    <Modal :open="groupDialog" :title="editingGroup ? '编辑服务群' : '创建服务群'" @close="groupDialog = false">
       <div class="field">
-        <label>组织名称 *</label>
-        <input v-model="orgForm.name" class="input" placeholder="如：平台工程部" maxlength="128" />
+        <label>服务群名称 *</label>
+        <input v-model="groupForm.name" class="input" placeholder="如：交易服务群" maxlength="128" />
       </div>
       <div class="field">
-        <label>标识 slug *</label>
-        <input v-model="orgForm.slug" class="input" placeholder="小写字母/数字/连字符，如 platform-eng" maxlength="64" />
+        <label>所属组织 *</label>
+        <select v-model="groupForm.orgId" class="select">
+          <option v-if="orgOptions.length === 0" value="">（没有可选组织）</option>
+          <option v-for="o in orgOptions" :key="o.id" :value="o.id">{{ o.name }}{{ o.slug ? `（${o.slug}）` : '' }}</option>
+        </select>
+        <p class="hint">
+          服务群下的服务 / 组件 / 流水线都经服务群归属该组织；更换组织时历史运行与授权的冗余组织字段会一并级联更新。
+        </p>
+        <p v-if="orgOptions.length === 0" class="hint" style="color: var(--failed-fg)">
+          你不是任何组织的管理员。请先在「平台管理 → 用户与权限 → 组织管理」创建组织，或联系平台管理员。
+        </p>
       </div>
-      <div class="hint">创建组织后会自动生成同名服务树（default）。</div>
+      <div class="field">
+        <label>描述</label>
+        <input v-model="groupForm.description" class="input" placeholder="可选" maxlength="512" />
+      </div>
       <template #foot>
-        <button class="btn btn-pearl" @click="orgDialog = false">取消</button>
-        <button class="btn btn-primary" :disabled="orgCreating" @click="createOrg">
-          {{ orgCreating ? '创建中…' : '创建' }}
+        <button class="btn btn-pearl" @click="groupDialog = false">取消</button>
+        <button class="btn btn-primary" :disabled="groupSaving || orgOptions.length === 0" @click="saveGroup">
+          {{ groupSaving ? '保存中…' : '保存' }}
+        </button>
+      </template>
+    </Modal>
+
+    <!-- 添加管理员（服务群 / 服务两级共用；角色固定管理员） -->
+    <Modal :open="adminDialog" title="添加管理员" @close="adminDialog = false">
+      <div class="field">
+        <label>主体类型</label>
+        <div class="seg">
+          <label :class="{ active: adminForm.subjectType === 'user' }">
+            <input type="radio" value="user" v-model="adminForm.subjectType" /> 用户
+          </label>
+          <label :class="{ active: adminForm.subjectType === 'group' }">
+            <input type="radio" value="group" v-model="adminForm.subjectType" /> 用户组
+          </label>
+        </div>
+      </div>
+      <div class="field">
+        <label>{{ adminForm.subjectType === 'user' ? '用户 ID' : '用户组路径' }}</label>
+        <input
+          v-model="adminForm.subjectValue"
+          class="input"
+          type="text"
+          list="service-admin-subjects"
+          :placeholder="adminForm.subjectType === 'user' ? '填用户 ID（不是用户名）' : '带前导斜杠，如 /admin'"
+        />
+        <datalist id="service-admin-subjects">
+          <option v-for="s in adminSubjectOptions" :key="s.subjectId" :value="s.subjectId">{{ s.label }}</option>
+        </datalist>
+        <p class="hint">{{ adminForm.subjectType === 'user' ? '可从候选选择，也可直接粘贴用户 ID。' : '组路径必须带前导斜杠（如 /admin）。' }}</p>
+      </div>
+      <div class="field">
+        <label>有效期（可选）</label>
+        <input v-model="adminForm.expiresAt" class="input" type="datetime-local" />
+        <p class="hint">留空 = 永久。角色固定为管理员：可管理本节点及其下资源、增删管理员。</p>
+      </div>
+      <template #foot>
+        <button class="btn btn-pearl" @click="adminDialog = false">取消</button>
+        <button class="btn btn-primary" :disabled="adminSaving" @click="addAdmin">
+          {{ adminSaving ? '保存中…' : '保存' }}
         </button>
       </template>
     </Modal>
 
     <!-- 添加服务 -->
     <Modal :open="serviceDialog" title="添加服务" @close="serviceDialog = false">
+      <div class="sub" style="margin-bottom: 10px">
+        所属服务群：<b>{{ selected?.group?.name }}</b>（继承其组织，无需再选）
+      </div>
       <div class="field">
         <label>Key *</label>
         <input v-model="serviceForm.key" class="input" placeholder="英文标识，如 user-center" maxlength="64" />
@@ -864,8 +1145,11 @@ function rowHint(node: TreeNode): string {
         确定要删除{{ deleteTarget ? kindLabel(deleteTarget.kind) : '' }}
         「<b>{{ deleteTarget?.name }}</b>」吗？此操作不可恢复（资源走软删，保留审计轨迹）。
       </p>
-      <p v-if="deleteTarget?.kind !== 'component'" class="hint">
-        其下的服务 / 组件 / 配置将一并级联删除；存在活跃运行时会被后端拒绝（见下方原因）。
+      <p v-if="deleteTarget?.kind === 'group'" class="hint">
+        服务群下仍有服务时会被拒绝（见下方原因）；请先删除或迁出其下的服务。组织本身不受影响。
+      </p>
+      <p v-else-if="deleteTarget?.kind === 'service'" class="hint">
+        其下的组件 / 配置将一并级联删除；存在活跃运行时会被后端拒绝（见下方原因）。
       </p>
       <p v-else class="hint">
         组件下的环境、配置、制品将一并清理；存在活跃运行时会被后端拒绝（见下方原因）。
@@ -918,6 +1202,8 @@ function rowHint(node: TreeNode): string {
 }
 .hit-path { font-size: 11px; color: var(--sub); margin-top: 2px; }
 .detail-panel { min-height: 300px; }
+.section-title { font-size: 13px; color: var(--sub); margin: 14px 0 6px; font-weight: 600; }
+.detail-panel .table { font-size: 13px; }
 .btn-danger { background: var(--failed-fg); border-color: var(--failed-fg); color: #fff; }
 .btn-danger:hover { filter: brightness(0.94); }
 .btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -929,4 +1215,11 @@ function rowHint(node: TreeNode): string {
   padding: 9px 0; border-bottom: 1px solid var(--sub-hairline); font-size: 13px;
 }
 .kv-list .row span:first-child { color: var(--sub); }
+.field .hint { margin: 4px 0 0; font-size: 12px; color: var(--sub); }
+.seg { display: flex; gap: 8px; }
+.seg label {
+  border: 1px solid var(--sub-hairline); border-radius: 8px;
+  padding: 6px 14px; cursor: pointer; font-size: 13px;
+}
+.seg label.active { border-color: var(--action-blue); background: var(--action-blue-soft); color: var(--action-blue); }
 </style>

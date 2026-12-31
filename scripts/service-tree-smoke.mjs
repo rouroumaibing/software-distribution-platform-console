@@ -19,6 +19,7 @@ import {
   shouldVirtualize,
 } from '../src/utils/tree.ts'
 import { SEARCH_KIND_LABEL, hitFromDto, searchHitRoute } from '../src/utils/search.ts'
+import { canManageNode, expiryLabel, orgOptionsFor } from '../src/utils/serviceGroup.ts'
 
 let pass = 0
 const cases = []
@@ -73,19 +74,19 @@ check('折叠提示：计数未知不编数字，已知才显示「N 项」', ()
 
 check('只有 expanded 的节点才下钻（懒加载不被渲染层绕过）', () => {
   const tree = [
-    node('org1', 'expanded', [node('svc1', 'collapsed', [node('c1', 'expanded')])]),
-    node('org2', 'collapsed', [node('svc2', 'expanded')]),
+    node('grp1', 'expanded', [node('svc1', 'collapsed', [node('c1', 'expanded')])]),
+    node('grp2', 'collapsed', [node('svc2', 'expanded')]),
   ]
   const rows = flattenVisible(tree)
-  assert.deepEqual(rows.map((r) => r.node.id), ['org1', 'svc1', 'org2'], '折叠节点的子层必须不出现')
+  assert.deepEqual(rows.map((r) => r.node.id), ['grp1', 'svc1', 'grp2'], '折叠节点的子层必须不出现')
   assert.deepEqual(rows.map((r) => r.depth), [0, 1, 0])
   assert.deepEqual(rows.map((r) => r.index), [0, 1, 2], 'index 必须等于它在列表里的下标')
 })
 
 check('展开到三层时 depth 与 index 都对', () => {
-  const tree = [node('org', 'expanded', [node('svc', 'expanded', [node('c1', 'expanded'), node('c2', 'expanded')])])]
+  const tree = [node('grp', 'expanded', [node('svc', 'expanded', [node('c1', 'expanded'), node('c2', 'expanded')])])]
   const rows = flattenVisible(tree)
-  assert.deepEqual(rows.map((r) => `${r.node.id}@${r.depth}#${r.index}`), ['org@0#0', 'svc@1#1', 'c1@2#2', 'c2@2#3'])
+  assert.deepEqual(rows.map((r) => `${r.node.id}@${r.depth}#${r.index}`), ['grp@0#0', 'svc@1#1', 'c1@2#2', 'c2@2#3'])
 })
 
 check('空树 / 空 children 不产生幽灵行', () => {
@@ -215,13 +216,13 @@ check('ensureVisible：显式 rowHeight=0 不被当成缺省（?? 边界）', ()
 // 三、服务端搜索契约（附 A N-8 / N-9）
 // ===========================================================================
 
-check('searchHitRoute：Service 命中带 org 定位提示，组件/流水线照旧', () => {
+check('searchHitRoute：Service 命中带服务群定位提示，组件/流水线照旧', () => {
   assert.deepEqual(searchHitRoute({ kind: 'component', id: 'c1', name: '', path: '' }), { path: '/components/c1' })
   assert.deepEqual(searchHitRoute({ kind: 'pipeline', id: 'p1', name: '', path: '' }), { path: '/pipelines/p1' })
-  // org 是定位提示（省掉逐个组织扫描），不是权威数据；服务命中的 path 就是组织名。
-  assert.deepEqual(searchHitRoute({ kind: 'service', id: 's1', name: '', path: 'platform-eng' }), {
+  // group 是定位提示（省掉逐个服务群扫描），不是权威数据；服务命中的 path 就是服务群名。
+  assert.deepEqual(searchHitRoute({ kind: 'service', id: 's1', name: '', path: 'trading' }), {
     path: '/service-tree',
-    query: { node: 's1', org: 'platform-eng' },
+    query: { node: 's1', group: 'trading' },
   })
   // path 缺失时退化为只带 node（页面侧有兜底扫描）。
   assert.deepEqual(searchHitRoute({ kind: 'service', id: 's1', name: '', path: '' }), {
@@ -248,9 +249,9 @@ check('hitFromDto：type → kind 翻译；未知类型丢弃而不是导航到 
 // 四、页面侧静态断言（防"改回一次性拉全树"）
 // ===========================================================================
 
-check('服务树页走 N-9 的按组织列服务端点，且不再预拉组件', () => {
+check('服务树页按服务群列服务端点懒加载，且不再预拉组件', () => {
   const src = read('../src/views/ServiceTreeView.vue')
-  assert.ok(/catalogApi\.list\(\{[^}]*orgId:/.test(src), '应使用 GET /orgs/:id/services（附 A N-9）')
+  assert.ok(/catalogApi\.list\(\{[^}]*serviceGroupId:/.test(src), '应使用 GET /service-groups/:id/services')
   assert.ok(!src.includes('listByServiceTree'), '懒加载路径不该再走"先查树 id 再列服务"的两跳')
   // 回归指纹：检测 load() 是否退化为对每个服务各发一次组件列表。一旦回到该形态，
   // "展开才请求"就退化回"一次拉全树"，而这一点在浏览器里看不出来。
@@ -313,6 +314,57 @@ check('搜索类型标签与后端模型取值一致（service/component/pipelin
 })
 
 // ===========================================================================
+// 三·五、服务群页纯逻辑（utils/serviceGroup.ts，service-group.md §5.3 / §6.1）
+// ===========================================================================
+
+const ORGS = [
+  { id: 'o1', name: 'Core Platform', slug: 'core' },
+  { id: 'o2', name: '数据平台', slug: 'data' },
+]
+
+check('所属组织候选：平台管理员全量，其余只列本人管理的组织（按 slug 匹配）', () => {
+  assert.deepEqual(orgOptionsFor({ roles: ['admin'], orgAdmins: [] }, ORGS).map((o) => o.id), ['o1', 'o2'])
+  assert.deepEqual(orgOptionsFor({ roles: [], orgAdmins: ['data'] }, ORGS).map((o) => o.id), ['o2'])
+  // slug 对不上的 orgAdmins 条目不给候选（提交后必 403 的选项不如不列）；
+  // 显示名（name）不是匹配键——hub 侧 IDsBySlugs 只认 slug。
+  assert.deepEqual(orgOptionsFor({ roles: [], orgAdmins: ['数据平台'] }, ORGS), [])
+  assert.deepEqual(orgOptionsFor({ roles: [], orgAdmins: ['ghost'] }, ORGS), [])
+  assert.deepEqual(orgOptionsFor({ roles: [], orgAdmins: [] }, ORGS), [])
+})
+
+const VIEWER = { roles: [], orgAdmins: [] }
+const BINDINGS = [
+  { resourceType: 'service_group', resourceId: 'g1', subjectType: 'user', subjectId: 'u1', expiresAt: null },
+  { resourceType: 'service_group', resourceId: 'g1', subjectType: 'group', subjectId: '/team-a', expiresAt: null },
+  { resourceType: 'service', resourceId: 's1', subjectType: 'user', subjectId: 'u2', expiresAt: null },
+  // 已过期的授权不是权限来源（与 hub ListMatching 过滤口径一致）。
+  { resourceType: 'service_group', resourceId: 'g1', subjectType: 'user', subjectId: 'u3', expiresAt: '2000-01-01T00:00:00Z' },
+]
+
+check('canManageNode：平台管理员 / 组织管理员（slug）/ 本人授权三级短路', () => {
+  const base = { viewer: VIEWER, groups: [], orgSlug: 'core', bindings: BINDINGS }
+  assert.equal(canManageNode({ ...base, subject: 'u1', kind: 'group', groupId: 'g1' }), true, '服务群本人授权')
+  assert.equal(canManageNode({ ...base, subject: 'x', groups: ['/team-a'], kind: 'group', groupId: 'g1' }), true, '组授权按路径匹配')
+  assert.equal(canManageNode({ ...base, subject: 'u3', kind: 'group', groupId: 'g1' }), false, '过期授权不算')
+  assert.equal(canManageNode({ ...base, subject: 'u2', kind: 'group', groupId: 'g1' }), false, '服务级授权不能管服务群')
+  assert.equal(canManageNode({ ...base, subject: 'u2', kind: 'service', groupId: 'g1', serviceId: 's1' }), true, '服务级授权可管该服务')
+  assert.equal(canManageNode({ ...base, subject: 'u2', kind: 'service', groupId: 'g1', serviceId: 's-other' }), false, '别处的服务授权不能管本服务')
+  assert.equal(canManageNode({ ...base, subject: 'u2', kind: 'service', groupId: 'g1' }), false, '服务节点未带 serviceId 时不按服务授权放行')
+  assert.equal(canManageNode({ ...base, subject: 'u1', kind: 'service', groupId: 'g1' }), true, '服务群授权可管其下服务')
+  assert.equal(canManageNode({ ...base, subject: 'nobody', kind: 'service', groupId: 'g1', serviceId: 's1' }), false)
+  assert.equal(canManageNode({ ...base, viewer: { roles: [], orgAdmins: ['core'] }, subject: 'nobody', kind: 'group', groupId: 'g1' }), true, '组织管理员按 slug 匹配')
+  assert.equal(canManageNode({ ...base, viewer: { roles: [], orgAdmins: ['Core Platform'] }, subject: 'nobody', kind: 'group', groupId: 'g1' }), false, '显示名不是组织管理员匹配键')
+  assert.equal(canManageNode({ ...base, viewer: { roles: ['admin'], orgAdmins: [] }, subject: 'nobody', kind: 'service', groupId: 'zzz' }), true, '平台管理员')
+})
+
+check('expiryLabel：永久 / 已过期 / 具体时间三态', () => {
+  assert.equal(expiryLabel({ expiresAt: null }), '永久')
+  assert.equal(expiryLabel({}), '永久')
+  assert.equal(expiryLabel({ expiresAt: '2000-01-01T00:00:00Z' }), '已过期')
+  assert.notEqual(expiryLabel({ expiresAt: '2999-01-01T00:00:00Z' }), '已过期')
+})
+
+// ===========================================================================
 // 五、页面形态契约（服务树页 = 树 + 搜索框，无视图切换 / 组织下拉）
 // ===========================================================================
 
@@ -324,16 +376,21 @@ check('服务树页只有树视图：无树/制品库切换、无制品库第二
   assert.ok(!src.includes('seg-btn'), '不应残留视图切换按钮样式')
 })
 
-check('服务树页无组织下拉，但选中组织节点会同步 orgId（添加服务不打到错组织）', () => {
+check('服务树页无组织下拉；树根是服务群，「创建组织」入口已移除', () => {
   const src = read('../src/views/ServiceTreeView.vue')
   assert.ok(!src.includes('onOrgChange'), '不应保留组织下拉的 change handler')
   assert.ok(!/@change="onOrgChange"/.test(src), '不应渲染组织下拉')
-  // 下拉移除后 orgId 的唯一赋值来源变成「点选组织节点」：缺了它会让
-  // openServiceDialog 用旧 orgId 去取 serviceTree —— 静默加到别的组织下。
-  assert.ok(/if \(node\.kind === 'org'\) orgId\.value = node\.id/.test(src),
-    'selectRow 必须在选中组织时同步 orgId，否则「＋ 添加服务」会用错组织')
-  assert.ok(src.includes('openServiceDialog') && src.includes('orgApi.getServiceTree(orgId.value)'),
-    '添加服务仍须按当前 orgId 取服务树')
+  // 服务树顶层 = 服务群（service-group.md §0）：根节点来自 serviceGroupApi.list，
+  // 展开按 serviceGroupId 列服务；「创建组织」归平台管理面，服务树页无此入口。
+  assert.ok(src.includes('serviceGroupApi.list()'), '树根必须来自 GET /service-groups')
+  assert.ok(src.includes("kind: 'group'"), '根节点 kind 应为 group')
+  // 只断言代码标识符 / 模板入口，不断言「创建组织」四个字——页面头注释要解释
+  // 「创建组织入口已移除」，按字面匹配会把自己的说明当成违规。
+  assert.ok(!/orgDialog|createOrg\b|orgApi\.create\(/.test(src), '服务树页不应保留「创建组织」的代码入口')
+  assert.ok(!/>\s*＋ 创建组织\s*</.test(src) && !/>＋ 创建组织</.test(src), '服务树页不应渲染「创建组织」按钮')
+  assert.ok(src.includes('创建服务群'), '应提供「创建服务群」入口')
+  // 「＋ 添加服务」直接用选中服务群的 id。
+  assert.ok(!src.includes('getServiceTree') && !src.includes('serviceTreeId'), '不应再依赖已删除的 service-trees 端点')
 })
 
 check('服务树页保留搜索框与服务端搜索（本轮只删切换/下拉，不删搜索）', () => {

@@ -58,7 +58,8 @@ async function main() {
   if (lr.status !== 200) throw new Error(`登录失败 ${lr.status}`)
   const cookie = lr.cookie.split(';')[0]
   const org = fix.org?.id || psql('select id from orgs limit 1')[0]
-  const tree = fix.serviceTree?.id || psql('select id from service_trees limit 1')[0]
+  // 服务树的根是服务群（service-group.md §0）：服务 / 组件经服务群归属组织。
+  const group = fix.serviceGroup?.id || psql('select id from service_groups limit 1')[0]
   const comp = fix.component?.id || psql('select id from components limit 1')[0]
   const env = psql('select id from environments order by created_at limit 1')[0]
   const pipeline = fix.pipeline?.id || psql('select id from pipelines limit 1')[0]
@@ -129,8 +130,8 @@ async function main() {
   // ---- 5. 多余 service（支撑 B03 多层/虚拟滚动数据基础）----
   for (const [k, n] of [['svc-e2e-b', 'E2E 服务 B'], ['svc-e2e-c', 'E2E 服务 C']]) {
     if (!psql(`select id from services where key='${k}'`)[0]) {
-      psql(`insert into services (id, created_at, updated_at, service_tree_id, key, name, description, owner_team)
-            values ('${UUID()}', now(), now(), '${tree}', '${k}', '${n}', 'e2e seed', 'e2e')`)
+      psql(`insert into services (id, created_at, updated_at, service_group_id, key, name, description, owner_team)
+            values ('${UUID()}', now(), now(), '${group}', '${k}', '${n}', 'e2e seed', 'e2e')`)
     }
   }
   console.log('services seeded')

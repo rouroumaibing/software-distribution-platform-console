@@ -112,12 +112,13 @@ check('hitFromDto：未知 type / 空 id 拒绝，合法透传', () => {
 check('searchHitRoute：三类各有落点', () => {
   eq(searchHitRoute({ kind: 'component', id: 'c1' }).path, '/components/c1')
   eq(searchHitRoute({ kind: 'pipeline', id: 'p1' }).path, '/pipelines/p1')
+  // 服务命中 path = 所属服务群名，作为 `group` 定位提示（service-group.md §6.2）。
   const svc = searchHitRoute({ kind: 'service', id: 's1', path: 'acme' })
   eq(svc.path, '/service-tree')
   eq(svc.query.node, 's1')
-  eq(svc.query.org, 'acme')
-  const svcNoOrg = searchHitRoute({ kind: 'service', id: 's1', path: '' })
-  eq(svcNoOrg.query.org, undefined, 'path 为空不带 org')
+  eq(svc.query.group, 'acme')
+  const svcNoGroup = searchHitRoute({ kind: 'service', id: 's1', path: '' })
+  eq(svcNoGroup.query.group, undefined, 'path 为空不带 group')
 })
 check('scoreHit：全等 > 前缀 > 名称子串 > 路径子串 > 类型 > 别名 > 不命中', () => {
   const h = (over = {}) => ({ kind: 'component', id: '1', name: 'comp-web', path: '/svc/prod', ...over })

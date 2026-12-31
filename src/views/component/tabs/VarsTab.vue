@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // 变量与密钥 Tab（ui-12 §5.3，N-26）：环境覆盖变量（env config overrides 叶子，
-// 触发时按 dotted path 作为 ${KEY} 注入）/ 共享变量组（org 级 + 绑定）/ 密钥
+// 触发时按 dotted path 作为 ${KEY} 注入）/ 共享变量组（服务群级 + 绑定）/ 密钥
 // （credentials，AES-GCM，永不回明文）。触发时解析顺序：声明默认 < 变量组 <
 // 环境覆盖 < 运行输入（hub triggerParams）。环境覆盖的数据源是每环境一份 values
 // 文档（hub EnvironmentParams 同一展平规则）；secret 不进参数，走 secretRefs。
+//
+// 变量组归属服务群（service-group.md §2.4）：组件 → 服务 → 服务群，由 hub 端点
+// `GET /components/:id/service-group` 解析，页面无组织下拉。
 import { computed, onMounted, ref } from 'vue'
 import { environmentApi, type Environment } from '@/api/environment'
 import { credentialApi, type CredentialDTO } from '@/api/credential'
 import { envConfigApi } from '@/api/envconfig'
-import { orgApi } from '@/api/org'
 import { flattenLeaves } from '@/utils/valuesdoc'
 import {
   variableGroupApi,
@@ -30,8 +32,7 @@ interface EnvVar {
 const vars = ref<EnvVar[]>([])
 const envs = ref<Environment[]>([])
 const secrets = ref<CredentialDTO[]>([])
-const orgs = ref<Array<{ id: string; name: string }>>([])
-const orgId = ref('')
+const serviceGroupId = ref('')
 const groups = ref<VariableGroup[]>([])
 const bindings = ref<VariableGroupBinding[]>([])
 const loading = ref(true)
@@ -65,11 +66,11 @@ onMounted(async () => {
     secrets.value = perEnv.flatMap((r) => r.items)
     vars.value = cfgPerEnv.flatMap((cfg, i) => (cfg ? envVarsOf(envs.value[i].id, cfg.overrides) : []))
     try {
-      const orgList = await orgApi.list({ page: 1, pageSize: 50 })
-      orgs.value = orgList.items.map((o) => ({ id: o.id, name: o.name }))
-      if (orgs.value.length > 0) orgId.value = orgs.value[0].id
+      // 组件 → 服务群由 hub 解析；解析不到（如可见域外）时变量组区降级为空态。
+      const g = await variableGroupApi.serviceGroupOfComponent(props.componentId)
+      serviceGroupId.value = g.serviceGroupId
     } catch {
-      /* org 不可见时变量组区降级为空态 */
+      serviceGroupId.value = ''
     }
     await loadBindings()
     await loadGroups()
@@ -90,12 +91,12 @@ async function loadBindings() {
 }
 
 async function loadGroups() {
-  if (!orgId.value) {
+  if (!serviceGroupId.value) {
     groups.value = []
     return
   }
   try {
-    groups.value = await variableGroupApi.listByOrg(orgId.value)
+    groups.value = await variableGroupApi.listByServiceGroup(serviceGroupId.value)
   } catch (e) {
     groups.value = []
     showToast('变量组加载失败：' + apiErrorMessage(e), 'error')
@@ -157,16 +158,18 @@ const envName = (id?: string) => envs.value.find((e) => e.id === id)?.name ?? (i
       <!-- ② 变量组 -->
       <h2 class="h2">共享变量组</h2>
       <div class="sub" style="margin-bottom: 8px">
-        org 级共享变量，多组件复用；优先级低于组件变量。解析顺序：声明默认 &lt; 变量组 &lt; 组件变量 &lt; 运行输入。
+        服务群级共享变量，多组件复用；优先级低于组件变量。解析顺序：声明默认 &lt; 变量组 &lt; 组件变量 &lt; 运行输入。
       </div>
       <div class="toolbar" style="margin-bottom: 10px">
-        <select v-model="orgId" class="select" style="width: auto" @change="loadGroups">
-          <option v-for="o in orgs" :key="o.id" :value="o.id">{{ o.name }}</option>
-        </select>
-        <span class="sub">该 org 下 {{ groups.length }} 个变量组 · 本组件已绑定 {{ bindings.length }} 个</span>
+        <span class="sub">
+          <template v-if="serviceGroupId">所属服务群下 {{ groups.length }} 个变量组 · 本组件已绑定 {{ bindings.length }} 个</template>
+          <template v-else>无法确定本组件所属的服务群，变量组不可用。</template>
+        </span>
       </div>
       <div class="card flush">
-        <div v-if="groups.length === 0" class="empty">该 org 暂无变量组（管理端经 API 创建：POST /variable-groups）。</div>
+        <div v-if="groups.length === 0" class="empty">
+          {{ serviceGroupId ? '所属服务群暂无变量组（在服务群详情页创建，或经 API：POST /variable-groups，body 带 serviceGroupId）。' : '—' }}
+        </div>
         <table v-else class="table">
           <thead><tr><th>变量组</th><th>变量</th><th>状态</th><th></th></tr></thead>
           <tbody>

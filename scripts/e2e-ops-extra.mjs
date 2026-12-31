@@ -46,9 +46,10 @@ async function main() {
   }
 
   // ---- OP-29 变量组绑定（造变量组 → UI 在组件变量页绑定） ----
-  const orgId = ui.pg(`select id from orgs where slug='default'`)[0]
+  // 变量组归属服务群（service-group.md §2.4）：取被测组件所属的服务群，在其下造变量组。
+  const serviceGroupId = ui.pg(`select sg.id from service_groups sg join services s on s.service_group_id=sg.id join components c on c.service_id=s.id where c.id='${CID}'`)[0]
   const vgName = 'opvg-' + slug()
-  await ui.api('POST', '/variable-groups', { orgId, name: vgName, description: '', variables: [] })
+  await ui.api('POST', '/variable-groups', { serviceGroupId, name: vgName, description: '', variables: [] })
   const vgId = ui.pg(`select id from variable_groups where name='${vgName}'`)[0]
   const vgBefore = ui.pg(`select count(*) from component_variable_group_bindings where component_id='${CID}'`)[0]
   if (vgId) {
